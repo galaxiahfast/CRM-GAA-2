@@ -219,6 +219,14 @@
         @media (prefers-reduced-motion: reduce) {
             .administration-directory .administration-catalog-button { transition: none; }
         }
+        /* Barras de desplazamiento en negro en esta pantalla (en blanco con el tema oscuro), con el mismo grosor de siempre */
+        html:has(.administration-monochrome), html:has(.administration-monochrome) * { scrollbar-color: #000 transparent !important; }
+        html.module-dark-theme:has(.administration-monochrome), html.module-dark-theme:has(.administration-monochrome) * { scrollbar-color: #fff transparent !important; }
+        html:has(.administration-monochrome)::-webkit-scrollbar-thumb, html:has(.administration-monochrome) *::-webkit-scrollbar-thumb { background-color: #000 !important; }
+        html.module-dark-theme:has(.administration-monochrome)::-webkit-scrollbar-thumb, html.module-dark-theme:has(.administration-monochrome) *::-webkit-scrollbar-thumb { background-color: #fff !important; }
+        /* Barras hechas a mano (listas, buscadores, formularios, avisos y menú lateral) también en negro */
+        html:has(.administration-monochrome) :is(.panel-scroll-thumb, .administration-form-thumb, .administration-record-scroll-thumb, .notification-scroll-thumb, .sidebar-overlay-scrollbar, .sidebar-search-overlay-scrollbar) { background: #000 !important; }
+        html.module-dark-theme:has(.administration-monochrome) :is(.panel-scroll-thumb, .administration-form-thumb, .administration-record-scroll-thumb, .notification-scroll-thumb, .sidebar-overlay-scrollbar, .sidebar-search-overlay-scrollbar) { background: #fff !important; }
         .administration-monochrome *::-webkit-scrollbar,
         html:has(.administration-monochrome)::-webkit-scrollbar,
         body:has(.administration-monochrome)::-webkit-scrollbar {
@@ -237,8 +245,9 @@
         body:has(.administration-monochrome)::-webkit-scrollbar-thumb {
             border: 0;
             border-radius: 9999px;
-            background: var(--panel-accent, #1A3A6B) !important;
+            background: #000 !important;
         }
+        html.module-dark-theme .administration-monochrome *::-webkit-scrollbar-thumb { background: #fff !important; }
         .administration-monochrome *::-webkit-scrollbar-button,
         html:has(.administration-monochrome)::-webkit-scrollbar-button,
         body:has(.administration-monochrome)::-webkit-scrollbar-button {
