@@ -339,11 +339,11 @@
                             </x-panel-empty-state>
                         </div>
                     @else
-                        <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-[20px] xl:grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))]"
+                        <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))] gap-[20px]"
                             x-data="{ columns: @js($customerColumns), observer: null,
                                 syncColumns() {
                                     const width = Math.max(0, this.$el.clientWidth);
-                                    const minimum = window.matchMedia('(min-width: 1280px)').matches ? 320 : 280;
+                                    const minimum = 240;
                                     const columns = Math.max(1, Math.floor((width + 20) / (minimum + 20)));
                                     if (columns !== this.columns) { this.columns = columns; this.$wire.setCustomerColumns(columns); }
                                 },
@@ -356,96 +356,76 @@
                                     $displayName = mb_strtoupper(trim(preg_replace('/\s+/', ' ', $customer['name'].' '.$customer['last_name'].' '.$customer['maternal_last_name'])));
                                 @endphp
                                 <div wire:key="dashboard-customer-{{ $customer->id }}" role="link" tabindex="0" @click="openCustomer(@js(route('customers.view', $customer->id)))" @keydown.enter="openCustomer(@js(route('customers.view', $customer->id)))"
-                                    class="dash-card is-link relative flex min-w-0 flex-col gap-[20px]">
-                                    @if ($customer->services->isNotEmpty())
-                                        <div data-card-actions @click.stop @keydown.enter.stop class="absolute right-[12px] top-[12px] z-10">
-                                            <x-dropdown align="right" width="48" content-classes="panel-surface panel-border border p-[5px] !rounded-[18px]" dropdown-classes="!top-full !mt-[10px] !rounded-[18px]">
-                                                <x-slot name="trigger">
-                                                    <button type="button" wire:click.prevent aria-label="Opciones del cliente" class="dash-icon-btn cursor-pointer focus:outline-none focus:ring-0">
-                                                        @svg('feathericon-more-vertical', 'h-[18px] w-[18px]')
+                                    class="dash-card is-link dash-ccard relative flex min-w-0 flex-col">
+                                    {{-- Como las tarjetas de Inicio: arriba la zona de 150px (el aro de un servicio a la vez, con flechas a
+                                         los lados), luego el nombre y el RFC, y al pie los puntos de los servicios y «Ver cliente» --}}
+                                    @php $serviceList = $uniqueServiceIds->values(); @endphp
+                                    <div class="flex min-w-0 flex-1 flex-col" x-data="{ page: 0, last: {{ max(0, $serviceList->count() - 1) }} }">
+                                        <div class="dash-ccard-visual">
+                                            @if ($serviceList->isNotEmpty())
+                                                @foreach ($serviceList as $serviceIndex => $serviceId)
+                                                    @php
+                                                        $inService = $this->services[$serviceId] ?? null;
+                                                        $percentageKey = "{$customer->id}-{$serviceId}";
+                                                    @endphp
+                                                    <div x-show="page === {{ $serviceIndex }}" @if ($serviceIndex > 0) x-cloak @endif class="flex flex-col items-center gap-[20px]">
+                                                        <x-radial-progress :month="$this->selectedMonth" :customerId="$customer->id"
+                                                            :percentageKey="$percentageKey" :serviceId="$serviceId" :size="90" />
+                                                        <span class="dash-t dash-ccard-service truncate" title="{{ $inService?->service ?? 'Sin servicio' }}">{{ $inService?->service ?? 'Sin servicio' }}</span>
+                                                    </div>
+                                                @endforeach
+
+                                                @if ($serviceList->count() > 1)
+                                                    <button type="button" @click.stop="page = page > 0 ? page - 1 : last" aria-label="Servicio anterior" class="dash-ccard-arrow is-prev">
+                                                        <svg width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 1 1 8l7 7" /></svg>
                                                     </button>
-                                                </x-slot>
-
-                                                <x-slot name="content">
-                                                    <button type="button" wire:click.prevent='annualReport({{ $customer->id }})'
-                                                        class="panel-tab block w-full rounded-[14px] bg-transparent p-[20px] text-left leading-none focus:outline-none focus:ring-0">Resumen anual</button>
-                                                </x-slot>
-                                            </x-dropdown>
-                                        </div>
-                                    @endif
-
-                                    <div class="flex items-center gap-[20px] {{ $customer->services->isNotEmpty() ? 'pr-[36px]' : '' }}">
-                                        <span class="dash-avatar" aria-hidden="true">
-                                            @if ($customer['url_photo'])
-                                                <img src="{{ asset('storage/photos/' . $customer['url_photo']) }}" alt="" loading="lazy">
+                                                    <button type="button" @click.stop="page = page < last ? page + 1 : 0" aria-label="Servicio siguiente" class="dash-ccard-arrow is-next">
+                                                        <svg width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m1 1 7 7-7 7" /></svg>
+                                                    </button>
+                                                @endif
                                             @else
-                                                {{ mb_strtoupper(mb_substr($customer['name'], 0, 2)) }}
+                                                <div class="flex flex-col items-center gap-[20px]">
+                                                    <div class="radial-progress relative flex items-center justify-center" aria-hidden="true">
+                                                        <svg width="90" height="90" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" stroke="#e5e7eb" stroke-width="8" fill="none" /></svg>
+                                                        <span class="percentage-text absolute" style="color: var(--dash-muted)">--</span>
+                                                    </div>
+                                                    <span class="dash-t dash-ccard-service">Sin servicios</span>
+                                                </div>
                                             @endif
-                                        </span>
 
-                                        <div class="min-w-0" title="{{ $displayName }}">
+                                            @if ($customer->services->isNotEmpty())
+                                                <div data-card-actions @click.stop @keydown.enter.stop class="absolute right-0 top-0 z-10 flex">
+                                                    <x-dropdown align="right" width="48" content-classes="panel-surface panel-border border p-[5px] !rounded-[18px]" dropdown-classes="!top-full !mt-[10px] !rounded-[18px]">
+                                                        <x-slot name="trigger">
+                                                            <button type="button" wire:click.prevent aria-label="Opciones del cliente" class="dash-ccard-menu cursor-pointer focus:outline-none focus:ring-0">
+                                                                <svg width="4" height="18" viewBox="0 0 4 18" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2" /><circle cx="2" cy="9" r="2" /><circle cx="2" cy="16" r="2" /></svg>
+                                                            </button>
+                                                        </x-slot>
+
+                                                        <x-slot name="content">
+                                                            <button type="button" wire:click.prevent='annualReport({{ $customer->id }})'
+                                                                class="panel-tab block w-full rounded-[14px] bg-transparent p-[20px] text-left leading-none focus:outline-none focus:ring-0">Resumen anual</button>
+                                                        </x-slot>
+                                                    </x-dropdown>
+                                                </div>
+                                            @endif
+                                        </div>
+
+                                        <div class="mt-[30px] min-w-0 flex-1" title="{{ $displayName }}">
                                             <span class="dash-t dash-card-title truncate">{{ $displayName }}</span>
                                             <span class="dash-t dash-card-text truncate">{{ mb_strtoupper((string) $customer['rfc']) }}</span>
                                         </div>
-                                    </div>
 
-                                    @if ($customer->services->isNotEmpty())
-                                        {{-- Dos aros por vez. Todos los clientes llevan las flechas: con dos servicios o menos quedan inactivas (sin abrir el cliente al pulsarlas). --}}
-                                        @php $servicePages = $uniqueServiceIds->values()->chunk(2)->values(); @endphp
-                                        <div class="dash-divider flex items-center" x-data="{ page: 0, last: {{ $servicePages->count() - 1 }} }">
-                                            <button type="button" @click.stop="if (page > 0) page--" :aria-disabled="page === 0" aria-label="Servicios anteriores"
-                                                :class="page === 0 ? 'cursor-default opacity-40' : ''"
-                                                class="dash-link inline-flex h-[20px] w-[20px] shrink-0 items-center justify-center focus:outline-none focus:ring-0">
-                                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
-                                            </button>
-
-                                            <div class="min-w-0 flex-1">
-                                                @foreach ($servicePages as $pageIndex => $pageServices)
-                                                    <div x-show="page === {{ $pageIndex }}" @if ($pageIndex > 0) x-cloak @endif class="flex justify-center gap-x-[20px]">
-                                                        @foreach ($pageServices as $serviceId)
-                                                            @php
-                                                                $inService = $this->services[$serviceId] ?? null;
-                                                                $percentageKey = "{$customer->id}-{$serviceId}";
-                                                            @endphp
-                                                            <div class="flex w-[90px] flex-col items-center justify-between gap-[20px] text-center">
-                                                                <div class="flex h-[45px] w-full items-end justify-center">
-                                                                    <span class="-my-[7.5px] line-clamp-2 leading-[30px]" style="color: var(--dash-muted)" title="{{ $inService?->service ?? 'Sin servicio' }}">{{ $inService?->service ?? 'Sin servicio' }}</span>
-                                                                </div>
-                                                                <x-radial-progress :month="$this->selectedMonth" :customerId="$customer->id"
-                                                                    :percentageKey="$percentageKey" :serviceId="$serviceId" />
-                                                            </div>
-                                                        @endforeach
-
-                                                        {{-- Siempre dos aros por página: si falta uno, queda con guiones --}}
-                                                        @for ($emptySlot = $pageServices->count(); $emptySlot < 2; $emptySlot++)
-                                                            <div class="flex w-[90px] flex-col items-center justify-between gap-[20px] text-center" aria-hidden="true">
-                                                                <div class="flex h-[45px] w-full items-center justify-center">
-                                                                    <span class="leading-none" style="color: var(--dash-muted)">--</span>
-                                                                </div>
-                                                                <div class="radial-progress relative flex items-center justify-center">
-                                                                    <svg width="56" height="56" viewBox="0 0 100 100" class="-rotate-90 transform">
-                                                                        <circle cx="50" cy="50" r="46" stroke="#e5e7eb" stroke-width="8" fill="none" />
-                                                                    </svg>
-                                                                    <span class="percentage-text absolute" style="color: var(--dash-muted)">--</span>
-                                                                </div>
-                                                            </div>
-                                                        @endfor
-                                                    </div>
+                                        <div class="dash-ccard-foot">
+                                            {{-- Un punto por servicio (con uno solo, un punto); sin servicios no hay puntos --}}
+                                            <span class="dash-ccard-dots" aria-hidden="true">
+                                                @foreach ($serviceList as $serviceIndex => $serviceId)
+                                                    <i :class="page === {{ $serviceIndex }} ? 'on' : ''"></i>
                                                 @endforeach
-                                            </div>
-
-                                            <button type="button" @click.stop="if (page < last) page++" :aria-disabled="page === last" aria-label="Servicios siguientes"
-                                                :class="page === last ? 'cursor-default opacity-40' : ''"
-                                                class="dash-link inline-flex h-[20px] w-[20px] shrink-0 items-center justify-center focus:outline-none focus:ring-0">
-                                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
-                                            </button>
+                                            </span>
+                                            <span class="dash-link dash-ccard-open">Ver cliente <span aria-hidden="true">→</span></span>
                                         </div>
-                                    @else
-                                        <div class="dash-divider">
-                                            <span class="dash-t block font-semibold" style="line-height: calc(.7em + 20px)">Sin servicios contratados</span>
-                                            <span class="dash-t dash-card-text">Este cliente aún no tiene servicios activos.</span>
-                                        </div>
-                                    @endif
+                                    </div>
                                 </div>
                             @endforeach
                         </div>
