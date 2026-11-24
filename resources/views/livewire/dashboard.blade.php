@@ -26,6 +26,14 @@
     <style>
         /* Siempre a tamaño real, como Inicio: se compensa el zoom de la aplicación para que 20px se vean como 20px */
         [data-dashboard] { zoom: calc(1 / var(--app-zoom, 1)); }
+        /* Barras de desplazamiento en negro en esta pantalla (en blanco con el tema oscuro), con el mismo grosor de siempre */
+        html:has([data-dashboard]), html:has([data-dashboard]) * { scrollbar-color: #000 transparent !important; }
+        html.module-dark-theme:has([data-dashboard]), html.module-dark-theme:has([data-dashboard]) * { scrollbar-color: #fff transparent !important; }
+        html:has([data-dashboard])::-webkit-scrollbar-thumb, html:has([data-dashboard]) *::-webkit-scrollbar-thumb { background-color: #000 !important; }
+        html.module-dark-theme:has([data-dashboard])::-webkit-scrollbar-thumb, html.module-dark-theme:has([data-dashboard]) *::-webkit-scrollbar-thumb { background-color: #fff !important; }
+        /* Barras hechas a mano (listas, buscadores, formularios, avisos y menú lateral) también en negro */
+        html:has([data-dashboard]) :is(.panel-scroll-thumb, .administration-form-thumb, .administration-record-scroll-thumb, .notification-scroll-thumb, .sidebar-overlay-scrollbar, .sidebar-search-overlay-scrollbar) { background: #000 !important; }
+        html.module-dark-theme:has([data-dashboard]) :is(.panel-scroll-thumb, .administration-form-thumb, .administration-record-scroll-thumb, .notification-scroll-thumb, .sidebar-overlay-scrollbar, .sidebar-search-overlay-scrollbar) { background: #fff !important; }
         body:has([data-dashboard]) [data-direct-chat] { right: 50px !important; }
         body:has([data-dashboard]) [data-direct-chat] .app-zoom-overlay { zoom: 1; }
         body:has([data-dashboard]) [data-direct-chat] section[aria-label="Mensajes"] { max-height: calc(100dvh - 123px * var(--app-zoom, 1)); }
