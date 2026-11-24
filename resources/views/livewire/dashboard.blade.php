@@ -401,14 +401,14 @@
                         <div class="flex max-w-full items-center gap-[10px] overflow-x-auto" role="group" aria-label="Seleccionar página">
                             <button type="button" wire:click="setCustomerPage({{ $currentCustomerPage - 1 }})" @disabled($currentCustomerPage === 1)
                                 class="dash-chip shrink-0" aria-label="Página anterior">Anterior</button>
-                            @php($previousCustomerPage = 0)
+                            @php $previousCustomerPage = 0; @endphp
                             @foreach ($customerPages as $page)
                                 @if ($previousCustomerPage && $page > $previousCustomerPage + 1)
                                     <span class="px-[5px]" style="color: var(--dash-muted)" aria-hidden="true">…</span>
                                 @endif
                                 <button type="button" wire:click="setCustomerPage({{ $page }})" @if ($page === $currentCustomerPage) aria-current="page" @endif
                                     class="dash-chip {{ $page === $currentCustomerPage ? 'is-on' : '' }} min-w-[50px] shrink-0 tabular-nums" aria-label="Página {{ $page }}">{{ $page }}</button>
-                                @php($previousCustomerPage = $page)
+                                @php $previousCustomerPage = $page; @endphp
                             @endforeach
                             <button type="button" wire:click="setCustomerPage({{ $currentCustomerPage + 1 }})" @disabled($currentCustomerPage === $lastCustomerPage)
                                 class="dash-chip shrink-0" aria-label="Página siguiente">Siguiente</button>
