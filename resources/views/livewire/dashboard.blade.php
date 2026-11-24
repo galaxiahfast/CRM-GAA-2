@@ -434,7 +434,7 @@
 
                 @if ($customerCount > $customersPerPage)
                     <nav class="mt-[20px] flex flex-wrap items-center justify-between gap-[20px]" aria-label="Páginas del informe de clientes">
-                        <span class="dash-muted whitespace-nowrap tabular-nums">Mostrando {{ $firstCustomer }}–{{ $lastCustomer }} de {{ $customerCount }}</span>
+                        <div class="dash-chip tabular-nums">Mostrando {{ $firstCustomer }}–{{ $lastCustomer }} de {{ $customerCount }}</div>
                         <div class="flex max-w-full items-center gap-[10px] overflow-x-auto" role="group" aria-label="Seleccionar página">
                             <button type="button" wire:click="setCustomerPage({{ $currentCustomerPage - 1 }})" @disabled($currentCustomerPage === 1)
                                 class="dash-chip shrink-0" aria-label="Página anterior">Anterior</button>
