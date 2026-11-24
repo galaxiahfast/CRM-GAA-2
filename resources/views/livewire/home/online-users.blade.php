@@ -9,8 +9,30 @@
         </div>
     </header>
 
-    <div class="home-online-list flex max-h-[420px] min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden xl:max-h-none" style="overflow-anchor: none;" data-online-list
-        x-data x-init="$el.scrollTop = 0; $nextTick(() => { $el.scrollTop = 0; }); setTimeout(() => { $el.scrollTop = 0; }, 700)">
+    {{-- Sin scroll: solo se muestran las personas que caben completas en el alto disponible (en escritorio, el de las cajas
+         de accesos; en pantallas angostas, 420px). Si hay más y no caben, no se ponen. --}}
+    <div class="home-online-list flex max-h-[420px] min-h-0 flex-1 flex-col overflow-hidden xl:max-h-none" data-online-list
+        x-data="{ observer: null,
+            fit() {
+                const rows = [...this.$el.querySelectorAll(':scope > .home-online-row')];
+                if (! rows.length) return;
+                rows.forEach((row) => row.style.display = '');
+                const room = this.$el.clientHeight;
+                let used = 0;
+                rows.forEach((row, index) => {
+                    used += row.offsetHeight;
+                    row.style.display = (index === 0 || used <= room) ? '' : 'none';
+                });
+            },
+            init() {
+                const box = this.$el.closest('section')?.parentElement ?? this.$el;
+                this.observer = new ResizeObserver(() => this.fit());
+                this.observer.observe(box);
+                Livewire.hook('morphed', () => this.$nextTick(() => this.fit()));
+                this.$nextTick(() => this.fit());
+            },
+            destroy() { this.observer?.disconnect(); }
+        }">
         @foreach ($rows as $row)
             <div wire:key="online-{{ $row['id'] }}" style="--i: {{ min($loop->index, 12) }}" class="home-online-row shrink-0">
                 <a href="{{ $row['url'] }}" class="home-row flex items-center gap-[14px]">
