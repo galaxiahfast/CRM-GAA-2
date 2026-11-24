@@ -166,6 +166,14 @@
             /* Inicio siempre a tamaño real: la app reduce las vistas (al 90 % en escritorio y hasta un 85 % más en ventanas
                pequeñas); aquí se compensa ese zoom para que 50px se vean como 50px en cualquier pantalla. */
             [data-home] { zoom: calc(1 / var(--app-zoom, 1)); }
+            /* Barras de desplazamiento en negro en esta pantalla (en blanco con el tema oscuro), con el mismo grosor de siempre */
+            html:has([data-home]), html:has([data-home]) * { scrollbar-color: #000 transparent !important; }
+            html.module-dark-theme:has([data-home]), html.module-dark-theme:has([data-home]) * { scrollbar-color: #fff transparent !important; }
+            html:has([data-home])::-webkit-scrollbar-thumb, html:has([data-home]) *::-webkit-scrollbar-thumb { background-color: #000 !important; }
+            html.module-dark-theme:has([data-home])::-webkit-scrollbar-thumb, html.module-dark-theme:has([data-home]) *::-webkit-scrollbar-thumb { background-color: #fff !important; }
+            /* Barras hechas a mano (listas, buscadores, formularios, avisos y menú lateral) también en negro */
+            html:has([data-home]) :is(.panel-scroll-thumb, .administration-form-thumb, .administration-record-scroll-thumb, .notification-scroll-thumb, .sidebar-overlay-scrollbar, .sidebar-search-overlay-scrollbar) { background: #000 !important; }
+            html.module-dark-theme:has([data-home]) :is(.panel-scroll-thumb, .administration-form-thumb, .administration-record-scroll-thumb, .notification-scroll-thumb, .sidebar-overlay-scrollbar, .sidebar-search-overlay-scrollbar) { background: #fff !important; }
             /* El chat «Mensajes» va al mismo tamaño que Inicio (sin el zoom de la app) mientras se está en Inicio */
             body:has([data-home]) [data-direct-chat] { right: 50px !important; }
             body:has([data-home]) [data-direct-chat] .app-zoom-overlay { zoom: 1; }
