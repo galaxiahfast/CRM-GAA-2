@@ -106,20 +106,20 @@ class DashboardNewUserTest extends TestCase
         ])->all());
 
         Livewire::actingAs($user)->test(Dashboard::class)
-            ->assertSee('Mostrando 1–8 de 25')
+            ->assertSee('Mostrando 1–9 de 25')
             ->assertSee('CLIENTE 1')
             ->assertDontSee('CLIENTE 25')
             ->call('setCustomerPage', 2)
             ->assertSet('customerPage', 2)
-            ->assertSee('Mostrando 9–16 de 25')
+            ->assertSee('Mostrando 10–18 de 25')
             ->call('setCustomerPage', 99)
-            ->assertSet('customerPage', 4)
-            ->assertSee('Mostrando 25–25 de 25')
+            ->assertSet('customerPage', 3)
+            ->assertSee('Mostrando 19–25 de 25')
             ->assertSee('CLIENTE 25')
             ->call('setCustomerColumns', 2)
             ->assertSet('customerColumns', 2)
-            ->assertSet('customerPage', 7)
-            ->assertSee('Mostrando 25–25 de 25')
+            ->assertSet('customerPage', 4)
+            ->assertSee('Mostrando 19–24 de 25')
             ->set('search', 'Cliente 1')
             ->assertSet('customerPage', 1);
     }

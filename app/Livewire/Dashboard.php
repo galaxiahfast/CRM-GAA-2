@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Customer;
 use App\Models\CustomerFile;
 use App\Models\Service;
+use App\Models\User;
 use Illuminate\Support\Facades\File;
 use Livewire\Component;
 
@@ -48,11 +49,12 @@ class Dashboard extends Component
 
     public int $customerPage = 1;
 
-    public int $customerColumns = 4;
+    public int $customerColumns = 3;
 
     public function customersPerPage(): int
     {
-        return max(1, min(12, $this->customerColumns)) * 2;
+        // Tres filas de tarjetas por página (con tres columnas, 9 clientes)
+        return max(1, min(12, $this->customerColumns)) * 3;
     }
 
     public function setCustomerColumns(int $columns): void
@@ -268,6 +270,44 @@ class Dashboard extends Component
     {
         $this->filterType = 'complete';
         $this->customerPage = 1;
+    }
+
+    /**
+     * Actividad reciente del costado: los últimos archivos que subieron los contadores a los clientes del informe,
+     * con quién lo subió, a qué cliente y cuándo.
+     */
+    public function getRecentUploadsProperty()
+    {
+        $customers = collect($this->customers ?? [])->keyBy('id');
+        if ($customers->isEmpty()) {
+            return collect();
+        }
+
+        $files = CustomerFile::query()
+            ->whereIn('customer_id', $customers->keys())
+            ->latest('created_at')
+            ->latest('id')
+            ->limit(30)
+            ->get(['id', 'customer_id', 'user_id', 'file_type', 'declaration_type', 'created_at']);
+
+        $users = User::whereIn('id', $files->pluck('user_id')->filter()->unique())->get()->keyBy('id');
+
+        return $files->map(fn ($file) => [
+            'id' => $file->id,
+            'user' => $users->get($file->user_id),
+            'customer' => $customers->get($file->customer_id),
+            // file_type: 1 acuse, 0 comprobante · declaration_type: 1 normal, 0 complementaria
+            'file' => ((int) $file->file_type === 1 ? 'Acuse' : 'Comprobante').' '.((int) $file->declaration_type === 1 ? 'normal' : 'complementaria'),
+            'at' => $file->created_at,
+        ]);
+    }
+
+    /** Archivos subidos hoy a los clientes del informe (etiqueta del costado). */
+    public function getUploadsTodayProperty(): int
+    {
+        $ids = collect($this->customers ?? [])->pluck('id');
+
+        return $ids->isEmpty() ? 0 : CustomerFile::whereIn('customer_id', $ids)->whereDate('created_at', today())->count();
     }
 
     public function getFilteredCustomersProperty()
