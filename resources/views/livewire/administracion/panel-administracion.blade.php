@@ -305,10 +305,17 @@
            solo como espacio entre niveles */
         .org-svg-lines .org-stem { background: transparent; }
         .org-svg-lines .org-child::before, .org-svg-lines .org-child::after { display: none; }
-        .org-lines { position: absolute; left: 0; top: 0; z-index: 5; overflow: visible; pointer-events: none; }
-        .org-lines path { fill: none; stroke: var(--org-line); stroke-width: 1; stroke-linejoin: round; }
-        .org-lines path.is-dim { opacity: .35; }
-        .org-lines path.is-preview { stroke: var(--org-flow); stroke-dasharray: 6 6; }
+        /* Líneas entre jefes y equipos: tramos con borde de 1px, igual que el borde de las tarjetas. El navegador ajusta los
+           bordes a píxeles completos, así todas se ven del mismo grosor con cualquier zoom (una línea SVG de 1px con zoom
+           queda en fracciones de píxel y unas se ven más gruesas o claras que otras). */
+        .org-lines { position: absolute; left: 0; top: 0; z-index: 5; width: 0; height: 0; overflow: visible; pointer-events: none; }
+        .org-ln { position: absolute; box-sizing: content-box; border: 0 solid var(--org-line); }
+        .org-ln-v { width: 0; border-left-width: 1px; }
+        .org-ln-h { height: 0; border-top-width: 1px; }
+        .org-ln-l { border-top-width: 1px; border-left-width: 1px; border-top-left-radius: 12px; }
+        .org-ln-r { border-top-width: 1px; border-right-width: 1px; border-top-right-radius: 12px; }
+        .org-ln.is-dim { opacity: .35; }
+        .org-ln.is-preview { border-color: var(--org-flow); border-style: dashed; }
 
         /* Jefaturas de otra área (al filtrar por área): borde punteado y tono distinto para ubicar la rama. */
         .org-node.org-node-outside { border-style: dashed; border-color: #64748b; background-color: var(--panel-subtle); }
@@ -341,8 +348,8 @@
         }
         html.module-dark-theme .org-panel { box-shadow: 0 0 30px rgba(0, 0, 0, .6); }
         .org-panel-title-box { width: 380px; max-width: calc(100% - 40px); }
-        /* Títulos como los de Inicio (19px, seminegrita); !important porque la regla monocroma del módulo fuerza 15px */
-        [data-panel] .org-panel :is(h1, h2).org-title, .org-title { margin-bottom: 0; font-size: 16px !important; font-weight: 600 !important; line-height: 1.3; letter-spacing: -.01em; color: var(--panel-text); }
+        /* Títulos como los de Inicio (15px, seminegrita); !important porque la regla monocroma del módulo fuerza 15px */
+        [data-panel] .org-panel :is(h1, h2).org-title, .org-title { margin-bottom: 0; font-size: 15px !important; font-weight: 600 !important; line-height: 1.3; letter-spacing: -.01em; color: var(--panel-text); }
         .org-panel .org-gap { margin-top: 20px; }
         .org-subtitle { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--panel-text); }
         .org-muted { color: var(--org-muted); }
@@ -356,7 +363,7 @@
         .org-panel p { line-height: calc(.7em + 20px); }
         .org-info { width: 320px; max-width: calc(100vw - 40px); }
         /* Mismo diseño que las tarjetas de Inicio: título de 16px en seminegrita y texto gris de 15px; 20px entre todo y entre líneas */
-        [data-panel] .org-panel :is(h1, h2).org-card-title { margin: 0 0 0 0; font-size: 16px !important; font-weight: 600 !important; line-height: calc(.7em + 20px); color: var(--panel-text); }
+        [data-panel] .org-panel :is(h1, h2).org-card-title { margin: 0 0 0 0; font-size: 15px !important; font-weight: 600 !important; line-height: calc(.7em + 20px); color: var(--panel-text); }
         [data-panel] .org-panel p.org-card-text { margin: 20px 0 0; font-size: 15px !important; line-height: calc(.7em + 20px); color: var(--org-muted); }
         [data-panel] .org-panel :is(h1, h2).org-card-title.org-card-gap { margin-top: 20px; }
         /* Barra de herramientas: campos y botones del mismo alto (50px) y redondeo que las etiquetas de Inicio */
@@ -478,7 +485,7 @@
         .org-drag-ghost[data-state="bad"] .org-ghost-hint { color: #dc2626; }
 
         /* ===== Panel «Sin asignar» con el diseño de Inicio =====
-           Encabezado como las secciones de Inicio (título de 19px, texto gris y etiqueta con el total), un buscador y la lista
+           Encabezado como las secciones de Inicio (título de 18px, texto gris y etiqueta con el total), un buscador y la lista
            como «En línea ahora»: filas de 20px separadas por una línea fina, foto de 50px, nombre en seminegrita y datos en
            gris. Las acciones de cada fila aparecen al pasar el puntero. */
         .org-side-head { display: block; padding: 20px; border-bottom: 1px solid var(--panel-border) !important; }
@@ -524,13 +531,13 @@
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(header, footer, .border-t, .border-b, hr) { border-color: var(--panel-border) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > header, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > form > footer, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > footer { padding: 20px !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header :is(h1, p) { padding: 0 !important; line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; overflow: clip !important; overflow-clip-margin: 10px; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header h1 { font-size: 16px !important; font-weight: 600 !important; color: var(--panel-text) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header h1 { font-size: 15px !important; font-weight: 600 !important; color: var(--panel-text) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header p { font-size: 15px !important; color: var(--org-muted) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header .flex-col { gap: 20px !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-title-icon { display: none !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[aria-label="Cerrar"], :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[wire\:click="closeUserDetails"] { display: grid !important; height: auto !important; width: auto !important; padding: 20px !important; place-items: center; flex-shrink: 0; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; font-size: 20px !important; line-height: 10px !important; min-width: 50px; min-height: 50px; transition: background-color 150ms ease; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[aria-label="Cerrar"]:hover, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[wire\:click="closeUserDetails"]:hover { background: var(--panel-hover, var(--panel-subtle)) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-section-title { margin-top: 0; font-size: 16px !important; font-weight: 600 !important; line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; color: var(--panel-text) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-section-title { margin-top: 0; font-size: 15px !important; font-weight: 600 !important; line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; color: var(--panel-text) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(label, [id$="-label"]) { font-weight: 400 !important; color: var(--org-muted) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .org-detail-value, .app-date-trigger) { min-height: 50px; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; padding-left: 20px !important; padding-right: 20px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; box-shadow: none !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(input, select, textarea):disabled { color: var(--org-muted) !important; }
@@ -563,7 +570,7 @@
            lista una franja fija de 10px arriba y abajo (10 + 10 = 20 contra el borde). Se ven 3 filas completas (61px cada una). */
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row { border: 0 !important; padding: 10px 20px !important; scroll-snap-align: start; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list > div { padding: 0 !important; margin: 0 !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list { max-height: calc(61px * 3 + 20px) !important; border-top: 10px solid var(--panel-surface); border-bottom: 10px solid var(--panel-surface); scroll-snap-type: y mandatory; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list { max-height: calc(61px * 3 + 20px) !important; border-top: 10px solid var(--panel-surface); border-bottom: 10px solid var(--panel-surface); position: relative; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:hover { background: var(--panel-subtle) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row input { accent-color: #1A3A6B; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text { display: block; min-width: 0; flex: 1 1 auto; }
@@ -911,7 +918,7 @@
             @if ($canManagePermissions)
                 <article data-organization-module="permissions" class="organization-module-card flex h-[520px] w-full min-w-[350px] cursor-grab flex-col overflow-hidden rounded-[22px] bg-white active:cursor-grabbing">
                     <header class="grid h-[108px] shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-5 bg-[#1A3A6B] px-6"><div class="flex min-w-0 items-center gap-[15px]"><span class="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white"><x-feathericon-shield class="h-6 w-6" /></span><div><h2 class="text-[21px] font-bold leading-none text-white">Permisos</h2><p class="mt-2 whitespace-nowrap text-[13px] font-medium text-[#C9E1FF]">Seguridad y accesos</p></div></div><span class="whitespace-nowrap rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[12px] font-semibold text-white">{{ $totalPermissions }} reglas</span></header>
-                    <div class="flex min-h-0 flex-1 flex-col gap-5 p-6"><p class="text-[14px] font-medium leading-[1.75] text-[#1F4677]">Consulta y administra la matriz de acceso disponible para cada perfil.</p><div class="flex items-center justify-center gap-5"><div class="relative flex h-[118px] w-[118px] shrink-0 items-center justify-center rounded-full border-[10px] border-[#DCE9F8] bg-white/60"><div class="text-center"><x-feathericon-shield class="mx-auto h-6 w-6 text-[#1A3A6B]" /><strong class="mt-1 block text-[20px] text-[#102A52]">{{ $totalPermissions }}</strong><span class="text-[9px] font-semibold uppercase tracking-wider text-[#55749D]">reglas</span></div><span class="absolute bottom-0 right-0 h-5 w-5 rounded-full border-4 border-white bg-emerald-500"></span></div><div class="space-y-3 text-[11px] text-[#55749D]"><p><strong class="block text-[19px] text-[#102A52]">{{ $totalRoles }}</strong>Roles protegidos</p><p><strong class="block text-[19px] text-[#102A52]">{{ count($basePermissionProfiles) }}</strong>Perfiles base</p></div></div><p class="text-center text-[12px] font-semibold text-[#1F4D86]">Control por rol habilitado</p></div>
+                    <div class="flex min-h-0 flex-1 flex-col gap-5 p-6"><p class="text-[14px] font-medium leading-[1.75] text-[#1F4677]">Consulta y administra la matriz de acceso disponible para cada perfil.</p><div class="flex items-center justify-center gap-5"><div class="relative flex h-[118px] w-[118px] shrink-0 items-center justify-center rounded-full border-[10px] border-[#DCE9F8] bg-white/60"><div class="text-center"><x-feathericon-shield class="mx-auto h-6 w-6 text-[#1A3A6B]" /><strong class="mt-1 block text-[20px] text-[#102A52]">{{ $totalPermissions }}</strong><span class="text-[9px] font-semibold uppercase tracking-wider text-[#55749D]">reglas</span></div><span class="absolute bottom-0 right-0 h-5 w-5 rounded-full border-4 border-white bg-emerald-500"></span></div><div class="space-y-3 text-[11px] text-[#55749D]"><p><strong class="block text-[18px] text-[#102A52]">{{ $totalRoles }}</strong>Roles protegidos</p><p><strong class="block text-[18px] text-[#102A52]">{{ count($basePermissionProfiles) }}</strong>Perfiles base</p></div></div><p class="text-center text-[12px] font-semibold text-[#1F4D86]">Control por rol habilitado</p></div>
                     <footer class="grid h-[72px] shrink-0 grid-cols-3 bg-[#1A3A6B] p-[10px]"><livewire:administracion.permissions.catalog-manager :card-actions="true" :key="'permission-card-actions'" /></footer>
                 </article>
             @endif
@@ -996,7 +1003,7 @@
                     @elseif (count($orgChartTree) > 0)
                         <div id="org-tree-wrapper" wire:ignore.self class="relative origin-top-left" style="transform: scale(1) translate(0px, 0px); cursor: grab; width: max-content; min-width: 1000px; padding: 20px;">
                             {{-- Líneas entre jefes y equipos: las dibuja el script según dónde está cada tarjeta, Livewire no las toca --}}
-                            <svg class="org-lines" wire:ignore aria-hidden="true" focusable="false"></svg>
+                            <div class="org-lines" wire:ignore aria-hidden="true"></div>
                             <div class="flex flex-col items-center gap-6" style="min-width: max-content;">
                                 @foreach ($orgChartTree as $rootNode)
                                     <x-administracion.organigrama-node :node="$rootNode" :depth="0" />
@@ -1856,7 +1863,7 @@
                                                 <span id="edit-superiors-label" class="{{ $detailLabel }}">Jefe directo</span>
                                                 <p class="org-help">Marca a una sola persona; vuelve a marcarla para quitarla. Debe estar asignada al organigrama.</p>
                                                 <div x-data="backupOverlayScroll()" data-scroll-on-hover x-effect="$nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
-                                                    <div id="edit-superiors" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-superiors-label">
+                                                    <div id="edit-superiors" x-ref="scroller" data-row-step=".org-pick-row" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-superiors-label">
                                                         @forelse ($superiorCandidates as $superiorCandidate)
                                                             <div wire:key="superior-candidate-{{ $superiorCandidate->id }}">
                                                                 <label class="org-pick-row flex cursor-pointer items-center gap-[20px] p-[20px] text-left">
@@ -1877,7 +1884,7 @@
                                                 <span id="edit-subordinates-label" class="{{ $detailLabel }}">Subordinados directos</span>
                                                 <p class="org-help">Solo aparecen personas sin jefe o que ya te reportan directamente.</p>
                                                 <div x-data="backupOverlayScroll()" data-scroll-on-hover x-effect="$nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
-                                                    <div id="edit-subordinates" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-subordinates-label">
+                                                    <div id="edit-subordinates" x-ref="scroller" data-row-step=".org-pick-row" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-subordinates-label">
                                                         @forelse ($subordinateCandidates as $subordinateCandidate)
                                                             <div wire:key="subordinate-candidate-{{ $subordinateCandidate->id }}">
                                                                 <label class="org-pick-row flex cursor-pointer items-center gap-[20px] p-[20px] text-left">
@@ -2210,29 +2217,61 @@
             container.style.backgroundPosition = `${translateX * scale}px ${translateY * scale}px`;
         }
 
-        // Vista inicial: el nodo principal (el primero del árbol) queda centrado en horizontal y justo debajo de los controles.
+        // Vista inicial: el nodo principal (el primero del árbol; si hay varios arriba, el primero) queda centrado en horizontal
+        // en el recuadro del organigrama (#org-tree-container) y su borde de arriba a 20px exactos de la barra del buscador. Se mide con la posición de maquetación (offset), no
+        // con la que se ve en pantalla: así la animación de entrada (las tarjetas suben 8px) y el zoom no alteran el cálculo.
         function resetView() {
+            const treeEl = document.getElementById('org-tree-wrapper');
+            const root = treeEl ? treeEl.querySelector('.org-node') : null;
             scale = 1;
             translateX = 0;
             translateY = 0;
-            updateTransform();
-
-            const root = document.querySelector('#org-tree-wrapper .org-node');
             if (root) {
-                const wrapperRect = wrapper.getBoundingClientRect();
-                const nodeRect = root.getBoundingClientRect();
-                const containerRect = container.getBoundingClientRect();
-
+                let x = 0, y = 0, el = root;
+                while (el && el !== treeEl) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; }
                 const u = unit();
-                translateX = (containerRect.width / 2 - ((nodeRect.left + nodeRect.width / 2) - wrapperRect.left)) / u;
-                // La primera tarjeta queda 40px debajo de la barra de herramientas
+                const containerRect = container.getBoundingClientRect();
                 const bar = container.querySelector('.org-toolbar');
-                const barBottom = bar ? (bar.getBoundingClientRect().bottom - containerRect.top) / u : 70;
-                const top = barBottom < (containerRect.height / u) / 2 ? barBottom + 40 : 60;
-                translateY = top - (nodeRect.top - wrapperRect.top) / u;
-                updateTransform();
+                // En pantallas angostas la barra baja al pie del recuadro: entonces el nodo queda a 20px del borde de arriba
+                const barBottom = bar ? (bar.getBoundingClientRect().bottom - containerRect.top) / u : 50;
+                const top = barBottom < container.clientHeight / 2 ? barBottom + 20 : 20;
+                if (el === treeEl) {
+                    translateX = container.clientWidth / 2 - treeEl.offsetLeft - (x + root.offsetWidth / 2);
+                    translateY = top - treeEl.offsetTop - y;
+                } else {
+                    // Respaldo (no debería pasar): medir en pantalla con el árbol sin mover
+                    updateTransform();
+                    const wrapperRect = treeEl.getBoundingClientRect();
+                    const nodeRect = root.getBoundingClientRect();
+                    translateX = (containerRect.width / 2 - ((nodeRect.left + nodeRect.width / 2) - wrapperRect.left)) / u;
+                    translateY = top - (nodeRect.top - wrapperRect.top) / u;
+                }
             }
+            updateTransform();
+            autoView = { scale, x: translateX, y: translateY };
         }
+
+        // Si la pantalla cambia de tamaño (o terminan de cargar las letras o las tarjetas) mientras nadie ha movido ni acercado
+        // el organigrama, el primer nodo se vuelve a centrar: nunca queda descentrado. Una vez que la persona lo mueve, se respeta.
+        let autoView = null;
+        const recenterIfUntouched = () => {
+            if (autoView && scale === autoView.scale && translateX === autoView.x && translateY === autoView.y && ! isPanning) resetView();
+        };
+        if (window.ResizeObserver) {
+            const viewObserver = new ResizeObserver(() => requestAnimationFrame(recenterIfUntouched));
+            viewObserver.observe(container);
+            const treeElement = document.getElementById('org-tree-wrapper');
+            if (treeElement) viewObserver.observe(treeElement);
+        }
+        document.fonts?.ready.then(() => requestAnimationFrame(recenterIfUntouched));
+        // Durante los primeros segundos (fotos, letras y alturas de tarjetas que terminan de cargar) se comprueba seguido
+        window.addEventListener('load', () => requestAnimationFrame(recenterIfUntouched));
+        const settleChecks = setInterval(recenterIfUntouched, 150);
+        setTimeout(() => clearInterval(settleChecks), 4000);
+        // El zoom automático de la aplicación (--app-zoom) se calcula al cargar y al cambiar el tamaño de la ventana: cambia el
+        // tamaño de todo sin que el recuadro del organigrama lo avise, así que también se vigila.
+        window.addEventListener('resize', () => requestAnimationFrame(recenterIfUntouched));
+        new MutationObserver(() => requestAnimationFrame(recenterIfUntouched)).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
 
         // Tras cada actualización de Livewire: si cambió el filtro de área (o el árbol acaba de llegar) se parte de la vista
         // inicial; si no (alguien movió a una persona, o el organigrama se sincronizó), se conserva el movimiento y el zoom y
@@ -2616,10 +2655,10 @@
             if (!treeEl || !layer || !treeEl.offsetWidth) return;
             container.classList.add('org-svg-lines');
             const pos = treeBox(treeEl);
-            layer.setAttribute('width', treeEl.offsetWidth);
-            layer.setAttribute('height', treeEl.offsetHeight);
 
+            // Cada tramo: [tipo de línea, clase de forma, left, top, width, height]. El borde de 1px va centrado en la medida.
             const groups = { preview: [], dim: [], line: [] };
+            const vertical = (kind, x, y1, y2) => { if (y2 > y1) groups[kind].push(['org-ln-v', x - 0.5, y1, 0, y2 - y1]); };
             const walk = (wrapperEl) => {
                 const kids = [...wrapperEl.querySelectorAll(':scope > .org-children > .org-child > .visual-node-wrapper')];
                 const card = cardOf(wrapperEl);
@@ -2637,19 +2676,39 @@
                     }).filter(Boolean);
                     if (items.length) {
                         const barY = pb + (Math.min(...items.map((item) => item.top)) - pb) / 2;
-                        const minX = Math.min(...items.map((item) => item.cx));
-                        const maxX = Math.max(...items.map((item) => item.cx));
-                        items.forEach((item) => {
-                            let d;
-                            if (Math.abs(item.cx - px) < 1) {
-                                d = `M${px} ${pb}V${item.top}`;
-                            } else {
-                                const dir = Math.sign(item.cx - px);
-                                const outer = dir < 0 ? item.cx <= minX + 0.5 : item.cx >= maxX - 0.5;
-                                const r = outer ? Math.max(0, Math.min(12, Math.abs(item.cx - px), item.top - barY)) : 0;
-                                d = `M${px} ${pb}V${barY}H${item.cx - dir * r}` + (r ? `Q${item.cx} ${barY} ${item.cx} ${barY + r}` : '') + `V${item.top}`;
-                            }
-                            groups[item.kind].push(d);
+                        // Un solo tronco y una sola barra por jefe y tipo de línea: nada se pinta dos veces encima
+                        ['preview', 'dim', 'line'].forEach((kind) => {
+                            const own = items.filter((item) => item.kind === kind);
+                            if (!own.length) return;
+                            const side = own.filter((item) => Math.abs(item.cx - px) >= 1);
+                            const straight = own.some((item) => Math.abs(item.cx - px) < 1);
+                            if (straight) vertical(kind, px, pb, Math.max(...own.filter((item) => Math.abs(item.cx - px) < 1).map((item) => item.top)));
+                            if (!side.length) return;
+                            if (!straight) vertical(kind, px, pb, barY);
+                            const left = side.filter((item) => item.cx < px);
+                            const right = side.filter((item) => item.cx > px);
+                            const minX = left.length ? Math.min(...left.map((item) => item.cx)) : px;
+                            const maxX = right.length ? Math.max(...right.map((item) => item.cx)) : px;
+                            // Esquinas redondeadas de 12px en las ramas de los extremos
+                            const radius = (item) => Math.max(0, Math.min(12, Math.abs(item.cx - px), item.top - barY));
+                            const leftEnd = left.find((item) => item.cx === minX);
+                            const rightEnd = right.find((item) => item.cx === maxX);
+                            const rl = leftEnd ? radius(leftEnd) : 0;
+                            const rr = rightEnd ? radius(rightEnd) : 0;
+                            const x1 = minX + rl;
+                            const x2 = maxX - rr;
+                            if (x2 > x1) groups[kind].push(['org-ln-h', x1, barY - 0.5, x2 - x1, 0]);
+                            side.forEach((item) => {
+                                if (item === leftEnd && rl) {
+                                    groups[kind].push(['org-ln-l', item.cx - 0.5, barY - 0.5, rl, rl]);
+                                    vertical(kind, item.cx, barY + rl, item.top);
+                                } else if (item === rightEnd && rr) {
+                                    groups[kind].push(['org-ln-r', item.cx - rr - 0.5, barY - 0.5, rr, rr]);
+                                    vertical(kind, item.cx, barY + rr, item.top);
+                                } else {
+                                    vertical(kind, item.cx, barY, item.top);
+                                }
+                            });
                         });
                     }
                 }
@@ -2658,20 +2717,24 @@
             treeEl.querySelectorAll(':scope > div > .visual-node-wrapper').forEach(walk);
 
             // Primero la vista previa y lo atenuado; encima las líneas normales (donde se enciman se ve la normal)
-            const ordered = [...groups.preview.map((d) => [d, 'is-preview']), ...groups.dim.map((d) => [d, 'is-dim']), ...groups.line.map((d) => [d, ''])];
+            const ordered = [
+                ...groups.preview.map((seg) => [seg, ' is-preview']),
+                ...groups.dim.map((seg) => [seg, ' is-dim']),
+                ...groups.line.map((seg) => [seg, '']),
+            ];
             while (layer.childElementCount > ordered.length) layer.lastElementChild.remove();
-            ordered.forEach(([d, cls], index) => {
-                let path = layer.children[index];
-                if (!path) {
-                    path = document.createElementNS(SVG_NS, 'path');
-                    layer.append(path);
+            ordered.forEach(([[shape, x, y, w, h], extra], index) => {
+                let el = layer.children[index];
+                if (!el) {
+                    el = document.createElement('span');
+                    layer.append(el);
                 }
-                if (path.getAttribute('d') !== d) path.setAttribute('d', d);
-                if ((path.getAttribute('class') || '') !== cls) path.setAttribute('class', cls);
+                const cls = 'org-ln ' + shape + extra;
+                if (el.className !== cls) el.className = cls;
+                const css = `left:${x}px;top:${y}px;` + (shape === 'org-ln-v' ? `height:${h}px` : shape === 'org-ln-h' ? `width:${w}px` : `width:${w}px;height:${h}px`);
+                if (el.dataset.css !== css) { el.style.cssText = css; el.dataset.css = css; }
             });
         }
-
-        // Mientras las tarjetas se deslizan, las líneas se vuelven a trazar en cada cuadro
         function animateLines(ms) {
             linesUntil = Math.max(linesUntil, performance.now() + ms);
             if (linesFrame) return;

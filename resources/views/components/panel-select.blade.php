@@ -65,9 +65,10 @@
         },
         // Lista flotante: mismo zoom que la página (se mide en píxeles visibles y se divide entre el zoom); 10px bajo la caja o, si no cabe, encima.
         position() {
-            const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
             const rect = this.$root.getBoundingClientRect();
             const list = document.querySelector('[data-panel-select-list=\'' + this.uid + '\']');
+            // El zoom que de verdad tiene la lista (las pantallas a tamaño real, como el Panel General, la dejan sin zoom)
+            const zoom = (list && parseFloat(getComputedStyle(list).zoom)) || parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-zoom')) || 1;
             const height = list ? list.getBoundingClientRect().height : {{ $rows * 80 }} * zoom;
             const gap = 10;
             const width = Math.min(rect.width, window.innerWidth - 32);

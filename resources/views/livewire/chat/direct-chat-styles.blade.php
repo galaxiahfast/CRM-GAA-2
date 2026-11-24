@@ -12,7 +12,7 @@
     html.module-dark-theme [data-direct-chat] .dc-card { box-shadow: 0 0 30px rgba(0, 0, 0, .6); }
     [data-direct-chat] .dc-bar { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
     [data-direct-chat] .dc-divider { border-color: var(--panel-border); }
-    [data-direct-chat] .dc-title { font-size: 19px; font-weight: 600; line-height: 1; letter-spacing: -.01em; color: var(--panel-text); }
+    [data-direct-chat] .dc-title { font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: -.01em; color: var(--panel-text); }
     [data-direct-chat] .dc-name { font-size: 15px; font-weight: 600; line-height: 30px; color: var(--panel-text); }
     [data-direct-chat] p.dc-name { line-height: 1; }
     [data-direct-chat] .dc-muted { color: var(--dc-muted); }
@@ -22,6 +22,9 @@
     [data-direct-chat] .dc-initials { background: var(--dc-soft); color: var(--panel-text); }
     [data-direct-chat] .dc-icon-btn { display: grid; height: 40px; width: 40px; place-items: center; border-radius: 12px; color: var(--panel-text); transition: background-color 150ms ease; }
     [data-direct-chat] .dc-icon-btn:hover { background-color: var(--dc-soft); }
+    /* En la cabecera los botones (40px) no estiran la fila: se ven centrados en el renglón de «Mensajes», que queda a 20px
+       exactos de arriba y de abajo, igual que en la barra minimizada */
+    [data-direct-chat] header .dc-icon-btn { margin-block: -15px; }
     [data-direct-chat] .dc-badge { display: inline-flex; min-width: 24px; height: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; padding: 0 8px; background-color: var(--dc-green); color: #ffffff; line-height: 1; }
     /* Botón principal como la etiqueta fuerte de Inicio (la hora): fondo del color del texto */
     [data-direct-chat] .dc-primary { border-radius: 18px; padding: 15px 20px; background: var(--panel-text); color: var(--panel-surface); line-height: 1.3; transition: opacity 150ms ease; }

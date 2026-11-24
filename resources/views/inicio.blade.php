@@ -254,7 +254,7 @@
             [data-home] span.home-chip-strong span { font-size: inherit; }
             [data-home] .home-live-dot { height: 7px; width: 7px; border-radius: 9999px; background: #10b981; animation: home-pulse 2.4s ease-in-out infinite; }
             [data-home] .home-sec-head2 { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
-            [data-home] h2.home-h2 { font-size: 19px; font-weight: 600; line-height: calc(.7em + 20px); letter-spacing: -.01em; color: var(--panel-text); }
+            [data-home] h2.home-h2 { font-size: 18px; font-weight: 600; line-height: calc(.7em + 20px); letter-spacing: -.01em; color: var(--panel-text); }
             [data-home] :is(p, span).home-muted { font-size: 15px; line-height: calc(.7em + 20px); color: var(--home-muted); }
             [data-home] p.home-muted { margin-top: 20px; }
             [data-home] .home-sec-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
@@ -280,7 +280,7 @@
             [data-home] .home-tcard-icon { height: 72px !important; width: 72px !important; color: var(--panel-accent) !important; }
             [data-home] .home-tcard-body { flex: 1 1 auto !important; margin-top: 20px; padding: 0 !important; }
             [data-home] .home-tcard-body > span { padding: 0 !important; margin: 0 !important; overflow: visible !important; white-space: normal !important; }
-            [data-home] .home-tcard-body > span:first-child { font-size: 16px !important; font-weight: 600; line-height: calc(.7em + 20px) !important; color: var(--panel-text) !important; }
+            [data-home] .home-tcard-body > span:first-child { font-size: 15px !important; font-weight: 600; line-height: calc(.7em + 20px) !important; color: var(--panel-text) !important; }
             [data-home] .home-tcard-body > .home-tcard-text { display: block !important; margin-top: 20px !important; font-size: 15px !important; line-height: calc(.7em + 20px) !important; color: var(--home-muted); }
             [data-home] .home-tcard-foot { margin-top: 20px; padding: 0 !important; }
                         [data-home] .home-tcard-dots { display: none !important; }
