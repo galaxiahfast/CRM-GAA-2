@@ -71,7 +71,9 @@
     if ($permissions->allows($user, 'administration.organization.manage')) {
         $sections['General'][] = ['Organigrama', 'Estructura jerárquica y líneas de mando.', route('organigrama.index'), 'org'];
     }
-    $sections['General'][] = ['Panel General', 'Consulta clientes, archivos e indicadores.', route('dashboard'), 'dashboard'];
+    if ($permissions->allows($user, 'general.dashboard.view')) {
+        $sections['General'][] = ['Panel General', 'Consulta clientes, archivos e indicadores.', route('dashboard'), 'dashboard'];
+    }
 
     $canActivities = $permissions->allows($user, 'activities.manage');
     $canClock = $permissions->allows($user, 'time-control.clock.use');
@@ -109,10 +111,18 @@
     if ($permissions->allows($user, 'administration.organization.manage')) {
         $information[] = ['Administración', 'Colaboradores, roles, permisos y organización.', $administrationRoute, 'users'];
     }
-    $information[] = ['Conciliación Bancaria', 'Concilia tus movimientos bancarios.', route('bank-reconciliation.show', 'bancaria'), 'bank'];
-    $information[] = ['Conciliación OCR', 'Concilia a partir de documentos escaneados.', route('bank-reconciliation.show', 'ocr'), 'ocr'];
-    $information[] = ['Confirmaciones de Saldos', 'Prepara y da seguimiento a las confirmaciones.', route('confirmaciones.show', 'confirmaciones'), 'check'];
-    $sections['Información'] = $information;
+    if ($permissions->allows($user, 'information.bank-reconciliation.bancaria.view')) {
+        $information[] = ['Conciliación Bancaria', 'Concilia tus movimientos bancarios.', route('bank-reconciliation.show', 'bancaria'), 'bank'];
+    }
+    if ($permissions->allows($user, 'information.bank-reconciliation.ocr.view')) {
+        $information[] = ['Conciliación OCR', 'Concilia a partir de documentos escaneados.', route('bank-reconciliation.show', 'ocr'), 'ocr'];
+    }
+    if ($permissions->allows($user, 'information.confirmations.view')) {
+        $information[] = ['Confirmaciones de Saldos', 'Prepara y da seguimiento a las confirmaciones.', route('confirmaciones.show', 'confirmaciones'), 'check'];
+    }
+    if ($information !== []) {
+        $sections['Información'] = $information;
+    }
 
     $documents = [];
     if (Gate::allows('manage-delivery-notes')) {
@@ -128,11 +138,15 @@
         $sections['Documentos'] = $documents;
     }
 
-    $sections['Soporte'] = [
-        ['Preguntas', 'Consulta respuestas y orientación rápida.', route('soporte.preguntas'), 'help'],
-        ['Chat de Soporte', 'Habla con el equipo de soporte y da seguimiento.', route('soporte.ticket'), 'ticket'],
-        ['Mi Cuenta', 'Tus datos, seguridad y preferencias.', route('profile.show'), 'account'],
-    ];
+    $support = [];
+    if ($permissions->allows($user, 'support.questions.view')) {
+        $support[] = ['Preguntas', 'Consulta respuestas y orientación rápida.', route('soporte.preguntas'), 'help'];
+    }
+    if ($permissions->allows($user, 'support.chat.view')) {
+        $support[] = ['Chat de Soporte', 'Habla con el equipo de soporte y da seguimiento.', route('soporte.ticket'), 'ticket'];
+    }
+    $support[] = ['Mi Cuenta', 'Tus datos, seguridad y preferencias.', route('profile.show'), 'account'];
+    $sections['Soporte'] = $support;
 @endphp
 
 @php
@@ -257,8 +271,8 @@
             [data-home] a.home-inline-link { color: var(--home-green); font-weight: 500; text-decoration: none; transition: opacity 150ms ease; }
             [data-home] a.home-inline-link:hover { opacity: .7; }
             [data-home] .home-hero-meta { display: flex; flex-wrap: wrap; gap: 20px; }
-            [data-home] span.home-chip { display: inline-flex; align-items: center; gap: 8px; padding: 15px 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1.3; color: var(--panel-text); white-space: nowrap; }
-            [data-home] span.home-chip-strong { display: inline-block; background: var(--panel-text); border-color: var(--panel-text); color: var(--panel-surface); }
+            [data-home] span.home-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 50px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1; color: var(--panel-text); white-space: nowrap; }
+            [data-home] span.home-chip-strong { display: inline-flex; align-items: center; justify-content: center; gap: 0; background: var(--panel-text); border-color: var(--panel-text); color: var(--panel-surface); }
             [data-home] span.home-chip-strong span { font-size: inherit; }
             [data-home] .home-live-dot { height: 7px; width: 7px; border-radius: 9999px; background: #10b981; animation: home-pulse 2.4s ease-in-out infinite; }
             [data-home] .home-sec-head2 { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
@@ -282,7 +296,17 @@
             [data-home] .home-tcard-visual video.is-ready { opacity: 1; }
             [data-home] .home-tcard.is-lifted { scale: 1.03; box-shadow: 0 0 30px rgba(15, 23, 42, .18); }
             html.module-dark-theme [data-home] .home-tcard.is-lifted { box-shadow: 0 0 30px rgba(0, 0, 0, .7); }
-            [data-home] .home-tcard-visual { flex: none !important; height: 150px; padding: 0 !important; border-radius: 12px; background: #ffffff; }
+            [data-home] .home-tcard-visual { flex: none !important; height: 150px; padding: 0 !important; border-radius: 12px; background: transparent; }
+            /* Mismo diseño al pasar el puntero que en Panel General: tarjetas y renglones solo cambian el fondo a gris claro
+               (del mismo tono que el borde); el borde no se marca, no hay sombra y nada se mueve ni se aclara */
+            [data-panel][data-home] { --home-hover: #f1f1f4; }
+            html.module-dark-theme [data-panel][data-home] { --home-hover: #131316; }
+            [data-home] .home-tcard { transition: background-color 150ms ease, scale 220ms cubic-bezier(.4, 0, .2, 1), box-shadow 220ms ease; }
+            [data-home] .home-tcard:hover:not(.is-lifted):not(.is-dragging) { border-color: var(--panel-border) !important; box-shadow: none !important; background: var(--home-hover) !important; }
+            html.module-dark-theme [data-home] .home-tcard:hover:not(.is-lifted):not(.is-dragging) { box-shadow: none !important; }
+            [data-home] .home-row:hover, [data-home] .home-card:not(.home-tcard):hover, html.module-dark-theme [data-home] .home-row:hover, html.module-dark-theme [data-home] .home-card:not(.home-tcard):hover { background-color: var(--home-hover) !important; }
+            [data-home] .home-online-row .home-row:hover { background: var(--home-hover) !important; }
+            [data-home] a.home-inline-link:hover { opacity: 1 !important; }
             html.module-dark-theme [data-home] .home-tcard-visual { background: var(--panel-surface); }
             [data-home] .home-tcard-visual video { height: 120px !important; width: 120px !important; }
             [data-home] .home-tcard-icon { height: 72px !important; width: 72px !important; color: var(--panel-accent) !important; }
@@ -292,7 +316,9 @@
             [data-home] .home-tcard-body > .home-tcard-text { display: block !important; margin-top: 20px !important; font-size: 15px !important; line-height: calc(.7em + 20px) !important; color: var(--home-muted); }
             [data-home] .home-tcard-foot { margin-top: 20px; padding: 0 !important; }
                         [data-home] .home-tcard-dots { display: none !important; }
-            [data-home] .home-tcard-foot .home-link { margin-left: auto; font-size: 15px; font-weight: 500; transition: transform 180ms ease; }
+            [data-home] .home-tcard-foot .home-link { margin-left: auto; font-size: 15px; font-weight: 500; }
+            /* «Abrir» solo como texto, sin flecha */
+            [data-home] .home-open { display: inline-flex; align-items: center; gap: 8px; }
 
             /* En línea: lista en una sola tarjeta, con separadores finos */
             [data-home] .home-online-list { border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); }
@@ -301,7 +327,7 @@
             [data-home] .home-online-row .home-row:hover { padding-left: 20px !important; background: var(--home-soft); }
             [data-home] span.home-online-name { display: block; font-size: 15px; font-weight: 600; line-height: calc(.7em + 20px); color: var(--panel-text); }
             [data-home] span.home-online-meta { margin-top: 20px; font-size: 15px; line-height: calc(.7em + 20px); color: var(--home-muted); }
-            @media (prefers-reduced-motion: reduce) { [data-home] .home-tcard, [data-home] .home-tcard-foot .home-link { transition: none; } [data-home] .home-live-dot { animation: none; } }
+            @media (prefers-reduced-motion: reduce) { [data-home] .home-tcard { transition: none; } [data-home] .home-live-dot { animation: none; } }
         </style>
 
 
@@ -639,7 +665,7 @@
                                             <span class="home-tcard-dots" aria-hidden="true">
                                                 @foreach ($cards as $dot)<i class="{{ $loop->index === $loop->parent->index ? 'on' : '' }}"></i>@endforeach
                                             </span>
-                                            <span class="home-link leading-none">Abrir →</span>
+                                            <span class="home-link home-open leading-none">Abrir</span>
                                         </span>
                                     </a>
                                 @endforeach
