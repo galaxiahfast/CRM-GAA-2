@@ -23,6 +23,12 @@
     $canTimeSupervision = $permissionAccess->allows($currentUser, 'time-control.supervision.view');
     $canTimeControl = $canTimeActivities || $canTimeClock || $canTimeProductivity || $canTimeSupervision;
     $canOrganizationChart = $permissionAccess->allows($currentUser, 'administration.organization.manage');
+    $canDashboard = $permissionAccess->allows($currentUser, 'general.dashboard.view');
+    $canBankReconciliation = $permissionAccess->allows($currentUser, 'information.bank-reconciliation.bancaria.view');
+    $canBankReconciliationOcr = $permissionAccess->allows($currentUser, 'information.bank-reconciliation.ocr.view');
+    $canConfirmations = $permissionAccess->allows($currentUser, 'information.confirmations.view');
+    $canSupportQuestions = $permissionAccess->allows($currentUser, 'support.questions.view');
+    $canSupportChat = $permissionAccess->allows($currentUser, 'support.chat.view');
     $supportsDarkTheme = true;
 @endphp
 <script>
@@ -253,13 +259,13 @@
                 </div>
             @elseif (request()->routeIs('dashboard'))
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
-                    <span>Inicio</span>
+                    <span>General</span>
                     <span class="text-white">›</span>
                     <span class="text-white">Panel General</span>
                 </div>
             @elseif (request()->routeIs('customers.view'))
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
-                    <span>Inicio</span>
+                    <span>General</span>
                     <span class="text-white">›</span>
                     <a href="{{ route('dashboard') }}" class="transition-colors hover:text-white"
                         onclick="try { const r = JSON.parse(sessionStorage.getItem('customer-detail-return') || 'null'); if (r && r.url) { event.preventDefault(); window.location.href = r.url; } } catch (e) {}">Panel General</a>
@@ -561,6 +567,7 @@
                 <!-- ========================================================== -->
                 <!-- BOTÓN: Dashboard (vista completa anterior)                -->
                 <!-- ========================================================== -->
+                @if ($canDashboard)
                 <li class="pt-[20px] px-[15px] pb-0 m-0">
                     <a href="{{ route('dashboard') }}"
                         :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
@@ -574,6 +581,7 @@
                         <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Panel General</span>
                     </a>
                 </li>
+                @endif
 
                 <li class="px-[15px] pt-[20px] m-0" :class="collapsed ? 'hidden' : 'block'" aria-hidden="true">
                     <div class="border-t border-zinc-200"></div>
@@ -732,6 +740,7 @@
                 </li>
                 @endif
 
+                @if ($canBankReconciliation || $canBankReconciliationOcr)
                 <li x-data="{ openBankReconciliation: window.sidebarOpenGet('bank'), init() { this.$watch('openBankReconciliation', (value) => window.sidebarOpenSet('bank', value)); } }" class="relative pt-[20px] px-[15px] pb-0 m-0">
                     <button type="button" @click="openBankReconciliation = !openBankReconciliation"
                         :class="collapsed ? 'justify-start px-[15px] py-[15px]' : 'justify-between p-[15px]'"
@@ -750,25 +759,31 @@
                     <div x-show="openBankReconciliation" x-transition :class="collapsed ? 'pl-[15px]' : 'block'" class="relative" style="display: none;">
                         <div class="absolute left-[29px] top-[10px] bottom-0 w-[2px] bg-gray-200"></div>
                         <ul class="w-full">
+                            @if ($canBankReconciliationOcr)
                             <li class="pt-[20px] pl-[27px] pr-0 pb-0 m-0 w-full" :class="collapsed ? 'pl-[15px]' : 'pl-[37px]'">
                                 <a href="{{ route('bank-reconciliation.show', 'ocr') }}" class="group flex w-full items-center rounded-xl p-[15px] text-[15px] text-black transition-all duration-200 {{ request()->routeIs('bank-reconciliation.*') && request()->route('tool') === 'ocr' ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
                                     <svg class="h-5 w-5 shrink-0 transition-colors {{ request()->routeIs('bank-reconciliation.*') && request()->route('tool') === 'ocr' ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7V4h3m10 0h3v3M4 17v3h3m10 0h3v-3M7 12h10M8 9h8M8 15h8" /></svg>
                                     <span class="ms-[15px] flex h-[15px] items-center leading-none" :class="collapsed ? 'hidden' : 'inline'">Conciliación OCR</span>
                                 </a>
                             </li>
+                            @endif
+                            @if ($canBankReconciliation)
                             <li class="pt-[20px] pl-[27px] pr-0 pb-0 m-0 w-full" :class="collapsed ? 'pl-[15px]' : 'pl-[37px]'">
                                 <a href="{{ route('bank-reconciliation.show', 'bancaria') }}" class="group flex w-full items-center rounded-xl p-[15px] text-[15px] text-black transition-all duration-200 {{ request()->routeIs('bank-reconciliation.*') && request()->route('tool') === 'bancaria' ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
                                     <svg class="h-5 w-5 shrink-0 transition-colors {{ request()->routeIs('bank-reconciliation.*') && request()->route('tool') === 'bancaria' ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M6 10h12M6 14h5m3 0h4M6 18h5m3 0h4" /></svg>
                                     <span class="ms-[15px] flex h-[15px] items-center leading-none" :class="collapsed ? 'hidden' : 'inline'">Conciliación Bancaria</span>
                                 </a>
                             </li>
+                            @endif
                         </ul>
                     </div>
                 </li>
+                @endif
 
                 <!-- ========================================================== -->
                 <!-- BOTÓN: Confirmaciones de Saldos (auditoría)                -->
                 <!-- ========================================================== -->
+                @if ($canConfirmations)
                 <li class="pt-[20px] px-[15px] pb-0 m-0">
                     <a href="{{ route('confirmaciones.show', 'confirmaciones') }}" data-sidebar-label="Confirmaciones de Saldos"
                         :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
@@ -777,6 +792,7 @@
                         <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Confirmaciones de Saldos</span>
                     </a>
                 </li>
+                @endif
 
                     <li class="pt-[25px] px-[15px] pb-[15px] m-0" :class="collapsed ? 'hidden' : 'block'">
                         <span class="flex h-[15px] items-center text-[15px] font-medium leading-none text-black">Documentos</span>
@@ -838,6 +854,7 @@
                 <!-- ========================================================== -->
                 <!-- SUBMENÚ: Centro de ayuda (con flecha siempre visible)      -->
                 <!-- ========================================================== -->
+                @if ($canSupportQuestions || $canSupportChat)
                 <li x-data="{ openSoporte: window.sidebarOpenGet('help'), init() { this.$watch('openSoporte', (value) => window.sidebarOpenSet('help', value)); } }" class="relative pt-[20px] px-[15px] pb-0 m-0">
                     <button @click="openSoporte = !openSoporte" 
                         :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-between p-[15px]'"
@@ -871,6 +888,7 @@
                         <div class="absolute left-[29px] top-[10px] bottom-0 w-[2px] bg-gray-200"></div>
                         <ul class="space-y-0 w-full">
                             <!-- Preguntas -->
+                            @if ($canSupportQuestions)
                             <li class="pt-[20px] pl-[27px] pr-0 pb-0 m-0 w-full" :class="collapsed ? 'pl-[15px]' : 'pl-[37px]'">
                                 <a href="{{ route('soporte.preguntas') }}" 
                                     :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
@@ -881,7 +899,9 @@
                                     <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Preguntas</span>
                                 </a>
                             </li>
+                            @endif
                             <!-- Ticket -->
+                            @if ($canSupportChat)
                             <li class="pt-[20px] pl-[27px] pr-0 pb-0 m-0 w-full" :class="collapsed ? 'pl-[15px]' : 'pl-[37px]'">
                                 <a href="{{ route('soporte.ticket') }}" 
                                     :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
@@ -892,9 +912,11 @@
                                     <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Chat de Soporte</span>
                                 </a>
                             </li>
+                            @endif
                         </ul>
                     </div>
                 </li>
+                @endif
 
             </ul>
         </div>
