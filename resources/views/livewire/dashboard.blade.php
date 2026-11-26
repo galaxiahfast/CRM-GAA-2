@@ -45,10 +45,12 @@
         [data-panel][data-dashboard] { --panel-border: #a1a1aa; }
         [data-dashboard] {
             --dash-green: #15803d;
-            --dash-muted: color-mix(in srgb, var(--panel-text) 58%, transparent);
+            --dash-muted: #6b6b6b;
             --dash-soft: color-mix(in srgb, var(--panel-accent) 6%, var(--panel-surface));
             color: var(--panel-text);
         }
+        /* Gris claro al pasar el puntero, del mismo tono que el borde (#a1a1aa); un gris neutro junto a ese borde se ve verdoso */
+        [data-panel][data-dashboard] { --panel-hover: #f1f1f4; }
         html.module-dark-theme [data-panel][data-dashboard] {
             --panel-page: #09090b;
             --panel-surface: #09090b;
@@ -58,6 +60,7 @@
             --panel-border: #52525b;
             --panel-text: #ffffff;
             --dash-green: #4ade80;
+            --dash-muted: #949494;
             --dash-soft: #111116;
             background-color: var(--panel-page);
         }
@@ -83,7 +86,6 @@
         [data-dashboard] .dash-chip.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
         [data-dashboard] .dash-chip:disabled { opacity: .4; cursor: default; }
         [data-dashboard] .dash-link { color: var(--dash-green); font-weight: 500; transition: opacity 150ms ease; }
-        [data-dashboard] .dash-link:hover { opacity: .7; }
 
         /* Tarjetas: borde gris de 1px, esquinas de 18px, 20px de relleno; al pasar el mouse solo el borde se vuelve negro */
         [data-dashboard] .dash-card { border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); padding: 20px; transition: border-color 150ms ease; }
@@ -110,10 +112,21 @@
         /* Los campos no se remarcan al pasar el mouse ni al elegirlos: el borde sigue gris */
         [data-dashboard] :is(.dash-field, .panel-field):is(:hover, :focus, :focus-within) { border-color: var(--panel-border) !important; outline: none !important; box-shadow: none !important; }
         [data-dashboard] .dash-field::placeholder { color: var(--dash-muted); }
+        /* Un solo diseño al pasar el puntero en toda la pantalla:
+           - Botones y campos con borde (mes, año, buscador, Incompletos/Completos, páginas): solo el contorno en negro.
+           - Tarjetas, renglones y opciones de las listas: solo el fondo gris claro.
+           - Enlaces en verde: no cambian. Nada se mueve. */
+        [data-dashboard] .dash-hero .panel-field, [data-dashboard] .dash-field { transition: border-color 150ms ease; }
+        [data-dashboard] .dash-hero .panel-field:hover, [data-dashboard] .dash-field:hover { border-color: var(--panel-text) !important; }
+        [data-dashboard] .dash-feed-row, [data-dashboard] .dash-card.is-link { transition: background-color 150ms ease; }
+        body:has([data-dashboard]) [data-panel-select-list] .panel-option { transition: background-color 150ms ease; }
+        body:has([data-dashboard]) [data-panel-select-list] .panel-option:is(:hover, .is-active) { background-color: #f1f1f4; }
+        html.module-dark-theme body:has([data-dashboard]) [data-panel-select-list] .panel-option:is(:hover, .is-active) { background-color: #131316; }
+        body:has([data-dashboard]) [data-panel-select-list] .panel-option[aria-selected="true"] { color: var(--panel-text); font-weight: 600; }
 
         /* Tarjetas del resumen como las de Inicio: zona de 150px con la animación, y entran subiendo en cascada al cargar */
         [data-dashboard] .dash-tcard-visual { height: 150px; margin-bottom: 20px; }
-        /* Tarjetas de clientes como las de Inicio: zona de 150px con el aro, nombre y RFC, y al pie los puntos de los servicios y «Ver cliente» */
+        /* Tarjetas de clientes como las de Inicio: zona de 150px con el aro, nombre y RFC, y al pie «Ver cliente» */
         [data-dashboard] .dash-ccard-visual { position: relative; display: flex; justify-content: center; padding: 30px 0 20px; }
         [data-dashboard] .dash-ccard-visual .percentage-text { font-size: 15px; font-weight: 600; }
         [data-dashboard] .dash-ccard-visual .radial-progress svg { width: 90px !important; height: 90px !important; }
@@ -123,9 +136,6 @@
         [data-dashboard] .dash-ccard-arrow { position: absolute; top: 75px; display: flex; padding: 10px; translate: 0 -50%; color: var(--dash-muted); transition: color 150ms ease; }
         [data-dashboard] .dash-ccard-arrow.is-prev { left: -10px; }
         [data-dashboard] .dash-ccard-arrow.is-next { right: -10px; }
-        [data-dashboard] .dash-ccard-menu { display: flex; margin: -10px; padding: 10px; color: var(--dash-muted); transition: color 150ms ease; }
-        [data-dashboard] .dash-ccard-menu:hover { color: var(--panel-text); }
-        [data-dashboard] .dash-ccard-arrow:hover { color: var(--panel-text); }
         /* Aro en 0%: un brillo suave recorre la vuelta para que no se vea apagado */
         [data-dashboard] .dash-ccard-visual .radial-progress.is-zero::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: conic-gradient(from 0deg, transparent 0 70%, rgba(0, 0, 0, .14) 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7.2px), #000 calc(100% - 7.2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 7.2px), #000 calc(100% - 7.2px)); animation: dash-ring-sweep 2.8s linear infinite; pointer-events: none; }
         html.module-dark-theme [data-dashboard] .dash-ccard-visual .radial-progress.is-zero::after { background: conic-gradient(from 0deg, transparent 0 70%, rgba(255, 255, 255, .22) 100%); }
@@ -133,15 +143,11 @@
         @keyframes dash-ring-sweep { to { rotate: 360deg; } }
         @keyframes dash-zero-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
         @media (prefers-reduced-motion: reduce) { [data-dashboard] .dash-ccard-visual .radial-progress.is-zero::after, [data-dashboard] .dash-ccard-visual .radial-progress.is-zero .percentage-text { animation: none; } }
-        [data-dashboard] .dash-ccard-foot { display: flex; height: 15px; align-items: center; justify-content: space-between; gap: 20px; margin-top: 20px; }
+        [data-dashboard] .dash-ccard-foot { display: flex; height: 15px; align-items: center; justify-content: flex-end; margin-top: 20px; }
         [data-dashboard] .dash-ccard-foot > span { line-height: 1; }
-        [data-dashboard] .dash-ccard-dots { display: inline-flex; gap: 6px; }
-        [data-dashboard] .dash-ccard-dots i { height: 6px; width: 6px; border-radius: 9999px; background: var(--panel-border); transition: background-color 150ms ease; }
-        [data-dashboard] .dash-ccard-dots i.on { background: var(--panel-text); }
-        [data-dashboard] .dash-ccard-open { margin-left: auto; font-size: 15px; transition: transform 180ms ease; }
-        [data-dashboard] .dash-ccard:hover .dash-ccard-open { transform: translateX(4px); }
-        @media (prefers-reduced-motion: reduce) { [data-dashboard] .dash-ccard-open, [data-dashboard] .dash-ccard-dots i { transition: none; } }
-        /* Encabezado apilado (columna angosta): título, descripción y, 20px abajo, la etiqueta del periodo */
+        /* «Ver cliente» solo como texto, sin flecha */
+        [data-dashboard] .dash-ccard-open { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1; }
+                /* Encabezado apilado (columna angosta): título, descripción y, 20px abajo, la etiqueta del periodo */
         [data-dashboard] .dash-head.dash-head-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
         [data-dashboard] .dash-head.dash-head-stack > .dash-meta { margin-top: 0; }
         /* Costado «Actividad reciente»: una tarjeta como «En línea ahora» de Inicio, renglones con foto de 50px y tres líneas a 20px */
@@ -161,6 +167,10 @@
         @keyframes dash-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, .45); } 50% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0); } }
         @media (prefers-reduced-motion: reduce) { [data-dashboard] .dash-live-dot { animation: none; } [data-dashboard] .dash-feed-row { transition: none; } }
         @keyframes dash-rise { from { opacity: 0; translate: 0 16px; } to { opacity: 1; translate: 0 0; } }
+        /* Al pasar el puntero por las tarjetas (resumen, clientes y actividad) solo el fondo se pone gris claro: nada se mueve ni cambia de color */
+        [data-dashboard] .dash-tcard { transition: background-color 150ms ease; }
+        [data-dashboard] .dash-tcard:hover { background: var(--panel-hover); }
+        [data-dashboard] .dash-ccard .dash-link:hover, [data-dashboard] .dash-ccard .dash-link { opacity: 1; }
         [data-dashboard] .dash-tcard { animation: dash-rise 450ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--d, 0) * 1ms); }
         @media (prefers-reduced-motion: reduce) { [data-dashboard] .dash-tcard { animation: none; } }
         @media (prefers-reduced-motion: reduce) { [data-dashboard] :is(.dash-chip, .dash-card, .dash-field, .panel-field, .dash-link, .dash-icon-btn) { transition: none; } }
@@ -358,7 +368,7 @@
                                 <div wire:key="dashboard-customer-{{ $customer->id }}" role="link" tabindex="0" @click="openCustomer(@js(route('customers.view', $customer->id)))" @keydown.enter="openCustomer(@js(route('customers.view', $customer->id)))"
                                     class="dash-card is-link dash-ccard relative flex min-w-0 flex-col">
                                     {{-- Como las tarjetas de Inicio: arriba la zona de 150px (el aro de un servicio a la vez, con flechas a
-                                         los lados), luego el nombre y el RFC, y al pie los puntos de los servicios y «Ver cliente» --}}
+                                         los lados), luego el nombre y el RFC, y al pie «Ver cliente» --}}
                                     @php $serviceList = $uniqueServiceIds->values(); @endphp
                                     <div class="flex min-w-0 flex-1 flex-col" x-data="{ page: 0, last: {{ max(0, $serviceList->count() - 1) }} }">
                                         <div class="dash-ccard-visual">
@@ -393,22 +403,6 @@
                                                 </div>
                                             @endif
 
-                                            @if ($customer->services->isNotEmpty())
-                                                <div data-card-actions @click.stop @keydown.enter.stop class="absolute right-0 top-0 z-10 flex">
-                                                    <x-dropdown align="right" width="48" content-classes="panel-surface panel-border border p-[5px] !rounded-[18px]" dropdown-classes="!top-full !mt-[10px] !rounded-[18px]">
-                                                        <x-slot name="trigger">
-                                                            <button type="button" wire:click.prevent aria-label="Opciones del cliente" class="dash-ccard-menu cursor-pointer focus:outline-none focus:ring-0">
-                                                                <svg width="4" height="18" viewBox="0 0 4 18" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="2" /><circle cx="2" cy="9" r="2" /><circle cx="2" cy="16" r="2" /></svg>
-                                                            </button>
-                                                        </x-slot>
-
-                                                        <x-slot name="content">
-                                                            <button type="button" wire:click.prevent='annualReport({{ $customer->id }})'
-                                                                class="panel-tab block w-full rounded-[14px] bg-transparent p-[20px] text-left leading-none focus:outline-none focus:ring-0">Resumen anual</button>
-                                                        </x-slot>
-                                                    </x-dropdown>
-                                                </div>
-                                            @endif
                                         </div>
 
                                         <div class="mt-[30px] min-w-0 flex-1" title="{{ $displayName }}">
@@ -417,13 +411,7 @@
                                         </div>
 
                                         <div class="dash-ccard-foot">
-                                            {{-- Un punto por servicio (con uno solo, un punto); sin servicios no hay puntos --}}
-                                            <span class="dash-ccard-dots" aria-hidden="true">
-                                                @foreach ($serviceList as $serviceIndex => $serviceId)
-                                                    <i :class="page === {{ $serviceIndex }} ? 'on' : ''"></i>
-                                                @endforeach
-                                            </span>
-                                            <span class="dash-link dash-ccard-open">Ver cliente <span aria-hidden="true">→</span></span>
+                                            <span class="dash-link dash-ccard-open">Ver cliente</span>
                                         </div>
                                     </div>
                                 </div>
@@ -529,8 +517,5 @@
         @endif
     </main>
 
-    @if ($annualReportCustomerId)
-        @livewire('annual-report-modal', ['customerId' => $annualReportCustomerId, 'year' => $selectedYear], key('annual-report-'.$annualReportCustomerId.'-'.$selectedYear))
-    @endif
 
 </div>

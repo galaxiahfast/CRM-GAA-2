@@ -6,6 +6,10 @@ use App\Models\Customer;
 use App\Models\CustomerFile;
 use App\Models\Service;
 use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Livewire\Component;
 
@@ -84,9 +88,7 @@ class Dashboard extends Component
             ->pluck('id');
 
         $this->getCustomers();
-        $this->countTotalFilesMonth();
-        $this->countTotalFilesYear();
-        $this->countTotalFiles();
+        $this->refreshFileTotals();
         $this->calculatePercentage();
         $this->dashboardReady = true;
     }
@@ -95,11 +97,6 @@ class Dashboard extends Component
     {
         $user = auth()->user();
         $role = $user->role?->role;
-        $dashboardRelations = [
-            'services:id,service_id',
-            'states:id',
-            'statements:id',
-        ];
 
         // Un rol nuevo puede no tener todavía una regla de clientes asociada.
         // En ese caso el dashboard debe mostrarse vacío, no fallar al iniciar sesión.
@@ -107,7 +104,6 @@ class Dashboard extends Component
 
         if ($user->isAdmin() || $role === 'Coordinador') {
             $this->customers = Customer::query()
-                ->with($dashboardRelations)
                 ->whereNull('deleted_at')
                 ->get();
         } elseif ($role === 'Contador') {
@@ -115,19 +111,47 @@ class Dashboard extends Component
                 $q->where('accountant_id', $user->id);
             })
                 ->whereNull('deleted_at')
-                ->with(array_merge($dashboardRelations, [
+                ->with([
                     'accountants' => function ($q) {
                         $q->wherePivot('status', 1);
                     },
-                ]))
+                ])
                 ->get();
         } elseif ($user->role?->usesPermissionProfile(\App\Models\Role::PROFILE_AUXILIARY) || $role === 'Auxiliar') {
             $this->customers = Customer::whereHas('interns', function ($q) use ($user) {
                 $q->where('intern_id', $user->id);
             })
                 ->whereNull('deleted_at')
-                ->with(array_merge($dashboardRelations, ['interns']))
+                ->with(['interns'])
                 ->get();
+        }
+
+        $this->attachLightRelations($this->customers);
+    }
+
+    /**
+     * Servicios, estados y declaraciones de cada cliente como filas ligeras (id y service_id; id) en lugar de modelos con tabla
+     * pivote: con miles de clientes, crear esos modelos era más de la mitad del tiempo de carga. La vista solo lee esos campos.
+     */
+    private function attachLightRelations($customers): void
+    {
+        if ($customers->isEmpty()) {
+            return;
+        }
+
+        $ids = $customers->modelKeys();
+        $services = DB::table('customer_services as cs')
+            ->join('sub_services as ss', 'ss.id', '=', 'cs.sub_service_id')
+            ->whereIn('cs.customer_id', $ids)
+            ->get(['cs.customer_id', 'ss.id', 'ss.service_id'])
+            ->groupBy('customer_id');
+        $states = DB::table('customer_states')->whereIn('customer_id', $ids)->get(['customer_id', 'state_id as id'])->groupBy('customer_id');
+        $statements = DB::table('customer_statements')->whereIn('customer_id', $ids)->get(['customer_id', 'statement_id as id'])->groupBy('customer_id');
+
+        foreach ($customers as $customer) {
+            $customer->setRelation('services', $services->get($customer->id, collect()));
+            $customer->setRelation('states', $states->get($customer->id, collect()));
+            $customer->setRelation('statements', $statements->get($customer->id, collect()));
         }
     }
 
@@ -141,9 +165,9 @@ class Dashboard extends Component
         }
 
         $customerIds = $customers->pluck('id')->all();
-        $periodFilesByCustomer = CustomerFile::query()
+        // Filas ligeras (sin modelos Eloquent): con miles de archivos, crear un modelo por fila era lo más caro
+        $periodFilesByCustomer = $this->applyPeriod(CustomerFile::query()
             ->select([
-                'id',
                 'customer_id',
                 'sub_service_id',
                 'file_type',
@@ -151,112 +175,201 @@ class Dashboard extends Component
                 'statement_id',
                 'state_id',
             ])
-            ->whereIn('customer_id', $customerIds)
-            ->when($this->selectedMonth || $this->selectedYear, function ($query) {
-                $query->whereYear('upload_period', $this->selectedYear)
-                    ->whereMonth('upload_period', $this->selectedMonth);
-            })
+            ->whereIn('customer_id', $customerIds))
+            ->toBase()
             ->get()
             ->groupBy('customer_id');
 
         // Las comprobaciones de comprobantes normales históricamente no están
         // limitadas al periodo seleccionado. Se cargan una sola vez y se
         // conservan las mismas reglas sin hacer una consulta por cada archivo.
-        $normalFilesByCustomer = CustomerFile::query()
+        // Los comprobantes normales solo se consultan para los clientes que tienen alguna complementaria en el periodo (son los
+        // únicos para los que el cálculo los necesita); solo importa qué combinaciones existen, así que va con DISTINCT.
+        $customersWithComplementary = [];
+        foreach ($periodFilesByCustomer as $customerId => $files) {
+            foreach ($files as $file) {
+                if ((int) $file->declaration_type === 0 && (int) $file->file_type === 1) {
+                    $customersWithComplementary[] = $customerId;
+                    break;
+                }
+            }
+        }
+
+        $normalFilesByCustomer = $customersWithComplementary === [] ? collect() : CustomerFile::query()
             ->select(['customer_id', 'sub_service_id', 'statement_id', 'state_id'])
-            ->whereIn('customer_id', $customerIds)
+            ->distinct()
+            ->whereIn('customer_id', $customersWithComplementary)
             ->where('declaration_type', 1)
             ->where('file_type', 0)
+            ->toBase()
             ->get()
             ->groupBy('customer_id');
 
         foreach ($customers as $customer) {
-            $customerFiles = $periodFilesByCustomer->get($customer->id, collect());
-            $normalFiles = $normalFilesByCustomer->get($customer->id, collect());
-            $normalStateIds = $normalFiles->pluck('state_id')->filter(fn ($id) => $id !== null)->map(fn ($id) => (int) $id)->flip();
-            $normalStatementIds = $normalFiles->pluck('statement_id')->filter(fn ($id) => $id !== null)->map(fn ($id) => (int) $id)->flip();
-            $normalSubServiceIds = $normalFiles->pluck('sub_service_id')->filter(fn ($id) => $id !== null)->map(fn ($id) => (int) $id)->flip();
-            $complementaryFiles = $customerFiles
-                ->where('declaration_type', 0)
-                ->where('file_type', 1);
+            $normalStateIds = [];
+            $normalStatementIds = [];
+            $normalSubServiceIds = [];
+            foreach ($normalFilesByCustomer->get($customer->id, []) as $file) {
+                if ($file->state_id !== null) {
+                    $normalStateIds[(int) $file->state_id] = true;
+                }
+                if ($file->statement_id !== null) {
+                    $normalStatementIds[(int) $file->statement_id] = true;
+                }
+                if ($file->sub_service_id !== null) {
+                    $normalSubServiceIds[(int) $file->sub_service_id] = true;
+                }
+            }
 
-            // Servicio 1 y 2 cliente 1
-            $uniqueServiceIds = $customer->services->pluck('service_id')->unique();
+            // Una sola pasada por los archivos del periodo: cuántos hay por apartado y cuáles son complementarias
+            $filesBySub = [];
+            $complementaryBySub = [];
+            $complementaryStates = [];
+            $complementaryStatements = [];
+            foreach ($periodFilesByCustomer->get($customer->id, []) as $file) {
+                $sub = $file->sub_service_id === null ? null : (int) $file->sub_service_id;
+                if ($sub !== null) {
+                    $filesBySub[$sub] = ($filesBySub[$sub] ?? 0) + 1;
+                }
+                if ((int) $file->declaration_type === 0 && (int) $file->file_type === 1) {
+                    if ($sub !== null) {
+                        $complementaryBySub[$sub] = ($complementaryBySub[$sub] ?? 0) + 1;
+                    }
+                    if ($file->state_id !== null) {
+                        $complementaryStates[] = (int) $file->state_id;
+                    }
+                    if ($file->statement_id !== null) {
+                        $complementaryStatements[] = (int) $file->statement_id;
+                    }
+                }
+            }
 
-            foreach ($uniqueServiceIds as $serviceId) {
+            // Apartados contratados por servicio (en el orden en que aparecen los servicios)
+            $subsByService = [];
+            foreach ($customer->services as $service) {
+                $subsByService[(int) $service->service_id][] = (int) $service->id;
+            }
+            $statesCount = count($customer->states);
+            $statementsCount = count($customer->statements);
+
+            foreach ($subsByService as $serviceId => $subServicesIds) {
                 $key = "{$customer->id}-{$serviceId}";
-                $subServicesIds = $customer->services
-                    ->where('service_id', $serviceId)
-                    ->pluck('id');
-                $filesCount = $customerFiles->whereIn('sub_service_id', $subServicesIds)->count();
+                $filesCount = 0;
+                $complementaryAcuse = 0;
+                foreach ($subServicesIds as $sub) {
+                    $filesCount += $filesBySub[$sub] ?? 0;
+                    $complementaryAcuse += $complementaryBySub[$sub] ?? 0;
+                }
 
-                $totalFilesAvaible = $subServicesIds->count() * 2;
+                $totalFilesAvaible = count($subServicesIds) * 2;
 
-                if ($subServicesIds->contains(1)) {
+                if (in_array(1, $subServicesIds, true)) {
                     $totalFilesAvaible -= 2;
-                    $totalFilesAvaible += $customer->states->count() * 2;
+                    $totalFilesAvaible += $statesCount * 2;
 
-                    $complementariaAcuseStates = $complementaryFiles->whereNotNull('state_id');
-
-                    foreach ($complementariaAcuseStates as $file) {
-                        $hasNormalComprobanteState = $normalStateIds->has((int) $file->state_id);
-
-                        if ($hasNormalComprobanteState) {
-                            $totalFilesAvaible--;
+                    foreach ($complementaryStates as $stateId) {
+                        $totalFilesAvaible--;
+                        if (isset($normalStateIds[$stateId])) {
                             $filesCount--;
-                        } else {
-                            $totalFilesAvaible--;
                         }
                     }
                 }
 
-                if ($subServicesIds->contains(6)) {
+                if (in_array(6, $subServicesIds, true)) {
                     $totalFilesAvaible -= 2;
-                    $totalFilesAvaible += $customer->statements->count() * 2;
-                    $complementariaAcuseStatements = $complementaryFiles->whereNotNull('statement_id');
+                    $totalFilesAvaible += $statementsCount * 2;
 
-                    foreach ($complementariaAcuseStatements as $file) {
-                        $hasNormalComprobanteStatement = $normalStatementIds->has((int) $file->statement_id);
-
-                        if ($hasNormalComprobanteStatement) {
-                            $totalFilesAvaible--;
+                    foreach ($complementaryStatements as $statementId) {
+                        $totalFilesAvaible--;
+                        if (isset($normalStatementIds[$statementId])) {
                             $filesCount--;
-                        } else {
-                            $totalFilesAvaible--;
                         }
                     }
                 }
 
-                $otherServices = $customer->services->whereNotIn('id', [1, 6]);
-                if ($otherServices->isNotEmpty()) {
-                    $complementariaAcuseSub = $complementaryFiles
-                        ->whereIn('sub_service_id', $subServicesIds)
-                        ->whereIn('sub_service_id', $otherServices->pluck('id'))
-                        ->whereNotNull('sub_service_id');
-
-                    foreach ($complementariaAcuseSub as $file) {
-                        $hasNormalComprobanteSub = $normalSubServiceIds->has((int) $file->sub_service_id);
-
-                        if ($hasNormalComprobanteSub) {
-                            $totalFilesAvaible--;
-                            $filesCount--;
-                        } else {
-                            $totalFilesAvaible--;
-                        }
+                // Complementarias de los demás apartados (no 1 ni 6) de este servicio
+                foreach ($subServicesIds as $sub) {
+                    if ($sub === 1 || $sub === 6) {
+                        continue;
+                    }
+                    $count = $complementaryBySub[$sub] ?? 0;
+                    $totalFilesAvaible -= $count;
+                    if (isset($normalSubServiceIds[$sub])) {
+                        $filesCount -= $count;
                     }
                 }
-
-                $complementaryAcuse = $complementaryFiles
-                    ->whereIn('sub_service_id', $subServicesIds)
-                    ->count();
 
                 if ($complementaryAcuse > 0) {
                     $totalFilesAvaible += $complementaryAcuse * 2;
                 }
-                $percentage = $filesCount > 0 ? round(($filesCount / $totalFilesAvaible) * 100) : 0;
 
-                $this->percentages[$key] = $percentage;
+                $this->percentages[$key] = $filesCount > 0 ? round(($filesCount / $totalFilesAvaible) * 100) : 0;
             }
+        }
+
+    }
+
+    /**
+     * Rango de fechas del periodo elegido [inicio, fin). Se usa en lugar de whereYear/whereMonth porque así la consulta puede
+     * usar el índice de upload_period. null = mes no válido (no hay archivos que coincidan).
+     */
+    private function periodRange(): ?array
+    {
+        $year = (int) $this->selectedYear;
+        $month = (int) $this->selectedMonth;
+
+        if ($year < 1 || $month < 1 || $month > 12) {
+            return null;
+        }
+
+        $start = Carbon::create($year, $month, 1)->startOfDay();
+
+        return [$start->toDateString(), $start->copy()->addMonth()->toDateString()];
+    }
+
+    /** Aplica el periodo elegido (mes y año) a una consulta de archivos; con los dos vacíos no filtra, como antes. */
+    private function applyPeriod($query)
+    {
+        if (! ($this->selectedMonth || $this->selectedYear)) {
+            return $query;
+        }
+
+        $range = $this->periodRange();
+
+        return $range
+            ? $query->where('upload_period', '>=', $range[0])->where('upload_period', '<', $range[1])
+            : $query->whereRaw('1 = 0');
+    }
+
+    /** Total de archivos, del año y del mes elegido en una sola consulta. */
+    public function refreshFileTotals(): void
+    {
+        $ids = $this->customerIds;
+
+        if ($ids === null || count($ids) === 0) {
+            $this->totalFiles = $this->totalFilesYear = $this->totalFilesMonth = 0;
+
+            return;
+        }
+
+        $query = CustomerFile::query()->whereIn('customer_id', $ids);
+        $yearStart = $this->selectedYear ? Carbon::create((int) $this->selectedYear, 1, 1)->toDateString() : null;
+        $yearEnd = $this->selectedYear ? Carbon::create((int) $this->selectedYear + 1, 1, 1)->toDateString() : null;
+        $range = ($this->selectedMonth && $this->selectedYear) ? $this->periodRange() : null;
+
+        $row = $query->toBase()->selectRaw(
+            'count(*) as total, '
+            .($yearStart ? 'coalesce(sum(upload_period >= ? and upload_period < ?), 0)' : '0').' as year_total, '
+            .($range ? 'coalesce(sum(upload_period >= ? and upload_period < ?), 0)' : 'count(*)').' as month_total',
+            array_merge($yearStart ? [$yearStart, $yearEnd] : [], $range ? $range : [])
+        )->first();
+
+        $this->totalFiles = (int) $row->total;
+        $this->totalFilesYear = $yearStart ? (int) $row->year_total : (int) $row->total;
+        $this->totalFilesMonth = (int) $row->month_total;
+        // Con mes sin rango válido (mes y año elegidos pero el mes no existe) no hay archivos del mes
+        if ($this->selectedMonth && $this->selectedYear && ! $range) {
+            $this->totalFilesMonth = 0;
         }
     }
 
@@ -307,7 +420,11 @@ class Dashboard extends Component
     {
         $ids = collect($this->customers ?? [])->pluck('id');
 
-        return $ids->isEmpty() ? 0 : CustomerFile::whereIn('customer_id', $ids)->whereDate('created_at', today())->count();
+        // Rango de hoy (en vez de whereDate) para poder usar el índice de created_at
+        return $ids->isEmpty() ? 0 : CustomerFile::whereIn('customer_id', $ids)
+            ->where('created_at', '>=', today())
+            ->where('created_at', '<', today()->addDay())
+            ->count();
     }
 
     public function getFilteredCustomersProperty()
@@ -331,38 +448,39 @@ class Dashboard extends Component
             return $customers;
         }
 
-        return $customers->filter(function ($customer) {
-            $customerPercentages = collect($this->percentages)
-                ->filter(function ($percentage, $key) use ($customer) {
-                    return str_starts_with($key, "{$customer->id}-");
-                });
+        // Promedio de los servicios de cada cliente, calculado una sola vez (las llaves son «cliente-servicio»)
+        $totals = [];
+        foreach ($this->percentages as $key => $percentage) {
+            $customerId = (int) $key;
+            $totals[$customerId][0] = ($totals[$customerId][0] ?? 0) + $percentage;
+            $totals[$customerId][1] = ($totals[$customerId][1] ?? 0) + 1;
+        }
 
-            if ($customerPercentages->isEmpty()) {
+        $wantComplete = $this->filterType === 'complete';
+
+        return $customers->filter(function ($customer) use ($totals, $wantComplete) {
+            if (! isset($totals[$customer->id])) {
                 return false;
             }
 
-            $average = $customerPercentages->avg();
+            $average = $totals[$customer->id][0] / $totals[$customer->id][1];
 
-            if ($this->filterType === 'complete') {
-                return $average == 100;
-            }
-
-            return $average < 100;
+            return $wantComplete ? $average == 100 : $average < 100;
         });
     }
 
     public function countTotalFilesMonth()
     {
-        $this->totalFilesMonth = CustomerFile::whereIn('customer_id', $this->customerIds)->when($this->selectedMonth && $this->selectedYear, function ($query) {
-            $query->whereYear('upload_period', $this->selectedYear)
-                ->whereMonth('upload_period', $this->selectedMonth);
-        })->count();
+        $this->totalFilesMonth = $this->selectedMonth && $this->selectedYear
+            ? $this->applyPeriod(CustomerFile::whereIn('customer_id', $this->customerIds))->count()
+            : CustomerFile::whereIn('customer_id', $this->customerIds)->count();
     }
 
     public function countTotalFilesYear()
     {
         $this->totalFilesYear = CustomerFile::whereIn('customer_id', $this->customerIds)->when($this->selectedYear, function ($query) {
-            $query->whereYear('upload_period', $this->selectedYear);
+            $query->where('upload_period', '>=', Carbon::create((int) $this->selectedYear, 1, 1)->toDateString())
+                ->where('upload_period', '<', Carbon::create((int) $this->selectedYear + 1, 1, 1)->toDateString());
         })->count();
     }
 
@@ -375,15 +493,14 @@ class Dashboard extends Component
     {
         $this->customerPage = 1;
         $this->calculatePercentage();
-        $this->countTotalFilesMonth();
+        $this->refreshFileTotals();
     }
 
     public function updatedSelectedYear()
     {
         $this->customerPage = 1;
         $this->calculatePercentage();
-        $this->countTotalFilesYear();
-        $this->countTotalFilesMonth();
+        $this->refreshFileTotals();
     }
 
     public function updatedSearch()
@@ -396,19 +513,6 @@ class Dashboard extends Component
         $lastPage = max(1, (int) ceil($this->filteredCustomers->count() / $this->customersPerPage()));
         $this->customerPage = max(1, min($page, $lastPage));
         $this->dispatch('dashboard-page-changed');
-    }
-
-    /** Cliente cuyo resumen anual está abierto en la ventana emergente (null = cerrada). */
-    public ?int $annualReportCustomerId = null;
-
-    public function annualReport($customerId): void
-    {
-        $this->annualReportCustomerId = (int) $customerId;
-    }
-
-    public function closeAnnualReport(): void
-    {
-        $this->annualReportCustomerId = null;
     }
 
     public function redirectToCreateCustomer()
