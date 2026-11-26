@@ -1702,6 +1702,9 @@ class PanelAdministracion extends Component
                 ->orderBy('name')
                 ->get(['id', 'name', 'last_name', 'email'])
             : collect();
+        if ($this->isEditingUser) {
+            \App\Services\Authorization\AccessPermissionCatalog::ensure();
+        }
         $availableUserPermissions = $this->isEditingUser
             ? AccessPermission::query()->active()->orderBy('module')->orderBy('sort_order')->orderBy('name')->get()
             : collect();

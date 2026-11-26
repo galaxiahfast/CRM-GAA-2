@@ -1,57 +1,16 @@
 <?php
 
+use App\Services\Authorization\AccessPermissionCatalog;
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
     public function up(): void
     {
-        DB::transaction(function (): void {
-            foreach (config('access-permissions.catalog', []) as $definition) {
-                DB::table('access_permissions')->updateOrInsert(
-                    ['key' => $definition['key']],
-                    Arr::only($definition, ['name', 'module', 'description', 'sort_order']) + [
-                        'is_active' => true,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ],
-                );
-
-                $permissionId = DB::table('access_permissions')->where('key', $definition['key'])->value('id');
-                $roleIds = DB::table('roles')->whereIn('role', $definition['roles'] ?? [])->pluck('id');
-
-                foreach ($roleIds as $roleId) {
-                    DB::table('role_access_permission')->insertOrIgnore([
-                        'role_id' => $roleId,
-                        'access_permission_id' => $permissionId,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                }
-
-                foreach ($definition['profiles'] ?? [] as $profile) {
-                    $groupName = match ($profile) {
-                        'administrator' => 'Administración completa',
-                        'auxiliary' => 'Operación auxiliar',
-                        default => null,
-                    };
-                    $groupId = $groupName
-                        ? DB::table('permission_groups')->where('name', $groupName)->value('id')
-                        : null;
-
-                    if ($groupId) {
-                        DB::table('permission_group_access_permission')->insertOrIgnore([
-                            'permission_group_id' => $groupId,
-                            'access_permission_id' => $permissionId,
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-                    }
-                }
-            }
-        });
+        // Crea los apartados nuevos con sus accesos por defecto. Lee config/access-permissions.php directamente, así que
+        // funciona aunque el servidor tenga la configuración en caché de una versión anterior.
+        AccessPermissionCatalog::sync();
     }
 
     public function down(): void

@@ -31,7 +31,7 @@ class AccessPermissionSeeder extends Seeder
                 );
 
                 $roleIds = Role::query()
-                    ->whereIn('role', $definition['roles'] ?? [])
+                    ->when(($definition['roles'] ?? []) !== '*', fn ($query) => $query->whereIn('role', (array) ($definition['roles'] ?? [])))
                     ->pluck('id')
                     ->all();
 

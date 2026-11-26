@@ -32,7 +32,7 @@ return [
             'description' => 'Consulta el resumen general, clientes e indicadores.',
             'visual' => 'dashboard',
             'sort_order' => 5,
-            'roles' => ['Administrador', 'Coordinador', 'Contador', 'Auxiliar'],
+            'roles' => '*', // pantalla que antes estaba abierta para cualquier usuario: todos los roles la conservan por defecto
             'profiles' => ['administrator', 'auxiliary'],
         ],
         [
@@ -182,7 +182,7 @@ return [
             'description' => 'Consulta y utiliza la conciliación bancaria.',
             'visual' => 'bank',
             'sort_order' => 120,
-            'roles' => ['Administrador', 'Coordinador', 'Contador', 'Auxiliar'],
+            'roles' => '*', // pantalla que antes estaba abierta para cualquier usuario: todos los roles la conservan por defecto
             'profiles' => ['administrator', 'auxiliary'],
         ],
         [
@@ -192,7 +192,7 @@ return [
             'description' => 'Consulta y utiliza la conciliación mediante OCR.',
             'visual' => 'ocr',
             'sort_order' => 130,
-            'roles' => ['Administrador', 'Coordinador', 'Contador', 'Auxiliar'],
+            'roles' => '*', // pantalla que antes estaba abierta para cualquier usuario: todos los roles la conservan por defecto
             'profiles' => ['administrator', 'auxiliary'],
         ],
         [
@@ -202,7 +202,7 @@ return [
             'description' => 'Consulta y prepara confirmaciones de saldos.',
             'visual' => 'confirmations',
             'sort_order' => 140,
-            'roles' => ['Administrador', 'Coordinador', 'Contador', 'Auxiliar'],
+            'roles' => '*', // pantalla que antes estaba abierta para cualquier usuario: todos los roles la conservan por defecto
             'profiles' => ['administrator', 'auxiliary'],
         ],
         [
@@ -242,7 +242,7 @@ return [
             'description' => 'Consulta las preguntas y guías del centro de ayuda.',
             'visual' => 'support',
             'sort_order' => 180,
-            'roles' => ['Administrador', 'Coordinador', 'Contador', 'Auxiliar'],
+            'roles' => '*', // pantalla que antes estaba abierta para cualquier usuario: todos los roles la conservan por defecto
             'profiles' => ['administrator', 'auxiliary'],
         ],
         [
@@ -252,7 +252,7 @@ return [
             'description' => 'Accede al chat general de soporte.',
             'visual' => 'support',
             'sort_order' => 190,
-            'roles' => ['Administrador', 'Coordinador', 'Contador', 'Auxiliar'],
+            'roles' => '*', // pantalla que antes estaba abierta para cualquier usuario: todos los roles la conservan por defecto
             'profiles' => ['administrator', 'auxiliary'],
         ],
     ],

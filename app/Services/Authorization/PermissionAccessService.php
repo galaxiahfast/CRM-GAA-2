@@ -35,6 +35,8 @@ class PermissionAccessService
             return [];
         }
 
+        AccessPermissionCatalog::ensure();
+
         if ($role->permission_group_id) {
             return DB::table('permission_group_access_permission as group_permission')
                 ->join('access_permissions as access_permission', 'access_permission.id', '=', 'group_permission.access_permission_id')
@@ -70,6 +72,9 @@ class PermissionAccessService
         if (! $user || ! $user->role_id || $permissionKey === '') {
             return false;
         }
+
+        // Si el servidor se actualizó sin migrar (o con configuración en caché), los apartados nuevos se crean solos.
+        AccessPermissionCatalog::ensure();
 
         // Una excepción individual siempre prevalece sobre el paquete del rol. Se cargan
         // todas las excepciones de la persona en una sola consulta por petición.

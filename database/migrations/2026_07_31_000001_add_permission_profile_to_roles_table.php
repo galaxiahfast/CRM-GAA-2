@@ -32,7 +32,7 @@ return new class extends Migration
             );
 
             $permissionId = DB::table('access_permissions')->where('key', $definition['key'])->value('id');
-            $roleIds = DB::table('roles')->whereIn('role', $definition['roles'] ?? [])->pluck('id');
+            $roleIds = ($definition['roles'] ?? []) === '*' ? DB::table('roles')->pluck('id') : DB::table('roles')->whereIn('role', (array) ($definition['roles'] ?? []))->pluck('id');
 
             foreach ($roleIds as $roleId) {
                 DB::table('role_access_permission')->insertOrIgnore([
