@@ -465,7 +465,7 @@
            cada una: el buscador 3 personas y las áreas 6; «Sin asignar» las que quepan en el panel (lo calcula el script). */
         #search-results > .org-row { box-sizing: content-box; height: calc(.7em * 3 + 40px); scroll-snap-align: start; }
         /* «Personas sin asignar»: mismo diseño que las listas de la ficha: cajas de texto de 15px, 18px entre líneas y 20px de relleno (20 + 15 + 18 + 15 + 18 + 15 + 20 = 121px). */
-        .org-un-row { box-sizing: border-box; height: 121px; scroll-snap-align: start; }
+        .org-un-row { box-sizing: border-box; height: var(--org-un-row, 121px); scroll-snap-align: start; }
         /* Con content-box el ancho no incluye el relleno: la fila mide el ancho de la lista menos sus 20px de cada lado */
         #search-results > .org-row { width: calc(100% - 40px); }
         .org-option { box-sizing: content-box; height: .7em; scroll-snap-align: start; }
@@ -474,7 +474,8 @@
         #search-results { max-height: none !important; height: auto; scroll-snap-type: y mandatory; }
         #physical-area-results { max-height: none !important; scroll-snap-type: y mandatory; }
         .org-side-list { scroll-snap-type: y mandatory; }
-        .org-side { bottom: auto !important; }
+        /* «Personas sin asignar»: panel lateral como la ficha de usuario (pegado al borde derecho, de arriba a abajo y con las esquinas izquierdas redondeadas). */
+        .org-side { position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: auto !important; width: min(var(--org-side-w), 100vw) !important; max-width: none !important; height: 100dvh !important; z-index: 200000; border-right-width: 0 !important; border-radius: 18px 0 0 18px !important; }
 
         /* Verde de Inicio para lo que se puede soltar y para la vista previa; anillo y fondo suaves de las tarjetas de Inicio */
         [data-panel] { --org-flow: #15803d; --org-ring: color-mix(in srgb, var(--panel-accent) 35%, var(--panel-border)); --org-soft: color-mix(in srgb, var(--panel-accent) 6%, var(--panel-surface)); }
@@ -546,8 +547,13 @@
            Encabezado como las secciones de Inicio (título de 18px, texto gris y etiqueta con el total), un buscador y la lista
            como «En línea ahora»: filas de 20px separadas por una línea fina, foto de 50px, nombre en seminegrita y datos en
            gris. Las acciones de cada fila aparecen al pasar el puntero. */
+        .org-side-head .org-title, .org-side-head .org-gap { margin: 0 !important; padding: 4px 0; line-height: 15px !important; box-sizing: content-box; }
+        .org-side-head .org-title { margin-bottom: -4px !important; }
+        .org-side-head .org-gap { margin-top: 14px !important; }
         .org-side-head { display: block; padding: 20px; border-bottom: 1px solid var(--panel-border) !important; }
         .org-side-head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+        .org-side-close { display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); font-size: 20px; line-height: 20px; transition: background-color 150ms ease; }
+        .org-side-close:hover { background: var(--panel-subtle); }
         .org-side .org-side-search { width: 100%; margin-top: 20px; box-shadow: none !important; }
         .org-un-row { position: relative; display: flex; align-items: center; gap: 20px; padding: 20px; cursor: grab; transition: background-color 150ms ease, opacity 150ms ease; }
         .org-un-row:hover { background: var(--org-soft); }
@@ -589,7 +595,7 @@
         html.module-dark-theme :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) { --panel-border: #52525b; box-shadow: 0 0 30px rgba(0, 0, 0, .6) !important; }
         /* El panel se dibuja fuera del escalado general de la aplicación: 20px en CSS son 20px visibles. */
         [data-administration-modal="user-details"] { zoom: calc(1 / var(--app-zoom, 1)); }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] > .org-user-modal.administration-form-panel { position: absolute !important; inset: 0 0 0 auto !important; width: min(720px, 100vw) !important; max-width: 720px !important; height: 100% !important; min-height: 100% !important; max-height: 100% !important; border: 1px solid var(--panel-border) !important; border-right-width: 0 !important; border-radius: 18px 0 0 18px !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] > .org-user-modal.administration-form-panel { position: absolute !important; inset: 0 0 0 auto !important; width: min(var(--org-drawer-w), 100vw) !important; max-width: var(--org-drawer-w) !important; height: 100% !important; min-height: 100% !important; max-height: 100% !important; border: 1px solid var(--panel-border) !important; border-right-width: 0 !important; border-radius: 18px 0 0 18px !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(header, footer, .border-t, .border-b, hr) { border-color: var(--panel-border) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > header, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > form > footer, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > footer { padding: 20px !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header :is(h1, p) { padding: 0 !important; line-height: 20px !important; overflow: hidden !important; }
@@ -642,8 +648,9 @@
         /* Texto de 15px con cajas exactas (15px de alto): 20px de aire entre nombre y correo y 20px entre una persona y la siguiente; la fila mide 20 + 15 + 18 + 15 + 20 = 88px (relleno de 20px arriba y abajo y 18px entre nombre y correo), sin márgenes ni líneas divisorias. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] label.org-pick-row { height: 88px !important; min-height: 88px !important; margin: 0 !important; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-pick-box { border: 1px solid var(--panel-border) !important; border-radius: 18px !important; }
-        /* Con la ficha abierta se quita la barra de la página: así el panel y su barra de desplazamiento quedan pegados al borde derecho de la ventana. */
-        html:has([data-administration-modal="user-details"]) { overflow: hidden !important; }
+        /* En el organigrama la barra de la página no se dibuja nunca (la página sigue desplazándose igual): así los paneles laterales quedan pegados al borde derecho y, al abrirlos o cerrarlos, el contenido de atrás no se mueve. */
+        html:has(#organigrama-principal) { scrollbar-width: none; }
+        html:has(#organigrama-principal)::-webkit-scrollbar { display: none; width: 0; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel :is(section, div) > p.org-text20, body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel section p.org-text20 { margin-top: -10px !important; margin-bottom: -10px !important; line-height: 35px !important; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel section h2.org-title15 { margin-top: 0 !important; margin-bottom: 20px !important; line-height: 15px !important; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel :is(section, div) > p.org-text20.org-after-label { margin-top: 10px !important; }
@@ -717,12 +724,22 @@
         }
         @keyframes org-rise { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
         .org-toolbar, .org-side { animation: org-rise 320ms cubic-bezier(.16, 1, .3, 1) both; }
+        /* Anchos de los paneles laterales: la ficha de usuario necesita 600px para que quepa su subtítulo; «Personas sin asignar» es más angosto. */
+        :root { --org-drawer-w: 600px; --org-side-w: 480px; }
         .org-toolbar { animation-delay: 60ms; }
-        .org-side { animation-delay: 120ms; }
+        /* Paneles laterales («Personas sin asignar» y ficha de usuario): entran deslizándose de derecha a izquierda, sin aparecer de golpe. */
+        @keyframes org-slide-in { from { transform: translate3d(100%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+        @keyframes org-fade-in { from { opacity: 0; } to { opacity: 1; } }
+        .org-side { animation: org-slide-in 420ms cubic-bezier(.16, 1, .3, 1) both !important; animation-delay: 0ms !important; }
+        [data-administration-modal="user-details"] { animation: org-fade-in 240ms ease both; }
+        /* La ficha arranca fuera de la pantalla y se desliza cuando ya terminó de armarse (si arrancara antes, el navegador ocupado la mostraría ya puesta, de golpe). */
+        [data-administration-modal="user-details"] > .org-user-modal { transform: translate3d(100%, 0, 0); transition: transform 420ms cubic-bezier(.16, 1, .3, 1); }
+        [data-administration-modal="user-details"] > .org-user-modal.org-in { transform: translate3d(0, 0, 0); }
         @media (prefers-reduced-motion: reduce) {
             #org-tree-wrapper { transition: none; }
             .org-ready #org-tree-wrapper::after { display: none; animation: none; }
-            .org-toolbar, .org-side { animation: none; }
+            .org-toolbar, .org-side, [data-administration-modal="user-details"] { animation: none !important; }
+            [data-administration-modal="user-details"] > .org-user-modal { transition: none !important; }
         }
         /* Pantallas angostas: la barra va abajo (en dos filas: campos arriba y botones abajo), los menús se abren hacia arriba
            y el panel de «Sin asignar» queda encima del árbol sin tapar la barra */
@@ -730,7 +747,6 @@
             .org-toolbar { top: auto !important; bottom: 20px; left: 20px; right: 20px !important; flex-wrap: wrap; justify-content: flex-end; }
             .org-toolbar > div:not(.relative):first-child, .org-toolbar > div.w-\[240px\] { flex: 1 1 200px; }
             .org-drop { top: auto !important; bottom: calc(100% + 10px) !important; }
-            .org-side { top: 20px; bottom: 160px; }
         }
 
         /* Estilo para el contenedor en modo fullscreen */
@@ -1255,6 +1271,7 @@
                             <h2 class="org-title">Personas sin asignar</h2>
                             <p class="org-muted org-gap">Arrástralas hacia el organigrama.</p>
                         </div>
+                        <button type="button" @click="open = false; openedForDrag = false" class="org-side-close focus:outline-none focus:ring-0" aria-label="Cerrar">&times;</button>
                     </div>
                     @if ($orgChartLoaded && count($unassignedUsers) > 3)
                         <input type="search" x-model="q" class="org-field org-side-search" placeholder="Buscar por nombre o correo" aria-label="Buscar en sin asignar" autocomplete="off">
@@ -1790,7 +1807,7 @@
     @php($detailPrimaryButton = 'admin-btn admin-btn-primary inline-flex h-[50px] min-w-28 items-center justify-center gap-[20px] rounded-xl px-[20px] text-[15px] leading-none transition hover:opacity-90 focus:outline-none focus:ring-0 disabled:cursor-wait disabled:opacity-60')
     <div x-data="{ visible: true }" x-show="visible" @click.capture="const button = $event.target.closest('button'); if (button?.getAttribute('wire:click') === 'closeUserDetails') visible = false" @keydown.escape.window="visible = false; $wire.closeUserDetails()" class="fixed inset-0 z-[200001] flex items-stretch justify-end bg-black/25" role="dialog" aria-modal="true" aria-labelledby="user-details-title" data-administration-modal="user-details">
         {{-- Mismo marco que el modal de Usuarios: blanco, bordes grises, 20px de relleno. --}}
-        <div @click.outside="if ($event.target.closest('.app-date-panel, [role=listbox]')) return; visible = false; $wire.closeUserDetails()" class="org-user-modal administration-form-panel absolute inset-y-0 right-0 flex h-auto w-full max-w-[720px] flex-col overflow-hidden border-l border-zinc-200 bg-white shadow-2xl" style="font-size: 15px; overscroll-behavior: contain;">
+        <div x-data="{ slid: false }" x-init="setTimeout(() => slid = true, 40)" :class="{ 'org-in': slid }" @click.outside="if ($event.target.closest('.app-date-panel, [role=listbox]')) return; visible = false; $wire.closeUserDetails()" class="org-user-modal administration-form-panel absolute inset-y-0 right-0 flex h-auto w-full max-w-[720px] flex-col overflow-hidden border-l border-zinc-200 bg-white shadow-2xl" style="font-size: 15px; overscroll-behavior: contain;">
 
             {{-- ===== ENCABEZADO (fijo) ===== --}}
             <header class="flex flex-shrink-0 items-center justify-between gap-[20px] border-b border-zinc-200 bg-white p-[20px]">
@@ -2357,10 +2374,19 @@
         fit(document.getElementById('physical-area-results'), 6);
         const side = document.querySelector('.org-side');
         const list = side ? side.querySelector('.org-side-list') : null;
-        const box = document.getElementById('org-tree-container');
-        if (side && list && box && side.offsetParent) {
-            const room = box.clientHeight - side.offsetTop - 100 - (side.offsetHeight - list.offsetHeight);
-            fit(list, Infinity, Math.max(room, 0));
+        if (side && list && side.offsetParent) {
+            const wrapper = list.closest('[data-scroll-on-hover]');
+            const used = [...side.children].filter((child) => child !== wrapper && child.offsetParent).reduce((sum, child) => {
+                const style = getComputedStyle(child);
+                return sum + child.offsetHeight + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+            }, 0);
+            const available = Math.max(side.clientHeight - used, 0);
+            const rows = [...list.querySelectorAll('.org-un-row')].filter((row) => row.offsetParent).length;
+            // Solo filas completas y la lista llega hasta el borde de abajo: las filas se reparten el alto sobrante (121px como mínimo).
+            const fitRows = Math.max(1, Math.floor(available / 121));
+            const rowHeight = rows >= fitRows ? Math.floor(available / fitRows) : 121;
+            list.style.setProperty('--org-un-row', rowHeight + 'px');
+            fit(list, fitRows, available);
         }
     };
     if (!window.orgFitListsReady) {
