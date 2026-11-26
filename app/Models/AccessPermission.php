@@ -34,4 +34,11 @@ class AccessPermission extends Model
         return $this->belongsToMany(Role::class, 'role_access_permission')
             ->withTimestamps();
     }
+
+    public function overriddenUsers()
+    {
+        return $this->belongsToMany(User::class, 'user_access_permission_overrides')
+            ->withPivot('is_allowed')
+            ->withTimestamps();
+    }
 }

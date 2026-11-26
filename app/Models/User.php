@@ -218,6 +218,14 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsTo(Role::class, 'role_id', 'id');
     }
 
+    /** Excepciones individuales que se aplican por encima del paquete de permisos del rol. */
+    public function accessPermissionOverrides(): BelongsToMany
+    {
+        return $this->belongsToMany(AccessPermission::class, 'user_access_permission_overrides')
+            ->withPivot('is_allowed')
+            ->withTimestamps();
+    }
+
     public function interns()
     {
         return $this->belongsToMany(User::class, 'user_interns', 'intern_id', 'created_by');

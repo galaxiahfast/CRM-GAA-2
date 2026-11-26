@@ -223,6 +223,38 @@ class RolePermissionLifecycleTest extends TestCase
         $this->assertTrue((new PermissionAccessService())->allows($user->fresh(), 'customers.manage'));
     }
 
+    public function test_individual_overrides_take_precedence_over_the_role_package(): void
+    {
+        $role = Role::create(['role' => 'Auxiliar individual', 'permission_profile' => Role::PROFILE_AUXILIARY]);
+        $user = $this->createUser($role, 'individual-access@test.mx');
+        $clock = AccessPermission::where('key', 'time-control.clock.use')->firstOrFail();
+        $roles = AccessPermission::where('key', 'administration.roles.manage')->firstOrFail();
+        $access = app(PermissionAccessService::class);
+
+        $this->assertTrue($access->allows($user, $clock->key));
+        $this->assertFalse($access->allows($user, $roles->key));
+
+        $access->syncUserOverrides($user, [$clock->id => false, $roles->id => true]);
+
+        $this->assertFalse($access->allows($user, $clock->key));
+        $this->assertTrue($access->allows($user, $roles->key));
+    }
+
+    public function test_removing_an_individual_override_restores_the_role_package(): void
+    {
+        $role = Role::create(['role' => 'Auxiliar restaurable', 'permission_profile' => Role::PROFILE_AUXILIARY]);
+        $user = $this->createUser($role, 'restore-access@test.mx');
+        $clock = AccessPermission::where('key', 'time-control.clock.use')->firstOrFail();
+        $access = app(PermissionAccessService::class);
+
+        $access->syncUserOverrides($user, [$clock->id => false]);
+        $this->assertFalse($access->allows($user, $clock->key));
+
+        $access->syncUserOverrides($user, []);
+        $this->assertTrue($access->allows($user, $clock->key));
+        $this->assertDatabaseMissing('user_access_permission_overrides', ['user_id' => $user->id]);
+    }
+
     private function createUser(Role $role, string $email): User
     {
         return User::create([

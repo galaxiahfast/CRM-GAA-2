@@ -107,7 +107,7 @@ Route::middleware([
 
     Route::get('/dashboard/{customerId?}', function () {
         return view('dashboard');
-    })->name('dashboard');
+    })->middleware('access.permission:general.dashboard.view')->name('dashboard');
 
     Route::get('/dashboard/{customerId}/report', CustomerReport::class)->name('dashboard.customer.report');
 
@@ -301,7 +301,9 @@ Route::middleware([
     // ==========================================
     // CONCILIACION BANCARIA (todos los usuarios autenticados)
     // ==========================================
-    Route::prefix('conciliacion-bancaria')->name('bank-reconciliation.')->group(function () {
+    Route::prefix('conciliacion-bancaria')
+        ->middleware('access.permission:information.bank-reconciliation.{tool}.view')
+        ->name('bank-reconciliation.')->group(function () {
         Route::get('/{tool}', [BankReconciliationToolController::class, 'show'])
             ->whereIn('tool', ['ocr', 'bancaria'])
             ->name('show');
@@ -313,7 +315,9 @@ Route::middleware([
     // ==========================================
     // AUDITORIA - CONFIRMACIONES DE SALDOS (todos los usuarios autenticados)
     // ==========================================
-    Route::prefix('confirmaciones')->name('confirmaciones.')->group(function () {
+    Route::prefix('confirmaciones')
+        ->middleware('access.permission:information.confirmations.view')
+        ->name('confirmaciones.')->group(function () {
         Route::get('/{tool}', [AuditoriaConfirmacionesController::class, 'show'])
             ->whereIn('tool', ['confirmaciones'])
             ->name('show');
@@ -326,8 +330,12 @@ Route::middleware([
     // SOPORTE (Disponible para todos los usuarios autenticados)
     // ==========================================
     Route::prefix('soporte')->name('soporte.')->group(function () {
-        Route::get('/ticket', TicketChat::class)->name('ticket');
-        Route::get('/preguntas', QuestionsBot::class)->name('preguntas');
+        Route::get('/ticket', TicketChat::class)
+            ->middleware('access.permission:support.chat.view')
+            ->name('ticket');
+        Route::get('/preguntas', QuestionsBot::class)
+            ->middleware('access.permission:support.questions.view')
+            ->name('preguntas');
         Route::middleware('can:manage-delivery-notes')->group(function () {
             Route::get('/hoja-entrega', EquipmentDeliveryNotes::class)->name('hoja-entrega');
             Route::get('/hoja-entrega/{report}/pdf', [EquipmentDeliveryDocumentController::class, 'pdf'])

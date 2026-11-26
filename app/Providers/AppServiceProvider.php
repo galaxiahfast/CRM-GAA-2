@@ -89,6 +89,26 @@ class AppServiceProvider extends ServiceProvider
          * Si el usuario es Administrador, saltarse todas las comprobaciones.
          */
         Gate::before(function (User $user, string $ability) {
+            // Estos accesos pertenecen al catálogo dinámico y pueden revocarse
+            // incluso a un administrador desde la ficha individual.
+            if (in_array($ability, [
+                'operate-time-tracking',
+                'view-time-productivity',
+                'view-time-admin',
+                'correct-time-tracking',
+                'manage-delivery-notes',
+                'manage-backup-reports',
+                'view-support-reports',
+                'access-system-backups',
+                'upload-system-backups',
+                'manage-system-backups',
+                'view-legacy-managercontrol',
+                'view-legacy-own-hours',
+                'edit-legacy-hours',
+            ], true)) {
+                return null;
+            }
+
             // Evaluamos tanto por método como por ID de rol clásico (1 = Administrador)
             if ((method_exists($user, 'isAdmin') && $user->isAdmin()) || (int) $user->role_id === 1) {
                 return true;
@@ -115,14 +135,18 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('correct-time-tracking', fn (User $user): bool => app(PermissionAccessService::class)
             ->allows($user, 'time-control.supervision.view'));
 
-        Gate::define('manage-delivery-notes', fn (User $user): bool => $user->isAdmin());
-        Gate::define('manage-backup-reports', fn (User $user): bool => $user->isAdmin());
-        // Los reportes de soporte son solo para administradores.
-        Gate::define('view-support-reports', fn (User $user): bool => $user->isAdmin());
-        // Gestión de Respaldos: solo administradores (los demás roles, incluidos los becarios, no tienen acceso).
-        Gate::define('access-system-backups', fn (User $user): bool => $user->isAdmin());
-        Gate::define('upload-system-backups', fn (User $user): bool => $user->isAdmin());
-        Gate::define('manage-system-backups', fn (User $user): bool => $user->isAdmin());
+        Gate::define('manage-delivery-notes', fn (User $user): bool => app(PermissionAccessService::class)
+            ->allows($user, 'documents.delivery-notes.manage'));
+        Gate::define('manage-backup-reports', fn (User $user): bool => app(PermissionAccessService::class)
+            ->allows($user, 'documents.backup-reports.manage'));
+        Gate::define('view-support-reports', fn (User $user): bool => app(PermissionAccessService::class)
+            ->allows($user, 'documents.support-reports.manage'));
+        Gate::define('access-system-backups', fn (User $user): bool => app(PermissionAccessService::class)
+            ->allows($user, 'backups.manage'));
+        Gate::define('upload-system-backups', fn (User $user): bool => app(PermissionAccessService::class)
+            ->allows($user, 'backups.manage'));
+        Gate::define('manage-system-backups', fn (User $user): bool => app(PermissionAccessService::class)
+            ->allows($user, 'backups.manage'));
     }
 
     private function restoreTulumBackupDefaultsFromStaleConfigCache(): void

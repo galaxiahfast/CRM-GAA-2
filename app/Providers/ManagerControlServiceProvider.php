@@ -28,20 +28,21 @@ class ManagerControlServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Pruebas con el legacy ManagerControl: solo Administrador.
-        Gate::define('view-legacy-managercontrol', fn (User $user): bool => $user->isAdmin());
+        Gate::define('view-legacy-managercontrol', fn (User $user): bool => app(PermissionAccessService::class)
+            ->allows($user, 'manager-control.team.view'));
 
         // Manager Control (ManagerControl): cualquier usuario con acceso a Mi productividad ve SUS propias actividades.
         // El menú se oculta a los administradores, que entran por «Pruebas».
-        Gate::define('view-legacy-own-hours', fn (User $user): bool => app(PermissionAccessService::class)->allows($user, 'time-control.productivity.view'));
+        Gate::define('view-legacy-own-hours', fn (User $user): bool => app(PermissionAccessService::class)
+            ->allows($user, 'manager-control.own.view'));
 
         // Capturar, editar o dar de baja actividades de un colaborador de ManagerControl:
         // el administrador las de cualquiera; los demás, solo las suyas (su asignación o la coincidencia de nombre).
         Gate::define('edit-legacy-hours', function (User $user, int $employeeId): bool {
-            if ($user->isAdmin()) {
+            if (app(PermissionAccessService::class)->allows($user, 'manager-control.team.view')) {
                 return true;
             }
-            if (! app(PermissionAccessService::class)->allows($user, 'time-control.productivity.view')) {
+            if (! app(PermissionAccessService::class)->allows($user, 'manager-control.own.view')) {
                 return false;
             }
             try {

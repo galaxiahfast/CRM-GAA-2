@@ -15,6 +15,9 @@ class PermissionAccessService
     /** @var array<string, array<string, true>> */
     private array $requestPermissionKeys = [];
 
+    /** @var array<int, array<string, bool>> */
+    private array $requestUserOverrides = [];
+
     public function permissionKeysForProfile(string $profile): array
     {
         return collect(config('access-permissions.catalog', []))
@@ -23,6 +26,36 @@ class PermissionAccessService
             ->filter()
             ->values()
             ->all();
+    }
+
+    /** @return array<int, int> */
+    public function permissionIdsForRole(?Role $role): array
+    {
+        if (! $role) {
+            return [];
+        }
+
+        if ($role->permission_group_id) {
+            return DB::table('permission_group_access_permission as group_permission')
+                ->join('access_permissions as access_permission', 'access_permission.id', '=', 'group_permission.access_permission_id')
+                ->where('group_permission.permission_group_id', (int) $role->permission_group_id)
+                ->where('access_permission.is_active', true)
+                ->pluck('access_permission.id')->map(fn ($id): int => (int) $id)->all();
+        }
+
+        $profile = $role->permission_profile;
+        $hasExplicitCustomPermissions = $profile === Role::PROFILE_CUSTOM && $role->accessPermissions()->exists();
+        if ((! $profile || ($profile === Role::PROFILE_CUSTOM && ! $hasExplicitCustomPermissions)) && $role->role === 'Administrador') {
+            $profile = Role::PROFILE_ADMINISTRATOR;
+        } elseif ((! $profile || ($profile === Role::PROFILE_CUSTOM && ! $hasExplicitCustomPermissions)) && $role->role === 'Auxiliar') {
+            $profile = Role::PROFILE_AUXILIARY;
+        }
+
+        if (in_array($profile, [Role::PROFILE_ADMINISTRATOR, Role::PROFILE_AUXILIARY], true)) {
+            return AccessPermission::query()->active()->whereIn('key', $this->permissionKeysForProfile($profile))->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        }
+
+        return $role->accessPermissions()->active()->pluck('access_permissions.id')->map(fn ($id): int => (int) $id)->all();
     }
 
     /**
@@ -36,6 +69,21 @@ class PermissionAccessService
 
         if (! $user || ! $user->role_id || $permissionKey === '') {
             return false;
+        }
+
+        // Una excepción individual siempre prevalece sobre el paquete del rol. Se cargan
+        // todas las excepciones de la persona en una sola consulta por petición.
+        $userOverrides = $this->requestUserOverrides[(int) $user->id]
+            ??= DB::table('user_access_permission_overrides as user_override')
+                ->join('access_permissions as access_permission', 'access_permission.id', '=', 'user_override.access_permission_id')
+                ->where('user_override.user_id', (int) $user->id)
+                ->where('access_permission.is_active', true)
+                ->pluck('user_override.is_allowed', 'access_permission.key')
+                ->map(fn ($allowed): bool => (bool) $allowed)
+                ->all();
+
+        if (array_key_exists($permissionKey, $userOverrides)) {
+            return $userOverrides[$permissionKey];
         }
 
         $role = $user->role;
@@ -164,6 +212,22 @@ class PermissionAccessService
     }
 
     /**
+     * @param array<int|string, bool|int|string> $overrides permission_id => permitido
+     */
+    public function syncUserOverrides(User $user, array $overrides): void
+    {
+        $normalized = collect($overrides)
+            ->filter(fn ($allowed, $permissionId): bool => is_numeric($permissionId) && in_array($allowed, [true, false, 1, 0, '1', '0'], true))
+            ->mapWithKeys(fn ($allowed, $permissionId): array => [(int) $permissionId => ['is_allowed' => (bool) $allowed]])
+            ->all();
+
+        $validIds = AccessPermission::query()->active()->whereKey(array_keys($normalized))->pluck('id')->all();
+        $user->accessPermissionOverrides()->sync(array_intersect_key($normalized, array_flip($validIds)));
+        $user->unsetRelation('accessPermissionOverrides');
+        $this->flushRequestCache();
+    }
+
+    /**
      * La FK en cascada elimina solo los pivotes rol-permiso. No existe
      * ninguna relación de borrado desde un permiso hacia usuarios.
      */
@@ -180,5 +244,6 @@ class PermissionAccessService
     {
         $this->requestPermissionResults = [];
         $this->requestPermissionKeys = [];
+        $this->requestUserOverrides = [];
     }
 }
