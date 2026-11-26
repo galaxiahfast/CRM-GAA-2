@@ -154,8 +154,11 @@
         @media (max-width: 767px) { [data-customer-detail] .cd-head { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; } [data-customer-detail] .cd-head > .cd-meta { margin-top: 0; } }
         [data-customer-detail] .cd-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
 
-        [data-customer-detail] .cd-chip { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1; color: var(--panel-text); white-space: nowrap; transition: background-color 150ms ease; }
-        [data-customer-detail] :is(button, a).cd-chip:not(.is-on):hover { background: var(--panel-hover); }
+        [data-customer-detail] .cd-chip { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1; color: var(--panel-text); white-space: nowrap; transition: border-color 150ms ease; }
+        [data-customer-detail] :is(button, a).cd-chip:not(.is-on):hover { border-color: var(--panel-text); }
+        /* Dos columnas como en Inicio: contenido a la izquierda y «Avance del año» (400px) a la derecha, a 50px */
+        [data-customer-detail] .cd-columns { display: grid; gap: 50px; align-items: start; }
+        @media (min-width: 1280px) { [data-customer-detail] .cd-columns { grid-template-columns: minmax(0, 1fr) 400px; } }
         [data-customer-detail] .cd-chip.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
         [data-customer-detail] .cd-chip-count { opacity: .6; font-variant-numeric: tabular-nums; }
         [data-customer-detail] .cd-link { color: var(--cd-green); font-weight: 500; transition: opacity 150ms ease; }
@@ -232,7 +235,6 @@
         /* Tarjetas de los PDF: icono en un círculo suave de 50px y las dos líneas a 20px; al arrastrar un PDF encima cambia el fondo */
         [data-customer-detail] :is(.panel-upload, .cd-files .panel-header) { min-height: 92px; gap: 20px !important; }
         [data-customer-detail] :is(.panel-upload, .cd-files .panel-header) > span:first-child { display: grid; height: 50px; width: 50px; place-items: center; border-radius: 9999px; background: var(--cd-soft); transition: transform 300ms cubic-bezier(.16, 1, .3, 1); }
-        [data-customer-detail] .panel-upload:hover > span:first-child { transform: translateY(-2px); }
         [data-customer-detail] :is(.panel-upload, .cd-files .panel-header) .min-w-0 > :is(span, div) { line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; }
         [data-customer-detail] :is(.panel-upload, .cd-files .panel-header) .mt-\[15px\] { margin-top: 20px !important; }
         /* Dentro de la tarjeta de un estado ya se ve su nombre: se quita la clave repetida («QR ·») para que el texto quepa completo */
@@ -244,7 +246,143 @@
         }
 
         @media (prefers-reduced-motion: reduce) { [data-customer-detail] :is(.cd-chip, .cd-card, .cd-link, .cd-danger, .panel-upload) { transition: none; } }
+
+        /* ===== Ajustes con el diseño de Inicio ===== */
+        [data-customer-detail] { --cd-ring: color-mix(in srgb, var(--panel-accent) 35%, var(--panel-border)); --cd-shadow: 0 0 20px rgba(15, 23, 42, .12); }
+        html.module-dark-theme [data-customer-detail] { --cd-shadow: 0 0 20px rgba(0, 0, 0, .6); }
+        /* Mes y año: como en Panel General, al pasar el puntero el contorno se pone negro (al abrirlos o escribir sigue gris) */
+        [data-customer-detail] .panel-field, [data-customer-detail] .panel-field:is(:hover, :focus, :focus-visible, :active, [aria-expanded="true"]) { border-color: var(--panel-border) !important; outline: none !important; box-shadow: none !important; }
+        [data-customer-detail] .panel-field:hover { border-color: var(--panel-text) !important; }
+
+        /* Resumen: como las tarjetas de Inicio. Cuatro en una fila cuando cada una mide al menos 225px (columna de 960px); si no, dos, todas del
+           mismo alto; zona visual de 150px en blanco con esquinas de 12px; título de 16px, tres líneas grises y la acción en
+           verde sin flecha. Al pasar el puntero se marca el borde y aparece la sombra (el fondo no cambia). */
+        [data-customer-detail] .cd-summary { container-type: inline-size; }
+        /* Tarjetas de 245px (el ancho de las de Inicio) (no se estiran a lo ancho): las que quepan en una fila, pegadas a la izquierda */
+        [data-customer-detail] .cd-tiles { grid-template-columns: repeat(auto-fill, minmax(0, 245px)); justify-content: start; grid-auto-rows: 1fr; }
+        /* En celular las tarjetas ocupan todo el ancho (una por fila) */
+        @media (max-width: 599px) { [data-customer-detail] .cd-tiles { grid-template-columns: minmax(0, 1fr); } }
+        [data-customer-detail] .cd-tile { transition: background-color 150ms ease; }
+        [data-customer-detail] .cd-tile:hover, html.module-dark-theme [data-customer-detail] .cd-tile:hover { background: var(--panel-hover); }
+        [data-customer-detail] .cd-visual { border-radius: 12px; background: #ffffff; }
+        html.module-dark-theme [data-customer-detail] .cd-visual { background: var(--panel-surface); }
+        [data-customer-detail] .cd-tile .cd-card-title { font-size: 16px; }
+
+        /* Avance del año: un botón por mes (tres por fila) con el mes, el porcentaje y una barra de avance; el mes que se está
+           viendo va en negro. Debajo, el mes elegido por servicio. */
+        [data-customer-detail] .cd-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
+        [data-customer-detail] .cd-month { display: flex; min-width: 0; flex-direction: column; align-items: stretch; padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); text-align: left; cursor: pointer; transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease; }
+        [data-customer-detail] button.cd-month:hover { background: var(--panel-hover); }
+        [data-customer-detail] .cd-month > :is(.cd-month-name, .cd-month-value) { display: block; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; white-space: nowrap; }
+        [data-customer-detail] .cd-month-name { font-size: 15px; color: var(--cd-muted); }
+        [data-customer-detail] .cd-month-value { margin-top: 20px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--panel-text); }
+        [data-customer-detail] .cd-bar { display: block; height: 4px; width: 100%; margin-top: 20px; overflow: hidden; border-radius: 9999px; background: color-mix(in srgb, var(--panel-border) 45%, transparent); }
+        [data-customer-detail] .cd-bar > i { display: block; height: 100%; border-radius: inherit; background: currentColor; transition: width 600ms cubic-bezier(.16, 1, .3, 1); }
+        [data-customer-detail] .cd-month.is-on { border-color: var(--panel-text); background: var(--panel-text); }
+        [data-customer-detail] button.cd-month.is-on:hover { background: var(--panel-text); border-color: var(--panel-text); }
+        [data-customer-detail] .cd-month.is-on .cd-month-name { color: color-mix(in srgb, var(--panel-surface) 70%, transparent); }
+        [data-customer-detail] .cd-month.is-on .cd-month-value { color: var(--panel-surface); }
+        [data-customer-detail] .cd-month.is-on .cd-bar { background: color-mix(in srgb, var(--panel-surface) 25%, transparent); }
+
+        /* Animación del avance del año: los meses suben en cascada y sus barras se llenan desde cero; al pasar el puntero el mes
+           se eleva apenas. (fill-mode «backwards»: al terminar manda el estilo normal, así el hover y el cambio de mes funcionan.) */
+        /* Animación sin fin del avance del año: una ola lenta recorre los meses y, apenas llega al último, vuelve a empezar desde el primero: cada mes tiñe 2 s, uno tras otro cada 0.45 s, en un ciclo de 7 s (12 × 0.45 + 2 ≈ 7). Los porcentajes
+           y las barras se quedan quietos. El tinte va en una capa aparte para no pelear con el color del hover. */
+        @keyframes cd-m-wave { 0%, 27%, 100% { opacity: 0; } 13.5% { opacity: 1; } }
+        [data-customer-detail] .cd-month { position: relative; transition: border-color 180ms ease, background-color 180ms ease; }
+        [data-customer-detail] .cd-month::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--panel-accent) 9%, transparent); opacity: 0; pointer-events: none; animation: cd-m-wave 7s ease-in-out infinite; animation-delay: calc(var(--m, 0) * 450ms); }
+        [data-customer-detail] .cd-month.is-on::before { display: none; }
+        [data-customer-detail]:not(.cd-go) .cd-month::before { animation-play-state: paused; }
+        [data-customer-detail] .cd-month > .cd-month-name { overflow: clip; overflow-clip-margin: 10px; text-overflow: ellipsis; }
+        /* Desglose del mes por servicio: título y las mismas tarjetas de los meses (dos por fila), sin recuadro alrededor */
+        [data-customer-detail] .cd-svc-block { margin-top: 20px; }
+        [data-customer-detail] .cd-svc-title { font-size: 16px; font-weight: 600; line-height: calc(.7em + 20px); color: var(--panel-text); }
+        [data-customer-detail] .cd-svc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
+        [data-customer-detail] .cd-month.cd-static { cursor: default; }
+        [data-customer-detail] .cd-month.cd-static:hover { border-color: var(--panel-border); box-shadow: none; }
+        @media (prefers-reduced-motion: reduce) { [data-customer-detail] .cd-month::before { animation: none !important; } [data-customer-detail] .cd-month::before { display: none; } }
+
+        /* Con el formulario de contadores abierto, la página de atrás no se mueve: el scroll solo es de la lista */
+        html:has(.cd-assign-overlay), body:has(.cd-assign-overlay) { overflow: hidden !important; }
+        .cd-assign-overlay { overscroll-behavior: contain; }
+
+        /* PDF: tarjetas con borde normal (no punteado); al pasar el puntero se marca el borde y aparece la sombra; si falta el
+           archivo, a la derecha va el botón «Subir PDF» */
+        [data-customer-detail] .panel-upload { border-style: solid !important; transition: background-color 150ms ease !important; }
+        [data-customer-detail] .panel-upload:hover, html.module-dark-theme [data-customer-detail] .panel-upload:hover { background: var(--panel-hover) !important; border-color: var(--panel-border) !important; box-shadow: none; }
+        [data-customer-detail] .panel-upload.is-drop { background: var(--cd-soft) !important; }
+        /* Texto de las tarjetas de PDF como el de las demás tarjetas: el nombre del formato en seminegrita (lo que lo acompaña, en gris
+           y normal) y el botón «Subir PDF» también en seminegrita */
+        [data-customer-detail] .panel-upload .cd-up-text > span:first-child { font-weight: 600 !important; color: var(--panel-text) !important; }
+        [data-customer-detail] .panel-upload .cd-up-text > span:first-child .panel-muted { font-weight: 400 !important; color: var(--cd-muted) !important; }
+        [data-customer-detail] .panel-upload .cd-upload-cta { font-weight: 600 !important; }
+        /* Línea «Pendiente»: su caja mide solo sus letras (sin medio interlineado abajo), así el bloque de texto queda centrado con el
+           icono y el botón y las distancias son las de 20px */
+        [data-customer-detail] .panel-upload .cd-up-text > span:last-child { display: flex; align-items: center; gap: 10px; margin-top: 20px !important; line-height: 1 !important; }
+        [data-customer-detail] .panel-upload .cd-up-text > span:last-child > span { display: block; line-height: 1; text-box: trim-both cap alphabetic; }
+        /* Responsivo: si en la tarjeta no caben el icono, el texto y el botón, el botón baja a su propia línea y ocupa todo el ancho
+           (el texto gana casi todo el espacio sobrante cuando sí caben juntos) */
+        [data-customer-detail] .panel-upload { flex-wrap: wrap; }
+        [data-customer-detail] .panel-upload > .cd-up-text { flex: 1000 1 170px; min-width: 0; }
+        [data-customer-detail] .cd-upload-cta { display: inline-flex; min-height: 50px; flex: 1 0 auto; justify-content: center; align-items: center; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); font-size: 15px; line-height: 1; white-space: nowrap; transition: border-color 150ms ease; }
+        [data-customer-detail] .cd-upload-cta:hover { border-color: var(--panel-text); }
+        @media (prefers-reduced-motion: reduce) { [data-customer-detail] :is(.cd-tile, .cd-month, .cd-bar > i, .panel-upload, .cd-upload-cta) { transition: none !important; } }
+
+        /* Acciones al pie de las cuatro tarjetas: mismo renglón y mismo verde (sin permiso para asignar, el total va en gris) */
+        [data-customer-detail] .cd-tile-foot { min-height: calc(.7em + 20px); }
+        [data-customer-detail] .cd-tile-foot > :is(.cd-go-link, .cd-muted) { display: inline-flex; align-items: center; margin: 0; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; font-size: 15px; font-weight: 500; }
+        [data-customer-detail] .cd-tile-foot .cd-go-link span { font-weight: inherit; }
+        [data-customer-detail] .cd-muted-text { color: var(--cd-muted); font-weight: 400 !important; }
+
+
+        /* Formulario de contadores: mismo formato que los formularios del Organigrama. Borde de 1px gris, esquinas de 18px,
+           20px de relleno y entre todo, título de 16px en seminegrita, lista exacta de 3 filas completas con las filas a 20px
+           una de otra (cada fila 10px arriba y abajo) y el indicador de scroll solo con el puntero encima. */
+        .cd-assign { --cd-line: #a1a1aa; --cd-muted: color-mix(in srgb, var(--panel-text, #18181b) 58%, transparent); display: flex; max-height: calc(100dvh - 40px); width: 100%; max-width: 520px; flex-direction: column; overflow: hidden; border: 1px solid var(--cd-line); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #18181b); box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
+        html.module-dark-theme .cd-assign { --panel-surface: #09090b; --panel-text: #ffffff; --panel-subtle: #0c0c0f; --panel-hover: #131316; --cd-line: #52525b; box-shadow: 0 0 30px rgba(0, 0, 0, .6); }
+        .cd-assign :is(h2, p) { margin: 0; text-box: trim-both cap alphabetic; }
+        .cd-assign-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 20px; border-bottom: 1px solid var(--cd-line); }
+        .cd-assign-title { font-size: 16px; font-weight: 600; line-height: calc(.7em + 20px); color: var(--panel-text, #18181b); }
+        .cd-assign-sub { margin-top: 20px !important; font-size: 15px; line-height: calc(.7em + 20px); color: var(--cd-muted); }
+        .cd-assign-x { display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; border: 1px solid var(--cd-line); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #18181b); font-size: 20px; line-height: 10px; transition: border-color 150ms ease; }
+        .cd-assign-x:hover { border-color: var(--panel-text, #18181b); }
+        .cd-assign-body { min-height: 0; flex: 1 1 auto; padding: 20px; }
+        .cd-assign-input { display: block; width: 100%; min-height: 50px; padding: 0 20px; border: 1px solid var(--cd-line); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #18181b); font-size: 15px; box-shadow: none; }
+        .cd-assign-help { margin-top: 20px !important; font-size: 15px; line-height: calc(.7em + 20px); color: var(--cd-muted); }
+        .cd-pick-box { margin-top: 20px; border: 1px solid var(--cd-line); border-radius: 18px; }
+        .cd-pick-list { max-height: calc(61px * 3 + 20px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; border-top: 10px solid var(--panel-surface, #fff); border-bottom: 10px solid var(--panel-surface, #fff); }
+        .cd-pick-list::-webkit-scrollbar { display: none; }
+        .cd-pick-row { display: flex; box-sizing: content-box; height: 41px; cursor: pointer; align-items: center; gap: 20px; padding: 10px 20px; scroll-snap-align: start; transition: background-color 150ms ease; }
+        .cd-pick-row:hover { background: var(--panel-subtle, #f4f4f5); }
+        .cd-pick-check { height: 16px; width: 16px; flex-shrink: 0; accent-color: #1A3A6B; }
+        .cd-pick-text { display: block; min-width: 0; flex: 1 1 auto; }
+        .cd-pick-text > span { display: block; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; white-space: nowrap; overflow: clip; overflow-clip-margin: 10px; text-overflow: ellipsis; }
+        .cd-assign .cd-pick-name { font-size: 15px; font-weight: 600 !important; text-transform: uppercase; color: var(--panel-text, #18181b); }
+        .cd-pick-mail { margin-top: 20px; font-size: 15px; color: var(--cd-muted); }
+        .cd-pick-row:has(input:checked) .cd-pick-name { color: #1A3A6B; }
+        html.module-dark-theme .cd-pick-row:has(input:checked) .cd-pick-name { color: #60a5fa; }
+        .cd-pick-empty { padding: 20px; font-size: 15px; line-height: calc(.7em + 20px); color: var(--cd-muted); }
+        .cd-assign-foot { display: flex; justify-content: flex-end; gap: 20px; padding: 20px; border-top: 1px solid var(--cd-line); }
+        .cd-assign-btn { display: inline-flex; align-items: center; justify-content: center; padding: 15px 20px; border: 1px solid var(--cd-line); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #18181b); font-size: 15px; line-height: 1.3; transition: border-color 150ms ease, opacity 150ms ease; }
+        .cd-assign-btn:hover { border-color: var(--panel-text, #18181b); }
+        .cd-assign-btn.is-primary { border-color: var(--panel-text, #18181b); background: var(--panel-text, #18181b); color: var(--panel-surface, #fff); }
+        .cd-assign-btn.is-primary:hover { opacity: .85; }
+        @media (prefers-reduced-motion: reduce) { .cd-assign-x, .cd-pick-row, .cd-assign-btn { transition: none; } }
+
     </style>
+    @endpush
+
+    @push('scripts')
+        <script>
+            // Al abrir o recargar el detalle la página empieza siempre hasta arriba (el navegador, por defecto, regresa al punto donde
+            // se había quedado). Solo aplica aquí: al salir con la navegación interna se devuelve el comportamiento normal.
+            if ('scrollRestoration' in history) {
+                history.scrollRestoration = 'manual';
+                document.addEventListener('livewire:navigate', () => { history.scrollRestoration = 'auto'; }, { once: true });
+            }
+            window.scrollTo(0, 0);
+            window.addEventListener('load', () => window.scrollTo(0, 0), { once: true });
+        </script>
     @endpush
 
     <div class="w-full">
@@ -331,8 +469,12 @@
                         </div>
                     </section>
 
+                    <!-- Dos columnas como en Inicio: a la izquierda el resumen, los documentos y los archivos; a la derecha el avance de
+                         cada mes del año -->
+                    <div class="cd-columns">
+                    <div class="flex min-w-0 flex-col gap-[50px]">
                     <!-- Resumen: cuatro tarjetas iguales como las de Inicio (círculo de 90px arriba, título, tres líneas y una acción al pie) -->
-                    <section aria-label="Resumen del periodo" class="cd-rise" style="--i: 1">
+                    <section aria-label="Resumen del periodo" class="cd-rise cd-summary" style="--i: 1">
                         <div class="cd-head">
                             <div class="min-w-0">
                                 <h2 class="cd-h2">Resumen del periodo</h2>
@@ -346,38 +488,37 @@
                         </div>
 
                         <div class="cd-tiles">
+                            @php
+                                // «Avance del periodo» está oculta; poner en true para volver a mostrarla
+                                $showProgressTile = false;
+                            @endphp
+                            @if ($showProgressTile)
                             <!-- Avance -->
                             <article class="cd-card cd-tile cd-pop" style="--d: 120">
                                 <div class="cd-visual">
-                                    <div class="cd-orb panel-tone-{{ $tone }}" role="img" aria-label="Avance {{ $percentage }}%">
-                                        <svg class="cd-ring" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-                                            <circle class="panel-ring-track" cx="32" cy="32" r="28" stroke-width="3" />
-                                            <circle class="cd-ring-fill" cx="32" cy="32" r="28" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="{{ round($ringFill, 2) }} {{ round($ringLength, 2) }}" />
-                                        </svg>
-                                        <span class="cd-t cd-orb-text tabular-nums">{{ $percentage }}%</span>
-                                    </div>
+                                    <x-loop-video name="actualizacion-archivos" />
                                 </div>
                                 <div class="cd-tile-body">
                                     <span class="cd-t cd-card-title truncate">Avance del periodo</span>
                                     @if ($selectedServiceId)
+                                        <span class="cd-t cd-card-text truncate">{{ $percentage }}% completado</span>
                                         <span class="cd-t cd-card-text truncate">{{ $countPDFs }} de {{ $totalPdfAvailable }} formatos cargados</span>
                                         <span class="cd-t cd-card-text truncate">{{ $pending === 0 ? 'No falta ningún formato' : 'Faltan '.$pending.' por subir' }}</span>
                                     @else
                                         <span class="cd-t cd-card-text truncate">Sin archivos</span>
                                     @endif
-                                    <span class="cd-t cd-card-text truncate">{{ $periodLabel }}</span>
                                 </div>
                                 <div class="cd-tile-foot">
-                                    <a href="#cd-docs" class="cd-link cd-go-link" @click.prevent="jump('cd-docs')">Ver documentos <span aria-hidden="true">→</span></a>
+                                    <a href="#cd-docs" class="cd-link cd-go-link" @click.prevent="jump('cd-docs')">Ver documentos</a>
                                 </div>
                             </article>
+
+                            @endif
 
                             <!-- Servicio elegido -->
                             <article class="cd-card cd-tile cd-pop" style="--d: 170">
                                 <div class="cd-visual">
-                                    <span class="cd-orb" aria-hidden="true">
-                                        <svg class="cd-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
-                                    </span>
+                                    <x-loop-video name="compartir-archivo" />
                                 </div>
                                 <div class="cd-tile-body">
                                     <span class="cd-t cd-card-title truncate">Servicio elegido</span>
@@ -386,20 +527,14 @@
                                     <span class="cd-t cd-card-text truncate">{{ $subServiceTotal }} {{ $subServiceTotal === 1 ? 'apartado contratado' : 'apartados contratados' }}</span>
                                 </div>
                                 <div class="cd-tile-foot">
-                                    <a href="#cd-docs" class="cd-link cd-go-link" @click.prevent="jump('cd-docs')">Cambiar <span aria-hidden="true">→</span></a>
+                                    <a href="#cd-docs" class="cd-link cd-go-link" @click.prevent="jump('cd-docs')">Cambiar</a>
                                 </div>
                             </article>
 
                             <!-- Contacto -->
                             <article class="cd-card cd-tile cd-pop" style="--d: 220">
                                 <div class="cd-visual">
-                                    <span class="cd-orb cd-orb-photo" aria-hidden="true">
-                                        @if ($customer->url_photo)
-                                            <img src="{{ asset('storage/photos/' . $customer->url_photo) }}" alt="">
-                                        @else
-                                            <span class="cd-t cd-orb-text">{{ $initials }}</span>
-                                        @endif
-                                    </span>
+                                    <x-loop-video name="buscar" />
                                 </div>
                                 <div class="cd-tile-body">
                                     <span class="cd-t cd-card-title truncate">Contacto</span>
@@ -413,7 +548,7 @@
                                             @click="copy(@js($contactCopy)).then((ok) => { copied = ok; clearTimeout($data.timer); $data.timer = setTimeout(() => copied = null, 1800); })">
                                             {{-- Si el navegador no deja copiar se avisa (nunca falla en silencio) --}}
                                             <span x-text="copied === true ? 'Copiado' : (copied === false ? 'No se pudo copiar' : @js($customer->email ? 'Copiar correo' : 'Copiar teléfono'))">{{ $customer->email ? 'Copiar correo' : 'Copiar teléfono' }}</span>
-                                            <span aria-hidden="true" x-text="copied === true ? '✓' : (copied === false ? '×' : '→')">→</span>
+                                            <span aria-hidden="true" x-show="copied !== null" x-cloak x-text="copied === true ? '✓' : '×'"></span>
                                         </button>
                                     @else
                                         <span class="cd-muted">Sin datos para copiar</span>
@@ -424,9 +559,7 @@
                             <!-- Contadores asignados -->
                             <article class="cd-card cd-tile cd-pop" style="--d: 270">
                                 <div class="cd-visual">
-                                    <span class="cd-orb" aria-hidden="true">
-                                        <svg class="cd-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" /></svg>
-                                    </span>
+                                    <x-loop-video name="proteccion-cuenta" />
                                 </div>
                                 <div class="cd-tile-body">
                                     <span class="cd-t cd-card-title truncate">Contadores asignados</span>
@@ -440,7 +573,11 @@
                                     @endif
                                 </div>
                                 <div class="cd-tile-foot">
-                                    <span class="cd-muted">{{ $accountantItems->count() }} {{ $accountantItems->count() === 1 ? 'asignado' : 'asignados' }}</span>
+                                    @if ($this->canAssignAccountants())
+                                        <button type="button" wire:click="openAssign" class="cd-link cd-go-link focus:outline-none focus:ring-0">Asignar contador</button>
+                                    @else
+                                        <span class="cd-go-link cd-muted-text">{{ $accountantItems->count() }} {{ $accountantItems->count() === 1 ? 'asignado' : 'asignados' }}</span>
+                                    @endif
                                 </div>
                             </article>
                         </div>
@@ -463,7 +600,7 @@
                         @if ($hasServices || $hasSubServices)
                             <div class="hidden gap-[20px] md:grid md:grid-cols-2">
                                 <div class="cd-card cd-pick">
-                                    <span class="cd-t cd-card-title">1 · Servicio</span>
+                                    <span class="cd-t cd-card-title">Servicio</span>
                                     <span class="cd-t cd-card-text">{{ $serviceTotal }} {{ $serviceTotal === 1 ? 'servicio contratado' : 'servicios contratados' }}</span>
                                     <div class="cd-chips" role="tablist" aria-label="Servicios del cliente">
                                         @foreach ($serviceRelation as $service)
@@ -479,7 +616,7 @@
                                 </div>
 
                                 <div class="cd-card cd-pick">
-                                    <span class="cd-t cd-card-title">2 · Apartado</span>
+                                    <span class="cd-t cd-card-title">Apartado</span>
                                     <span class="cd-t cd-card-text">{{ $subServiceTotal }} {{ $subServiceTotal === 1 ? 'apartado' : 'apartados' }} {{ $selectedServiceName ? 'de '.$selectedServiceName : 'del servicio' }}</span>
                                     <div class="cd-chips" role="tablist" aria-label="Apartados del servicio">
                                         @forelse ($subServicesCustomer ?? [] as $subService)
@@ -695,10 +832,64 @@
                             </div>
                         </section>
                     @endif
+                    </div>
+
+                    <div class="cd-rise min-w-0" style="--i: 2">
+                        <livewire:customer.annual-column :customer-id="$customer->id" :year="$selectedYear" :current-month="$selectedMonth" :key="'annual-column-'.$customer->id.'-'.$selectedYear" />
+                    </div>
+                    </div>
                 @endif
             </main>
         </div>
     </div>
+
+
+    {{-- Contadores del cliente: formulario como los del Organigrama. Lista exacta (3 personas completas) con casillas: lo marcado
+         es lo que atiende al cliente; se marca para asignar y se desmarca para quitar, y todo se guarda junto. --}}
+    @if ($assignOpen && $customer)
+        @php
+            $candidates = $this->assignCandidates();
+        @endphp
+        <div class="cd-assign-overlay fixed inset-0 z-[200001] flex items-center justify-center p-[20px] backdrop-blur-sm" style="background: rgba(0, 0, 0, .45);"
+            x-data x-on:keydown.escape.window="$wire.closeAssign()" x-on:click.self="$wire.closeAssign()" role="dialog" aria-modal="true" aria-labelledby="assign-title">
+            <form wire:submit="saveAssign" data-panel data-customer-detail class="app-zoom-overlay cd-assign">
+                <header class="cd-assign-head">
+                    <div class="min-w-0">
+                        <h2 id="assign-title" class="cd-assign-title">Contadores del cliente</h2>
+                        <p class="cd-assign-sub">Marca a quienes atienden a {{ $customer->name }}.</p>
+                    </div>
+                    <button type="button" wire:click="closeAssign" class="cd-assign-x focus:outline-none focus:ring-0" aria-label="Cerrar">&times;</button>
+                </header>
+
+                <div class="cd-assign-body">
+                    <input type="search" wire:model.live.debounce.200ms="assignSearch" placeholder="Buscar por nombre o correo" aria-label="Buscar contador" autocomplete="off" class="cd-assign-input focus:outline-none focus:ring-0">
+                    <p class="cd-assign-help">{{ count($assignSelected) }} {{ count($assignSelected) === 1 ? 'seleccionado' : 'seleccionados' }}. Debe quedar al menos uno.</p>
+
+                    <div x-data="backupOverlayScroll()" data-scroll-on-hover x-effect="$nextTick(() => update())" class="cd-pick-box relative overflow-hidden">
+                        <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="cd-pick-list panel-scroll" role="group" aria-label="Contadores y coordinadores">
+                            @forelse ($candidates as $candidate)
+                                <label wire:key="assign-{{ $candidate->id }}" class="cd-pick-row">
+                                    <input type="checkbox" value="{{ $candidate->id }}" wire:model="assignSelected" class="cd-pick-check focus:outline-none focus:ring-0">
+                                    <span class="cd-pick-text" title="{{ trim($candidate->name.' '.$candidate->last_name) }} — {{ mb_strtolower((string) $candidate->email) }}">
+                                        <span class="cd-pick-name">{{ trim($candidate->name.' '.$candidate->last_name) }}</span>
+                                        <span class="cd-pick-mail">{{ mb_strtolower((string) $candidate->email) }}</span>
+                                    </span>
+                                </label>
+                            @empty
+                                <p class="cd-pick-empty">No hay nadie con ese nombre o correo.</p>
+                            @endforelse
+                        </div>
+                        <span x-show="visible" x-cloak class="panel-scroll-thumb" style="right: 0;" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+                    </div>
+                </div>
+
+                <footer class="cd-assign-foot">
+                    <button type="button" wire:click="closeAssign" class="cd-assign-btn focus:outline-none focus:ring-0">Cancelar</button>
+                    <button type="submit" wire:loading.attr="disabled" wire:target="saveAssign" class="cd-assign-btn is-primary focus:outline-none focus:ring-0">Guardar cambios</button>
+                </footer>
+            </form>
+        </div>
+    @endif
 
     @unless (isset($notFound) && $notFound)
         <!-- Subida de PDF en curso (fuera del contenedor escalado para cubrir toda la pantalla) -->
@@ -724,29 +915,24 @@
                     default => 'panel-tone-green',
                 };
             @endphp
-            <div class="app-zoom-overlay panel-surface panel-border fixed bottom-[30px] right-[20px] z-[70] flex w-[calc(100%-40px)] max-w-sm items-center gap-[20px] rounded-[18px] border p-[20px] shadow-[0_8px_24px_rgba(0,0,0,0.12)] sm:right-[30px] lg:bottom-[100px]"
-                role="alert" x-data="{ show: true }" x-show="show"
-                x-transition:enter="transition ease-out duration-300"
-                x-transition:enter-start="opacity-0 translate-y-2"
+            <x-toast-styles />
+            <div class="app-toast" role="alert" x-data="{ show: true }" x-show="show"
+                x-transition:enter="transition ease-out duration-200"
+                x-transition:enter-start="opacity-0 -translate-y-2"
                 x-transition:enter-end="opacity-100 translate-y-0"
-                x-transition:leave="transition ease-in duration-200"
-                x-transition:leave-start="opacity-100 translate-y-0"
-                x-transition:leave-end="opacity-0 translate-y-2"
+                x-transition:leave="transition ease-in duration-150"
+                x-transition:leave-start="opacity-100"
+                x-transition:leave-end="opacity-0"
                 @toast-hidden.window="if ($event.detail.message === @js($successMessage)) show = false"
-                x-init="setTimeout(() => {
-                    show = false;
-                    $wire.set('successMessage', null);
-                }, 3000)">
-                <span class="{{ $toastTone }} panel-header panel-border grid h-9 w-9 shrink-0 place-items-center rounded-xl border">
-                    @if ($iconSVG)
-                        @svg($iconSVG, 'h-5 w-5')
+                x-init="setTimeout(() => { show = false; $wire.set('successMessage', null); }, 3000)">
+                <span class="app-toast-icon {{ $typeMessage === 'error' ? 'is-error' : ($typeMessage === 'alert' ? 'is-alert' : 'is-ok') }}" aria-hidden="true">
+                    @if ($typeMessage === 'success' || ! $typeMessage)
+                        <svg class="h-[14px] w-[14px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    @else
+                        <svg class="h-[14px] w-[14px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 7v6M12 17h.01" /></svg>
                     @endif
                 </span>
-                <span class="min-w-0 flex-1 leading-snug">{{ $successMessage }}</span>
-                <button type="button" aria-label="Cerrar" @click="show = false; $wire.set('successMessage', null);"
-                    class="panel-icon-button grid h-9 w-9 shrink-0 place-items-center rounded-xl focus:outline-none focus:ring-0">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 6l12 12M18 6L6 18" /></svg>
-                </button>
+                <span>{{ $successMessage }}</span>
             </div>
         @endif
     @endunless

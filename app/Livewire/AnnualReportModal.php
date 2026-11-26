@@ -13,6 +13,12 @@ class AnnualReportModal extends CustomerReport
         $this->loadReport($customerId, (int) ($year ?: now()->year));
     }
 
+    /** Avisa a la pantalla que la abrió (el detalle del cliente) para que la quite; así se puede volver a abrir. */
+    public function closeAnnualReport(): void
+    {
+        $this->dispatch('annual-report-closed');
+    }
+
     public function render()
     {
         return view('livewire.annual-report-modal');

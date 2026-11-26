@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\AnnualReportModal;
+use App\Livewire\Customer\DetalleCliente;
 use App\Livewire\Dashboard;
 use App\Models\Customer;
 use App\Models\Role;
@@ -40,20 +42,64 @@ class DashboardNewUserTest extends TestCase
             ->assertRedirect(route('login'));
     }
 
-    public function test_annual_report_opens_as_a_modal_for_the_selected_year(): void
+    public function test_the_customer_detail_shows_the_year_progress_column_and_picking_a_month_moves_the_detail(): void
     {
         $role = Role::create(['role' => 'Administrador', 'permission_profile' => Role::PROFILE_ADMINISTRATOR]);
         $user = User::create(['name' => 'Admin', 'email' => 'annual@test.mx', 'password' => Hash::make('secret123'), 'role_id' => $role->id]);
         $customer = Customer::create(['name' => 'Cliente anual', 'rfc' => 'TEST123456789', 'created_by' => $user->id]);
 
-        Livewire::actingAs($user)->test(Dashboard::class)
-            ->set('selectedYear', 2025)
-            ->call('annualReport', $customer->id)
-            ->assertSet('annualReportCustomerId', $customer->id)
-            ->assertSee('Desglose anual 2025')
-            ->call('closeAnnualReport')
-            ->assertSet('annualReportCustomerId', null)
-            ->assertDontSee('Desglose anual 2025');
+        // La columna «Avance del año» va al lado del resumen (ya no es una ventana aparte)
+        Livewire::actingAs($user)->test(\App\Livewire\Customer\AnnualColumn::class, ['customerId' => $customer->id, 'year' => 2025, 'currentMonth' => 5])
+            ->assertSee('Avance del año')
+            ->assertSee('de 12 meses completos en 2025')
+            ->call('pickMonth', 3)
+            ->assertDispatched('annual-month-picked', month: 3);
+
+        // Al elegir un mes en la columna, el detalle pasa a ese mes
+        Livewire::actingAs($user)->test(DetalleCliente::class, ['customer' => $customer->id])
+            ->dispatch('annual-month-picked', month: 3)
+            ->assertSet('selectedMonth', 3);
+    }
+
+    public function test_an_administrator_assigns_and_unassigns_accountants_from_the_customer_form(): void
+    {
+        $admin = Role::create(['role' => 'Administrador', 'permission_profile' => Role::PROFILE_ADMINISTRATOR]);
+        $accountantRole = Role::create(['role' => 'Contador']);
+        $auxiliarRole = Role::create(['role' => 'Auxiliar']);
+        $user = User::create(['name' => 'Admin', 'email' => 'assign@test.mx', 'password' => Hash::make('secret123'), 'role_id' => $admin->id]);
+        $first = User::create(['name' => 'Primero', 'last_name' => 'Contador', 'email' => 'c1@test.mx', 'password' => Hash::make('x'), 'role_id' => $accountantRole->id]);
+        $second = User::create(['name' => 'Segundo', 'last_name' => 'Contador', 'email' => 'c2@test.mx', 'password' => Hash::make('x'), 'role_id' => $accountantRole->id]);
+        $aux = User::create(['name' => 'Auxiliar', 'last_name' => 'Uno', 'email' => 'aux@test.mx', 'password' => Hash::make('x'), 'role_id' => $auxiliarRole->id]);
+        $customer = Customer::create(['name' => 'Cliente', 'rfc' => 'TEST123456789', 'created_by' => $user->id]);
+        $customer->accountants()->attach($first->id, ['status' => true]);
+        $active = fn () => $customer->accountants()->wherePivot('status', true)->orderBy('users.id')->pluck('users.id')->all();
+
+        $component = Livewire::actingAs($user)->test(DetalleCliente::class, ['customer' => $customer->id])
+            ->call('openAssign')
+            ->assertSet('assignOpen', true)
+            ->assertSet('assignSelected', [(string) $first->id]);
+
+        // La lista trae a todos los contadores y coordinadores (también a quien ya lo atiende), no a los auxiliares
+        $this->assertSame([$first->id, $second->id], $component->instance()->assignCandidates()->pluck('id')->all());
+
+        // Marcar al segundo lo asigna
+        $component->set('assignSelected', [(string) $first->id, (string) $second->id])->call('saveAssign')->assertSet('assignOpen', false)->assertSet('typeMessage', 'success');
+        $this->assertSame([$first->id, $second->id], $active());
+
+        // Desmarcar al primero lo deja inactivo (el historial se conserva)
+        $component->call('openAssign')->set('assignSelected', [(string) $second->id])->call('saveAssign')->assertSet('typeMessage', 'success');
+        $this->assertSame([$second->id], $active());
+        $this->assertDatabaseHas('customer_accountants', ['customer_id' => $customer->id, 'accountant_id' => $first->id, 'status' => 0]);
+
+        // No se puede dejar al cliente sin contador ni asignar a quien no lo es
+        $component->call('openAssign')->set('assignSelected', [])->call('saveAssign')->assertSet('typeMessage', 'error');
+        $component->set('assignSelected', [(string) $aux->id])->call('saveAssign')->assertSet('typeMessage', 'error');
+        $this->assertSame([$second->id], $active());
+
+        // Quien no es administrador no puede abrirlo
+        Livewire::actingAs($first)->test(DetalleCliente::class, ['customer' => $customer->id])
+            ->call('openAssign')
+            ->assertForbidden();
     }
 
     public function test_dashboard_query_count_does_not_grow_with_the_number_of_customers(): void

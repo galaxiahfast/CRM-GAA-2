@@ -5,6 +5,7 @@ namespace App\Livewire\Customer;
 use App\Models\Customer;
 use App\Models\CustomerFile;
 use App\Models\Service;
+use Livewire\Attributes\On;
 use Livewire\WithFileUploads;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
@@ -671,6 +672,105 @@ class DetalleCliente extends GestionClientes
             $this->getFiles($this->selectedSubServiceId);
             $this->countPDFs();
         }
+    }
+
+    /** Formulario de contadores del cliente (solo administradores con permiso de organización). */
+    public bool $assignOpen = false;
+
+    public string $assignSearch = '';
+
+    /** Ids marcados en el formulario (lo marcado es lo que atiende al cliente). */
+    public array $assignSelected = [];
+
+    public function canAssignAccountants(): bool
+    {
+        $user = auth()->user();
+
+        return (bool) ($user?->isAdmin()
+            && app(\App\Services\Authorization\PermissionAccessService::class)->allows($user, 'administration.organization.manage'));
+    }
+
+    public function openAssign(): void
+    {
+        abort_unless($this->canAssignAccountants(), 403);
+        $this->assignSearch = '';
+        $this->assignSelected = $this->customer->accountants()->wherePivot('status', true)->pluck('users.id')->map(fn ($id) => (string) $id)->all();
+        $this->assignOpen = true;
+    }
+
+    public function closeAssign(): void
+    {
+        $this->assignOpen = false;
+    }
+
+    /** Contadores y coordinadores que se pueden elegir (con el filtro del buscador). */
+    public function assignCandidates()
+    {
+        $term = mb_strtolower(trim($this->assignSearch));
+
+        return \App\Models\User::query()
+            ->whereHas('role', fn ($query) => $query->whereIn('role', ['Coordinador', 'Contador']))
+            ->orderBy('name')
+            ->get(['id', 'name', 'last_name', 'email'])
+            ->when($term !== '', fn ($users) => $users->filter(fn ($user) => str_contains(mb_strtolower($user->name.' '.$user->last_name.' '.$user->email), $term)))
+            ->values();
+    }
+
+    /** Guarda lo marcado: quien se marcó queda asignado y quien se desmarcó queda inactivo (el historial se conserva). */
+    public function saveAssign(): void
+    {
+        abort_unless($this->canAssignAccountants(), 403);
+
+        $selected = collect($this->assignSelected)->map(fn ($id) => (int) $id)->unique()->values();
+
+        if ($selected->isEmpty()) {
+            $this->iconSVG = 'feathericon-alert-circle';
+            $this->typeMessage = 'error';
+            $this->successMessage = 'Debe quedar al menos un contador asignado.';
+
+            return;
+        }
+
+        $validIds = \App\Models\User::query()
+            ->whereKey($selected)
+            ->whereHas('role', fn ($query) => $query->whereIn('role', ['Coordinador', 'Contador']))
+            ->pluck('id');
+
+        if ($validIds->count() !== $selected->count()) {
+            $this->iconSVG = 'feathericon-alert-circle';
+            $this->typeMessage = 'error';
+            $this->successMessage = 'Alguien de la lista ya no se puede asignar como contador.';
+
+            return;
+        }
+
+        $current = $this->customer->accountants()->wherePivot('status', true)->pluck('users.id');
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($selected, $current): void {
+            $this->customer->accountants()->syncWithoutDetaching($selected->mapWithKeys(fn ($id) => [$id => ['status' => true]])->all());
+            $removed = $current->diff($selected);
+            if ($removed->isNotEmpty()) {
+                $this->customer->accountants()->updateExistingPivot($removed->all(), ['status' => false]);
+            }
+        });
+        app(\App\Services\ReferenceDataCache::class)->forgetCustomerCatalog();
+
+        $this->assignOpen = false;
+        $this->iconSVG = 'feathericon-check-circle';
+        $this->typeMessage = 'success';
+        $this->successMessage = 'Contadores del cliente actualizados.';
+    }
+
+    /** Clic en un mes de la columna «Avance del año»: el detalle pasa a ese mes (como al elegirlo arriba). */
+    #[On('annual-month-picked')]
+    public function pickAnnualMonth(int $month): void
+    {
+        if ($month < 1 || $month > 12) {
+            return;
+        }
+
+        $this->selectedMonth = $month;
+        $this->updatedSelectedMonth();
     }
 
     public function render(): mixed

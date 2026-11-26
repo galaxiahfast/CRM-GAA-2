@@ -26,7 +26,7 @@
      wire:change y deletePdf son los mismos de siempre. --}}
 @if ($comprobanteNormalIsVisible)
     <label for="{{ $inputId }}" title="{{ $hasFile ? 'Archivo cargado' : 'Haz clic para subir el PDF' }}"
-        class="panel-upload panel-surface panel-border group relative flex min-h-[85px] cursor-pointer items-center gap-[15px] rounded-xl border p-[20px] {{ $hasFile ? 'pr-[60px]' : 'border-dashed' }}">
+        class="panel-upload panel-surface panel-border group relative flex min-h-[85px] cursor-pointer items-center gap-[15px] rounded-xl border p-[20px] {{ $hasFile ? 'pr-[60px]' : '' }}">
 
         <span class="{{ $hasFile ? 'panel-tone-green' : 'panel-muted group-hover:text-[color:var(--panel-accent)]' }} shrink-0 transition-colors">
             @if ($hasFile)
@@ -36,7 +36,7 @@
             @endif
         </span>
 
-        <span class="min-w-0 flex-1">
+        <span class="cd-up-text min-w-0 flex-1">
             <span class="block truncate leading-none">@if ($state)<span class="panel-muted">{{ $state->key }} · </span>@endif{{ $fileType }} <span class="panel-muted">{{ $declarationType }}</span></span>
 
             @if ($hasFile)
@@ -46,13 +46,17 @@
                     </span>
                 @endforeach
             @else
-                <span class="panel-tone-amber mt-[15px] flex items-center gap-[10px] leading-none group-hover:text-[color:var(--panel-accent)]">
+                <span class="panel-tone-amber mt-[15px] flex items-center gap-[10px] leading-none">
                     <span class="h-2 w-2 shrink-0 rounded-full bg-current"></span>
-                    <span class="group-hover:hidden">Pendiente</span>
-                    <span class="hidden group-hover:inline">Haz clic para subir el PDF</span>
+                    <span>Pendiente</span>
                 </span>
             @endif
         </span>
+
+        @unless ($hasFile)
+            {{-- Toda la tarjeta sube el PDF; el botón lo deja claro (se pinta en negro al pasar el puntero) --}}
+            <span class="cd-upload-cta" aria-hidden="true">Subir PDF</span>
+        @endunless
 
         @if ($hasFile)
             @foreach ($pdf as $p)
