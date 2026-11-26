@@ -62,7 +62,7 @@
         },
         place() {
             const rect = this.$refs.trigger.getBoundingClientRect();
-            const height = 400, width = Math.max(rect.width, 320);
+            const height = 450, width = Math.max(rect.width, 320);
             const below = window.innerHeight - rect.bottom - 10;
             const top = below < height && rect.top > below ? rect.top - 10 - height : rect.bottom + 10;
             const left = Math.min(rect.left, window.innerWidth - width - 10);
@@ -138,26 +138,26 @@
         html.module-dark-theme .app-date-chevron { color: #ffffff; }
         .app-date-panel { padding: 20px; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 18px; background: var(--panel-surface, #ffffff); color: var(--panel-text, #18181b); box-shadow: 0 0 30px rgba(15, 23, 42, .12); font-size: 15px; }
         html.module-dark-theme .app-date-panel { box-shadow: 0 0 30px rgba(0, 0, 0, .6); }
-        .app-date-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-        .app-date-title { flex: 1 1 auto; padding: 10px; border-radius: 12px; font-weight: 600 !important; text-align: center; transition: background-color 150ms ease; }
+        /* Medidas de 20px: 20px de relleno y 20px entre el encabezado, los días de la semana, la cuadrícula y el pie; botones de 50px; sin líneas divisorias. */
+        .app-date-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+        .app-date-title { flex: 1 1 auto; height: 50px; padding: 0; white-space: nowrap; border-radius: 18px; font-weight: 600 !important; line-height: 20px; text-align: center; transition: background-color 150ms ease; }
         .app-date-title:hover, .app-date-nav:hover:not(:disabled) { background: var(--panel-subtle, #f4f4f5); }
-        .app-date-nav { display: grid; height: 40px; width: 40px; flex-shrink: 0; place-items: center; border-radius: 12px; transition: background-color 150ms ease; }
+        .app-date-nav { display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; border-radius: 18px; transition: background-color 150ms ease; }
         .app-date-nav svg { height: 18px; width: 18px; }
         .app-date-nav:disabled { opacity: .3; cursor: default; }
-        .app-date-week { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 20px; text-align: center; color: color-mix(in srgb, var(--panel-text, #18181b) 58%, transparent); }
-        .app-date-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
-        .app-date-day { height: 38px; border: 1px solid transparent; border-radius: 12px; transition: background-color 150ms ease; }
+        .app-date-week { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 20px; text-align: center; line-height: 20px; color: color-mix(in srgb, var(--panel-text, #18181b) 58%, transparent); }
+        .app-date-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; margin-top: 20px; }
+        .app-date-day { height: 40px; border: 1px solid transparent; border-radius: 18px; line-height: 20px; transition: background-color 150ms ease; }
         .app-date-day:hover:not(:disabled) { background: var(--panel-subtle, #f4f4f5); }
         .app-date-day.is-today { border-color: var(--panel-border, #a1a1aa); }
         .app-date-day.is-selected, .app-date-year.is-selected { background: var(--panel-text, #18181b) !important; color: var(--panel-surface, #ffffff); }
         .app-date-day:disabled:not(.is-blank) { opacity: .3; cursor: default; }
         .app-date-day.is-blank { visibility: hidden; }
-        .app-date-years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; max-height: 258px; margin-top: 20px; overflow-y: auto; }
-        .app-date-year { height: 38px; border-radius: 12px; transition: background-color 150ms ease; }
+        .app-date-years { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; max-height: 240px; margin-top: 20px; overflow-y: auto; }
+        .app-date-year { height: 40px; border-radius: 18px; line-height: 20px; transition: background-color 150ms ease; }
         .app-date-year:hover { background: var(--panel-subtle, #f4f4f5); }
-        .app-date-foot { display: flex; justify-content: space-between; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--panel-border, #a1a1aa); }
-        .app-date-link { color: #15803d; font-weight: 500; transition: opacity 150ms ease; }
-        html.module-dark-theme .app-date-link { color: #4ade80; }
-        .app-date-link:hover { opacity: .7; }
+        .app-date-foot { display: flex; justify-content: space-between; margin-top: 20px; }
+        .app-date-link { color: var(--panel-text, #18181b); font-weight: 500; line-height: 20px; transition: opacity 150ms ease; }
+        .app-date-link:hover { opacity: .6; }
     </style>
 @endonce
