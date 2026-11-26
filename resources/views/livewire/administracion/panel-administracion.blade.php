@@ -17,6 +17,25 @@
     // Asegurar que $orgChartStats y $orgChartTree nunca sean null
     $orgChartStats = $orgChartStats ?? ['in_tree' => 0, 'relations' => 0, 'total_users' => 0, 'cycles_detected' => 0];
     $orgChartTree = $orgChartTree ?? [];
+
+    // El árbol es la parte más pesada de la respuesta. Mientras se trabaja en
+    // la ficha de una persona el navegador conserva el que ya tiene y Livewire
+    // recibe únicamente el panel lateral. Al guardar o borrar cambia el sello
+    // y el árbol se reemplaza completo.
+    $livewireMethod = data_get(request()->input('components.0.calls.0'), 'method');
+    $skipOrgTreeMarkup = request()->hasHeader('X-Livewire')
+        && ! in_array($livewireMethod, ['saveSelectedUser', 'deleteSelectedUser'], true)
+        && (($selectedUserDetails ?? null) !== null
+            || ($isEditingUser ?? false)
+            || in_array($livewireMethod, [
+                'openUserManagement', 'selectUser', 'beginEditingUser', 'pickUserForAction',
+                'cancelEditingUser', 'closeUserDetails', 'restoreUserRolePermissions',
+                'selectAllUserPermissions', 'clearUserPermissions', 'toggleSuperior',
+                'suggestUserPassword', 'updatedUserFormRoleId', 'updatedUserFormJobPositionId',
+                'updatedUserFormSuperiorIds', 'updatedUserFormSubordinateIds',
+            ], true));
+    $orgTreeFrameKey = sha1(($orgChartSignature ?? '').'|'.(string) ($selectedPhysicalAreaId ?? 'all'));
+
 @endphp
 
 <div
@@ -69,6 +88,7 @@
         <x-administration-modal-styles />
     @endpush
 
+    <x-toast-styles />
     {{-- Aviso flotante (Usuario actualizado., errores de los formularios, etc.) con el diseño de Inicio: tarjeta blanca con borde
          gris de 1px y esquinas de 18px, a 50px del borde de arriba de la pantalla y centrada; baja suave y se va sola a los 3 s. --}}
     <div
@@ -84,14 +104,14 @@
         x-cloak
         role="status"
         aria-live="polite"
-        class="org-toast"
+        class="app-toast app-toast-unzoom"
         style="display: none;"
     >
-        <span class="org-toast-icon" :class="kind === 'error' ? 'is-error' : 'is-ok'" aria-hidden="true">
+        <span class="app-toast-icon" :class="kind === 'error' ? 'is-error' : 'is-ok'" aria-hidden="true">
             <svg x-show="kind !== 'error'" class="h-[14px] w-[14px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
             <svg x-show="kind === 'error'" class="h-[14px] w-[14px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 7v6M12 17h.01" /></svg>
         </span>
-        <span class="org-toast-text" x-text="text"></span>
+        <span x-text="text"></span>
     </div>
 
     @push('styles')
@@ -269,17 +289,17 @@
         .administration-modal-scrollbar::-webkit-scrollbar-track { background: #F3F3F3; border-radius: 9999px; }
         .administration-modal-scrollbar::-webkit-scrollbar-thumb { background: #1A3A6B; border-radius: 9999px; }
         /* Listas de jefe y subordinados: mismo diseño que las listas del panel (filas de 20px, sin líneas ni grises). */
-        .org-user-modal .hierarchy-selection-list { max-height: 300px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+        .org-user-modal .hierarchy-selection-list { max-height: 264px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: auto; }
         .org-pick-box { border: 1px solid #d4d4d8; border-radius: 0.75rem; background-color: transparent; }
         html.module-dark-theme .org-pick-box { border-color: #27272a; }
         .org-pick-row { transition: background-color 150ms ease; }
         .org-pick-row:hover { background-color: #f4f4f5; }
         html.module-dark-theme .org-pick-row:hover { background-color: #131316; }
-        .org-pick-row input { accent-color: #15803d; }
-        html.module-dark-theme .org-pick-row input { accent-color: #4ade80; }
+        .org-pick-row input { accent-color: #000000; }
+        html.module-dark-theme .org-pick-row input { accent-color: #ffffff; }
         .org-pick-row .org-pick-name { color: inherit; }
-        .org-pick-row:has(input:checked) .org-pick-name { color: #1A3A6B; }
-        html.module-dark-theme .org-pick-row:has(input:checked) .org-pick-name { color: #6aa9ff; }
+        .org-pick-row:has(input:checked) .org-pick-name { color: #000000; }
+        html.module-dark-theme .org-pick-row:has(input:checked) .org-pick-name { color: #ffffff; }
         /* Campos y valores del formulario: en el modo oscuro usan el fondo de la página (no el gris), con borde fino. */
         html.module-dark-theme #main-content .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, [role="combobox"]),
         html.module-dark-theme #main-content .org-user-modal [class*="bg-white"]:not(.org-user-modal) {
@@ -325,12 +345,22 @@
         .org-ln-r { border-top-width: 1px; border-right-width: 1px; border-top-right-radius: 12px; }
         .org-ln.is-dim { opacity: .35; }
         .org-ln.is-preview { border-color: var(--org-flow); border-style: dashed; }
+        @keyframes org-line-wave {
+            0% { border-color: var(--org-line); opacity: 1; }
+            42% { border-color: var(--org-flow); opacity: .8; }
+            100% { border-color: var(--org-line); opacity: 1; }
+        }
+        .org-lines.is-growing .org-ln:not(.is-preview):not(.is-dim) { animation: org-line-wave 850ms ease-out both; }
 
         /* Jefaturas de otra área (al filtrar por área): borde punteado y tono distinto para ubicar la rama. */
         .org-node.org-node-outside { border-style: dashed; border-color: #64748b; background-color: var(--panel-subtle); }
         /* Al buscar a alguien o al terminar de moverlo, su tarjeta se marca un momento con un anillo verde que se desvanece */
-        @keyframes org-node-flash { 0% { border-color: var(--org-flow); box-shadow: 0 0 0 6px color-mix(in srgb, var(--org-flow) 28%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
-        .org-node.org-node-flash { animation: org-node-flash 1.4s ease-out 1; }
+        /* Parpadea tres veces (en 2.4 s) con un anillo verde, para que se note bien cuál es */
+        @keyframes org-node-flash {
+            0%, 30%, 60%, 100% { border-color: var(--panel-border); box-shadow: 0 0 0 0 transparent; }
+            12%, 42%, 72% { border-color: var(--org-flow); box-shadow: 0 0 0 8px color-mix(in srgb, var(--org-flow) 30%, transparent); }
+        }
+        .org-node.org-node-flash { animation: org-node-flash 2.4s ease-in-out 1; }
 
         /* ===== Organigrama tipo Blender =====
            El árbol ocupa todo el espacio bajo la barra superior, sobre una cuadrícula de puntos que se mueve y se acerca
@@ -339,6 +369,20 @@
         [data-panel] { --org-canvas: #f4f4f5; --org-dot: #d4d4d8; --org-muted: color-mix(in srgb, var(--panel-text) 58%, transparent); }
         html.module-dark-theme [data-panel] { --org-canvas: #0b0b0e; --org-dot: #27272a; }
         #organigrama-principal { zoom: calc(1 / var(--app-zoom, 1)); }
+        /* El chat «Mensajes» al mismo tamaño que en Inicio y Panel General (sin el zoom de la app): 400px de ancho y 20px de relleno */
+        body:has(#organigrama-principal) [data-direct-chat] { right: 50px !important; }
+        body:has(#organigrama-principal) [data-direct-chat] .app-zoom-overlay { zoom: 1; }
+        body:has(#organigrama-principal) [data-direct-chat] section[aria-label="Mensajes"] { max-height: calc(100dvh - 123px * var(--app-zoom, 1)); }
+        @media (max-width: 639px) { body:has(#organigrama-principal) [data-direct-chat] { right: 10px !important; } }
+        /* Mismo diseño al pasar el puntero que en Panel General:
+           - Tarjetas del árbol, renglones de las listas y opciones: solo el fondo gris claro (sin marcar el borde ni sombra).
+           - Botones y campos con borde (herramientas, pantalla completa, buscador): solo el contorno en negro. */
+        :is(.org-pick-row, .org-picker-row, button.org-row, .org-list .org-row, button.org-option, .org-un-row, .org-node) { transition: background-color 150ms ease, border-color 150ms ease !important; }
+        :is(.org-pick-row, .org-picker-row, button.org-row, .org-list .org-row, button.org-option, .org-un-row, .org-node):hover { background: #f1f1f4 !important; }
+        html.module-dark-theme :is(.org-pick-row, .org-picker-row, button.org-row, .org-list .org-row, button.org-option, .org-un-row, .org-node):hover { background: #131316 !important; }
+        .org-node:hover, html.module-dark-theme .org-node:hover { border-color: var(--panel-border) !important; box-shadow: none !important; }
+        :is(.org-tool-btn, #fullscreen-toggle, .org-field) { transition: border-color 150ms ease !important; }
+        :is(.org-tool-btn, #fullscreen-toggle, .org-field):hover { border-color: var(--panel-text) !important; background-color: var(--panel-surface) !important; }
         .org-viewport {
             height: calc((var(--app-dvh) - 123px) * var(--app-zoom, 1));
             min-height: 560px;
@@ -378,6 +422,7 @@
         /* Barra de herramientas: campos y botones del mismo alto (50px) y redondeo que las etiquetas de Inicio */
         .org-field { display: block; height: 50px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); padding: 0 20px; line-height: 1; box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
         .org-field::placeholder { color: var(--org-muted); opacity: 1; }
+        .org-field:hover { border-color: var(--panel-text) !important; }
         .org-field:focus { outline: none !important; box-shadow: 0 0 30px rgba(15, 23, 42, .12) !important; border-color: color-mix(in srgb, var(--panel-text) 45%, var(--panel-border)) !important; }
         .org-tool-btn { position: relative; display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); box-shadow: 0 0 30px rgba(15, 23, 42, .12); transition: background-color 150ms ease; }
         .org-tool-btn:hover { background: var(--panel-hover, var(--panel-subtle)); }
@@ -418,7 +463,9 @@
         /* Todas las filas miden lo mismo (lo largo termina en «…») y respetan sus 20px de relleno: el alto es el del contenido
            (tres textos con 20px entre ellos) más el relleno. Cada lista muestra solo filas completas y el scroll se detiene en
            cada una: el buscador 3 personas y las áreas 6; «Sin asignar» las que quepan en el panel (lo calcula el script). */
-        #search-results > .org-row, .org-un-row { box-sizing: content-box; height: calc(.7em * 3 + 40px); scroll-snap-align: start; }
+        #search-results > .org-row { box-sizing: content-box; height: calc(.7em * 3 + 40px); scroll-snap-align: start; }
+        /* «Personas sin asignar»: mismo diseño que las listas de la ficha: cajas de texto de 15px, 18px entre líneas y 20px de relleno (20 + 15 + 18 + 15 + 18 + 15 + 20 = 121px). */
+        .org-un-row { box-sizing: border-box; height: 121px; scroll-snap-align: start; }
         /* Con content-box el ancho no incluye el relleno: la fila mide el ancho de la lista menos sus 20px de cada lado */
         #search-results > .org-row { width: calc(100% - 40px); }
         .org-option { box-sizing: content-box; height: .7em; scroll-snap-align: start; }
@@ -436,9 +483,9 @@
         /* ===== Tarjetas del árbol con el diseño de Inicio =====
            Foto de 50px con el nombre a un lado (como «En línea ahora»), puesto y área en gris y un pie con la conexión y las
            acciones. 20px de relleno y 20px entre cada texto: cada texto mide lo que sus letras, así la distancia es exacta. */
-        .org-node { position: relative; display: flex; width: 280px; flex-shrink: 0; flex-direction: column; padding: 0; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); text-align: left; cursor: pointer; transition: border-color 180ms ease, box-shadow 180ms ease; }
-        .org-node:hover { border-color: var(--org-ring); box-shadow: 0 0 20px rgba(15, 23, 42, .12); }
-        html.module-dark-theme .org-node:hover { box-shadow: 0 0 20px rgba(0, 0, 0, .6); }
+        .org-node { position: relative; display: flex; width: 280px; flex-shrink: 0; flex-direction: column; padding: 0; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); text-align: left; cursor: pointer; transition: background-color 150ms ease; }
+        .org-node:hover { background: var(--panel-hover); }
+        html.module-dark-theme .org-node:hover { background: var(--panel-hover); }
         .org-node-head { display: flex; min-width: 0; align-items: center; gap: 20px; padding: 20px 20px 0; }
         .org-node-avatar { position: relative; flex-shrink: 0; }
         .org-node-avatar > img, .org-node-avatar > .org-node-initials { display: grid; height: 50px; width: 50px; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; background: var(--panel-header); color: var(--panel-text); object-fit: cover; }
@@ -460,17 +507,19 @@
         .org-node-actions > :hover { color: var(--panel-text); }
         .org-node-actions > .org-node-delete:hover { color: #dc2626; }
         .org-drag-handle { cursor: grab; }
-        /* Entrada: las tarjetas aparecen por nivel solo al abrir el organigrama; después ya no, para que al mover a alguien o
-           al sincronizar nada parpadee */
+        /* La ola dura una sola vez cuando aparece una rama; no mantiene animaciones permanentes en cientos de tarjetas. */
         @keyframes org-node-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
-        .org-ready:not(.org-settled) .visual-node-wrapper > .relative { animation: org-node-in 380ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(80ms + var(--depth, 0) * 70ms); }
+        @keyframes org-node-wave {
+            0%, 100% { border-color: var(--panel-border); background-color: var(--panel-surface); box-shadow: 0 0 0 0 transparent; }
+            42% { border-color: var(--org-flow); background-color: color-mix(in srgb, var(--org-flow) 5%, var(--panel-surface)); box-shadow: 0 0 0 7px color-mix(in srgb, var(--org-flow) 13%, transparent); }
+        }
 
         /* ===== Mover personas =====
            Se arrastra la tarjeta (de su asa o dejándola presionada) o una fila de «Sin asignar». Mientras se arrastra aparece en
            el árbol un hueco punteado justo donde quedaría: arriba de una tarjeta queda a cargo de esa persona, abajo entra a su
            equipo y a los lados queda junto a ella. Su rama original se atenúa y lo demás se acomoda deslizándose. */
         .org-is-dragging, .org-is-dragging * { cursor: grabbing !important; }
-        .org-is-dragging .org-node:hover { border-color: var(--panel-border); box-shadow: none; }
+        .org-is-dragging .org-node:hover { border-color: var(--panel-border); box-shadow: none; background: var(--panel-surface); }
         .visual-node-wrapper.org-dragging .relative { opacity: .35; transition: opacity 200ms ease; }
         .org-node.org-drop-target { border-color: var(--org-flow) !important; box-shadow: 0 0 0 4px color-mix(in srgb, var(--org-flow) 18%, transparent) !important; }
         .org-node.org-drop-bad { border-color: #dc2626 !important; box-shadow: 0 0 0 4px rgba(220, 38, 38, .16) !important; }
@@ -504,9 +553,9 @@
         .org-un-row:hover { background: var(--org-soft); }
         .org-un-row .org-avatar { background: var(--panel-header); }
         .org-un-text { display: block; min-width: 0; flex: 1 1 auto; }
-        .org-un-text > span { display: block; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; white-space: nowrap; overflow: clip; overflow-clip-margin: 10px; text-overflow: ellipsis; }
+        .org-un-text > span { display: block; line-height: 15px; white-space: nowrap; overflow: clip; overflow-clip-margin: 10px; text-overflow: ellipsis; }
         .org-un-text > .org-un-name { font-weight: 600; color: var(--panel-text); }
-        .org-un-text > .org-un-meta { margin-top: 20px; color: var(--org-muted); }
+        .org-un-text > .org-un-meta { margin-top: 18px; color: var(--org-muted); }
         /* Las acciones flotan sobre el final de la fila (no le quitan espacio al nombre) y aparecen al pasar el puntero */
                 .org-un-actions { display: flex; flex-shrink: 0; flex-direction: column; align-items: center; gap: 20px; opacity: .55; transition: opacity 150ms ease; }
         .org-un-row:hover .org-un-actions, .org-un-row:focus-within .org-un-actions { opacity: 1; }
@@ -514,7 +563,7 @@
         .org-un-actions > button:hover { background: var(--panel-surface); color: var(--panel-text); }
         .org-un-actions > button.is-danger:hover { color: #dc2626; }
         .org-un-row.is-hidden { opacity: .5; }
-        .org-side-empty { display: block; padding: 20px; color: var(--org-muted); line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
+        .org-side-empty { display: block; padding: 20px; text-align: center; color: var(--org-muted); line-height: 20px; }
         /* Al arrastrar a alguien del árbol aparece arriba de la lista el lugar para soltarlo y sacarlo del organigrama */
         .org-side-drop { display: none; margin: 20px 20px 0; padding: 20px; border: 2px dashed var(--panel-border); border-radius: 18px; color: var(--org-muted); text-align: center; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease; }
         .org-drag-from-tree .org-side-drop { display: block; }
@@ -528,6 +577,7 @@
 
         @media (prefers-reduced-motion: reduce) {
             .org-ready .visual-node-wrapper > .relative { animation: none; }
+            .org-ready .visual-node-wrapper > .relative > .org-node, .org-lines.is-growing .org-ln { animation: none !important; }
             .org-node, .org-un-row, .org-un-actions, .org-drag-ghost { transition: none !important; }
             .org-node.org-ph-card.is-saving, .org-list > li.org-row-new { animation: none; }
         }
@@ -537,29 +587,32 @@
            campos de 50px con esquinas de 18px y botones como las etiquetas de Inicio (el principal en negro). */
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) { --panel-border: #a1a1aa; --org-muted: color-mix(in srgb, var(--panel-text) 58%, transparent); border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; box-shadow: 0 0 30px rgba(15, 23, 42, .12) !important; }
         html.module-dark-theme :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) { --panel-border: #52525b; box-shadow: 0 0 30px rgba(0, 0, 0, .6) !important; }
+        /* El panel se dibuja fuera del escalado general de la aplicación: 20px en CSS son 20px visibles. */
+        [data-administration-modal="user-details"] { zoom: calc(1 / var(--app-zoom, 1)); }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] > .org-user-modal.administration-form-panel { position: absolute !important; inset: 0 0 0 auto !important; width: min(720px, 100vw) !important; max-width: 720px !important; height: 100% !important; min-height: 100% !important; max-height: 100% !important; border: 1px solid var(--panel-border) !important; border-right-width: 0 !important; border-radius: 18px 0 0 18px !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(header, footer, .border-t, .border-b, hr) { border-color: var(--panel-border) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > header, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > form > footer, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > footer { padding: 20px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header :is(h1, p) { padding: 0 !important; line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; overflow: clip !important; overflow-clip-margin: 10px; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header :is(h1, p) { padding: 0 !important; line-height: 20px !important; overflow: hidden !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header h1 { font-size: 15px !important; font-weight: 600 !important; color: var(--panel-text) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header p { font-size: 15px !important; color: var(--org-muted) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header .flex-col { gap: 20px !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-title-icon { display: none !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[aria-label="Cerrar"], :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[wire\:click="closeUserDetails"] { display: grid !important; height: auto !important; width: auto !important; padding: 20px !important; place-items: center; flex-shrink: 0; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; font-size: 20px !important; line-height: 10px !important; min-width: 50px; min-height: 50px; transition: background-color 150ms ease; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[aria-label="Cerrar"], :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[wire\:click="closeUserDetails"] { display: grid !important; height: 50px !important; width: 50px !important; padding: 0 !important; place-items: center; flex-shrink: 0; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; font-size: 20px !important; line-height: 20px !important; min-width: 50px; min-height: 50px; transition: background-color 150ms ease; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[aria-label="Cerrar"]:hover, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[wire\:click="closeUserDetails"]:hover { background: var(--panel-hover, var(--panel-subtle)) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-section-title { margin-top: 0; font-size: 15px !important; font-weight: 600 !important; line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; color: var(--panel-text) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-section-title { margin-top: 0; font-size: 15px !important; font-weight: 600 !important; line-height: 20px !important; color: var(--panel-text) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(label, [id$="-label"]) { font-weight: 400 !important; color: var(--org-muted) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .org-detail-value, .app-date-trigger) { min-height: 50px; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; padding-left: 20px !important; padding-right: 20px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; box-shadow: none !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(input, select, textarea):disabled { color: var(--org-muted) !important; }
         /* Valores: si el texto ocupa varias líneas, 20px entre ellas; con una sola línea el recuadro mide 50px */
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-detail-value { display: block; margin-top: 20px; padding-top: 18.75px !important; padding-bottom: 18.75px !important; line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; overflow-wrap: anywhere; cursor: default; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0 !important; padding: 15px 20px !important; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; line-height: 1.3 !important; transition: border-color 150ms ease, opacity 150ms ease !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-detail-value { display: block; margin-top: 20px; padding-top: 15px !important; padding-bottom: 15px !important; line-height: 20px !important; overflow-wrap: anywhere; cursor: default; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-btn { display: inline-flex; height: 50px !important; align-items: center; justify-content: center; gap: 20px; min-width: 0 !important; padding: 0 20px !important; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; line-height: 20px !important; transition: border-color 150ms ease, opacity 150ms ease !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-btn:hover { opacity: 1 !important; border-color: var(--panel-text) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-btn-primary { border-color: var(--panel-text) !important; background: var(--panel-text) !important; color: var(--panel-surface) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-btn-primary:hover { opacity: .85 !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) button[class*="bg-red"] { padding: 15px 20px !important; border-radius: 18px !important; line-height: 1.3 !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-choice { padding: 20px !important; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; }
         /* Textos de las secciones como en Inicio: miden lo que sus letras y quedan a 20px exactos de lo demás */
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p { margin: 0 !important; line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; color: var(--org-muted) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p { margin: 0 !important; line-height: 20px !important; color: var(--org-muted) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p + p { margin-top: 20px !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p span.text-red-700 { color: #b91c1c; font-weight: 600; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-choice + .org-choice { margin-top: 20px !important; }
@@ -568,52 +621,107 @@
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) section:not(:last-child) { border-bottom: 0 !important; padding-bottom: 0 !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) section + section { margin-top: 0 !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) [x-ref="scroller"] > div.p-\[20px\] { padding: 20px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-label { display: block; margin-bottom: 0 !important; font-weight: 400 !important; line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; color: var(--org-muted) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-label { display: block; margin-bottom: 0 !important; font-weight: 400 !important; line-height: 20px !important; color: var(--org-muted) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-label + :is(input, select, textarea, div, p) { margin-top: 20px !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-detail-value.org-detail-value, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-detail-value * { color: var(--panel-text) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-help { margin: 20px 0 0 !important; line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; color: var(--org-muted) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-help { margin: 20px 0 0 !important; line-height: 20px !important; color: var(--org-muted) !important; }
         /* Listas para elegir jefe y subordinados: como «Personas sin asignar» (sin líneas, nombre en seminegrita y correo gris;
            lo elegido en el azul del encabezado) */
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-box { border: 1px solid var(--panel-border) !important; border-radius: 18px !important; }
-        /* Una sola distancia de 20px entre filas: cada fila lleva 10px arriba y abajo (10 + 10 = 20 entre una y otra) y la
-           lista una franja fija de 10px arriba y abajo (10 + 10 = 20 contra el borde). Se ven 3 filas completas (61px cada una). */
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row { border: 0 !important; padding: 10px 20px !important; scroll-snap-align: start; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list > div { padding: 0 !important; margin: 0 !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list { max-height: calc(61px * 3 + 20px) !important; border-top: 10px solid var(--panel-surface); border-bottom: 10px solid var(--panel-surface); position: relative; }
+        /* Una sola medida en las listas del formulario: relleno y separaciones de 20px, sin medios espacios de 10px. */
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row { border: 0 !important; padding: 20px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list > div { scroll-snap-align: start; height: 88px !important; min-height: 88px !important; padding: 0 !important; margin: 0 !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list > div > .org-pick-row { height: 88px !important; min-height: 88px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list { height: 264px !important; min-height: 264px !important; max-height: 264px !important; border: 0 !important; overflow-y: auto !important; position: relative; overscroll-behavior: auto; scroll-snap-type: y mandatory; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:hover { background: var(--panel-subtle) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row input { accent-color: #1A3A6B; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text { display: block; min-width: 0; flex: 1 1 auto; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text > span { display: block; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; white-space: nowrap; overflow: clip; overflow-clip-margin: 10px; text-overflow: ellipsis; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row input { accent-color: #000000; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 18px; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text > span { display: block; padding: 4px 0; margin: -4px 0; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-name { font-weight: 600 !important; color: var(--panel-text) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-mail { margin-top: 20px; color: var(--org-muted); }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:has(input:checked) .org-pick-name { color: #1A3A6B !important; }
-        html.module-dark-theme :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:has(input:checked) .org-pick-name { color: #60a5fa !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-mail { margin-top: -4px !important; color: var(--org-muted); }
+        /* Texto de 15px con cajas exactas (15px de alto): 20px de aire entre nombre y correo y 20px entre una persona y la siguiente; la fila mide 20 + 15 + 18 + 15 + 20 = 88px (relleno de 20px arriba y abajo y 18px entre nombre y correo), sin márgenes ni líneas divisorias. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] label.org-pick-row { height: 88px !important; min-height: 88px !important; margin: 0 !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-pick-box { border: 1px solid var(--panel-border) !important; border-radius: 18px !important; }
+        /* Con la ficha abierta se quita la barra de la página: así el panel y su barra de desplazamiento quedan pegados al borde derecho de la ventana. */
+        html:has([data-administration-modal="user-details"]) { overflow: hidden !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel :is(section, div) > p.org-text20, body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel section p.org-text20 { margin-top: -10px !important; margin-bottom: -10px !important; line-height: 35px !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel section h2.org-title15 { margin-top: 0 !important; margin-bottom: 20px !important; line-height: 15px !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel :is(section, div) > p.org-text20.org-after-label { margin-top: 10px !important; }
+        .org-form-avatar { display: block; height: 50px; width: 50px; flex-shrink: 0; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 9999px; object-fit: cover; background: var(--panel-header, #fff); }
+        .org-empty-state { display: grid; height: 100%; min-height: 90px; place-items: center; padding: 20px; text-align: center; font-size: 15px; line-height: 20px; color: var(--org-muted, #71717a); }
+        /* Encabezado de la ficha de usuario: cajas de texto de 15px y 18px entre el nombre y el subtítulo. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header .flex-col { gap: 18px !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header :is(h1, p) { line-height: 15px !important; }
+        /* Ficha de usuario: líneas solo debajo de las pestañas y encima de los botones de guardar; el encabezado no lleva línea. Entre el encabezado y las pestañas hay 20px, y entre las pestañas y la línea otros 20px. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel header { border: 0 !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer { border-width: 1px 0 0 !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] { border-width: 0 0 1px !important; padding-top: 0 !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header :is(h1, p) { padding: 4px 0 !important; margin: -4px 0 !important; }
+        .org-module-toggle > span:first-child { padding: 4px 0; margin: -4px 0; }
+        /* Lista del ID del checador: las filas se detienen completas (nunca a medias) y el alto es un número exacto de filas. */
+        .employee-picker-scroll { scroll-snap-type: y mandatory; }
+        .employee-picker-scroll > [role="option"] { scroll-snap-align: start; }
+        /* Casillas con las esquinas redondeadas. */
+        [data-administration-modal="user-details"] input[type="checkbox"] { border-radius: 5px !important; }
+        /* Casillas en negro (en blanco en el tema oscuro). */
+        [data-administration-modal="user-details"] input[type="checkbox"] { accent-color: #000 !important; color: #000 !important; }
+        html.module-dark-theme [data-administration-modal="user-details"] input[type="checkbox"] { accent-color: #fff !important; color: #52525b !important; }
+        .org-module-toggle { display: flex; width: 100%; align-items: center; gap: 20px; padding: 20px; background: var(--panel-subtle); color: var(--panel-text); font-size: 15px; font-weight: 600; line-height: 15px; text-align: left; transition: background-color 150ms ease; }
+        .org-module-toggle:hover { background: var(--panel-hover, var(--panel-subtle)); }
+        .org-module-count { display: grid; flex-shrink: 0; grid-template-columns: 20px auto 20px; column-gap: 5px; line-height: 15px; font-weight: 400; color: var(--org-muted, #71717a); }
+        .org-module-count > :first-child { text-align: right; }
+        .org-module-count > :last-child { text-align: left; }
+        .org-module-toggle .org-module-chevron { height: 15px !important; width: 15px !important; }
+        .org-module-chevron { transition: transform 150ms ease; }
+        .org-module-chevron.is-open { transform: rotate(180deg); }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:has(input:checked) .org-pick-name { color: #000000 !important; }
+        html.module-dark-theme :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:has(input:checked) .org-pick-name { color: #ffffff !important; }
         /* Los errores van en la ventana emergente de arriba al centro: dentro del formulario no se repiten */
         .org-user-modal p.text-red-600, body:has(#organigrama-principal) [data-administration-modal] p.text-red-600 { display: none !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) footer button.org-delete-btn.org-delete-btn { border-color: #dc2626 !important; background: #dc2626 !important; color: #fff !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) footer button.org-delete-btn.org-delete-btn:hover { opacity: .85; }
-        /* Aviso flotante */
-        .org-toast { zoom: calc(1 / var(--app-zoom, 1)); position: fixed; left: 50%; top: 75px; z-index: 200010; display: flex; max-width: calc(100vw - 40px); align-items: center; gap: 15px; padding: 15px 20px 15px 15px; border: 1px solid #a1a1aa; border-radius: 18px; background: #ffffff; color: #18181b; font-size: 15px; line-height: 1.3; box-shadow: 0 0 30px rgba(15, 23, 42, .12); translate: -50% 0; }
-        html.module-dark-theme .org-toast { border-color: #52525b; background: #09090b; color: #ffffff; box-shadow: 0 0 30px rgba(0, 0, 0, .6); }
-        .org-toast-icon { display: grid; height: 26px; width: 26px; flex-shrink: 0; place-items: center; border-radius: 9999px; color: #ffffff; }
-        .org-toast-icon.is-ok { background: #15803d; }
-        .org-toast-icon.is-error { background: #dc2626; }
         /* Botón de eliminar en el pie: como los demás botones, en rojo */
         .org-user-modal .org-delete-btn { padding: 15px 20px; border: 1px solid #dc2626; border-radius: 18px; background: #dc2626; color: #fff; line-height: 1.3; transition: opacity 150ms ease; }
         .org-user-modal .org-delete-btn:hover { opacity: .85; }
-        .org-user-modal .org-choice p { color: var(--org-muted); line-height: calc(.7em + 20px); }
+        .org-user-modal .org-choice p { color: var(--org-muted); line-height: 20px; }
 
         /* Entrada fluida: el árbol aparece ya centrado (si el script no corre, aparece igual a los 2 s) y los paneles suben
            10px mientras aparecen, en cascada y rápido */
         #org-tree-wrapper { opacity: 0; transition: opacity 260ms ease-out; animation: org-show-late 0s 2s forwards; }
         .org-ready #org-tree-wrapper { opacity: 1; animation: none; }
+        /* Entrada del organigrama: un brillo de color recorre el árbol completo de izquierda a derecha.
+           Se anima una franja estrecha con transform (no el fondo de cada tarjeta), por lo que no mueve nodos
+           ni obliga al navegador a recalcular el árbol aunque contenga muchas personas. */
+        .org-ready #org-tree-wrapper::after {
+            content: '';
+            position: absolute;
+            z-index: 30;
+            top: 0;
+            bottom: 0;
+            left: -30%;
+            width: 30%;
+            pointer-events: none;
+            background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, #1A3A6B 5%, transparent) 35%, color-mix(in srgb, #1A3A6B 15%, transparent) 50%, color-mix(in srgb, #15803d 8%, transparent) 65%, transparent 100%);
+            will-change: transform, opacity;
+            animation: org-color-sweep 950ms cubic-bezier(.22, 1, .36, 1) both;
+        }
+        html.module-dark-theme .org-ready #org-tree-wrapper::after {
+            background: linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, .04) 35%, rgba(96, 165, 250, .16) 50%, rgba(74, 222, 128, .08) 65%, transparent 100%);
+        }
         @keyframes org-show-late { to { opacity: 1; } }
+        @keyframes org-color-sweep {
+            0% { opacity: 0; transform: translate3d(0, 0, 0); }
+            12% { opacity: 1; }
+            82% { opacity: 1; }
+            100% { opacity: 0; transform: translate3d(433.34%, 0, 0); }
+        }
         @keyframes org-rise { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
         .org-toolbar, .org-side { animation: org-rise 320ms cubic-bezier(.16, 1, .3, 1) both; }
         .org-toolbar { animation-delay: 60ms; }
         .org-side { animation-delay: 120ms; }
         @media (prefers-reduced-motion: reduce) {
             #org-tree-wrapper { transition: none; }
+            .org-ready #org-tree-wrapper::after { display: none; animation: none; }
             .org-toolbar, .org-side { animation: none; }
         }
         /* Pantallas angostas: la barra va abajo (en dos filas: campos arriba y botones abajo), los menús se abren hacia arriba
@@ -998,10 +1106,10 @@
     @if ($orgChartPage)
     {{-- Organigrama a pantalla completa, como el visor de Blender: el árbol ocupa todo el espacio (se mueve y se acerca) y
          la información va en paneles flotantes encima, con el diseño de Inicio (bordes de 18px, texto de 15px, 20px entre todo). --}}
-    {{-- wire:poll: cada 20 s se compara el sello del organigrama; si otra persona lo cambió se vuelve a dibujar solo (si no, no se envía nada) --}}
+    {{-- wire:poll: cada 120 s se compara el sello del organigrama; si otra persona lo cambió se vuelve a dibujar solo (si no, no se envía nada) --}}
     {{-- wire:ignore.self en el contenedor y en el árbol: sus clases y su posición las maneja el script (acercar, mover, animar)
          y Livewire no debe reiniciarlas al volver a dibujar; lo de adentro sí se actualiza. --}}
-    <div id="organigrama-principal" data-area="{{ $selectedPhysicalAreaId }}" @unless ($orgChartLoaded) wire:init="loadOrgChartData" @endunless wire:poll.20s.visible="syncOrgChart">
+    <div id="organigrama-principal" data-area="{{ $selectedPhysicalAreaId }}" @unless ($orgChartLoaded) wire:init="loadOrgChartData" @endunless wire:poll.120s.visible="syncOrgChart">
         <div id="org-tree-container" wire:ignore.self class="org-viewport relative overflow-hidden" style="touch-action: none;">
 
                     <!-- CONTENIDO PRINCIPAL: árbol o mensaje sin datos (profesional) -->
@@ -1010,13 +1118,19 @@
                             <span>Cargando organigrama…</span>
                         </div>
                     @elseif (count($orgChartTree) > 0)
-                        <div id="org-tree-wrapper" wire:ignore.self class="relative origin-top-left" style="transform: scale(1) translate(0px, 0px); cursor: grab; width: max-content; min-width: 1000px; padding: 20px;">
-                            {{-- Líneas entre jefes y equipos: las dibuja el script según dónde está cada tarjeta, Livewire no las toca --}}
-                            <div class="org-lines" wire:ignore aria-hidden="true"></div>
-                            <div class="flex flex-col items-center gap-6" style="min-width: max-content;">
-                                @foreach ($orgChartTree as $rootNode)
-                                    <x-administracion.organigrama-node :node="$rootNode" :depth="0" />
-                                @endforeach
+                        <div wire:key="org-tree-frame-{{ $orgTreeFrameKey }}">
+                            <div id="org-tree-wrapper" wire:ignore.self class="relative origin-top-left" style="transform: scale(1) translate(0px, 0px); cursor: grab; width: max-content; min-width: 1000px; padding: 20px;">
+                                <div wire:ignore data-org-tree-static>
+                                    @unless ($skipOrgTreeMarkup)
+                                        {{-- Líneas entre jefes y equipos: las dibuja el script según dónde está cada tarjeta, Livewire no las toca --}}
+                                        <div class="org-lines" aria-hidden="true"></div>
+                                        <div class="flex flex-col items-center gap-6" style="min-width: max-content;">
+                                            @foreach ($orgChartTree as $rootNode)
+                                                <x-administracion.organigrama-node :node="$rootNode" :depth="0" :order="$loop->index" />
+                                            @endforeach
+                                        </div>
+                                    @endunless
+                                </div>
                             </div>
                         </div>
                     @else
@@ -1035,6 +1149,7 @@
                                 type="text" 
                                 placeholder="Buscar colaborador..."
                                 class="org-field"
+                                wire:model.live.debounce.300ms="orgChartQuery"
                                 style="width: 100%; outline: 0 !important; box-shadow: none !important; transition: none; position: relative; z-index: 30;"
                                 autocomplete="off"
                             >
@@ -1042,8 +1157,17 @@
                                 <div
                                     id="search-results" x-ref="scroller" @scroll="update()" @mouseenter="update()" data-scroll-top-offset="18" data-scroll-bottom-offset="18"
                                     class="administration-form-scrollbar org-panel !p-0"
-                                    style="max-height: 300px; overflow-y: auto; overflow-x: hidden; display: none;"
-                                ></div>
+                                    style="max-height: 300px; overflow-y: auto; overflow-x: hidden; {{ trim($orgChartQuery) === '' ? 'display: none;' : '' }}"
+                                >
+                                    @forelse ($orgChartSearchResults as $person)
+                                        <button type="button" class="search-result-item org-row" wire:click="revealOrgUser({{ $person['id'] }})">
+                                            @if ($person['photo'])<img src="{{ $person['photo'] }}" alt="" class="org-avatar">@else<span class="org-avatar">{{ $person['initials'] }}</span>@endif
+                                            <span class="org-row-text"><span class="org-row-name">{{ $person['name'] }}</span><span class="org-row-meta">{{ $person['email'] }}</span></span>
+                                        </button>
+                                    @empty
+                                        <div class="org-row org-muted">No se encontraron resultados</div>
+                                    @endforelse
+                                </div>
                                 <span x-show="visible" x-cloak class="administration-form-thumb org-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                             </div>
                         </div>
@@ -1194,7 +1318,7 @@
                                 </li>
                             @endforeach
                         </ul>
-                        <p class="org-side-empty" x-cloak x-show="q && ! @js($unassignedHaystacks).some((haystack) => matches(haystack))">No hay nadie con ese nombre o correo.</p>
+                        <p class="org-side-empty" x-cloak x-show="q && ! @js($unassignedHaystacks).some((haystack) => matches(haystack))">No se encontró a nadie.</p>
                     @else
                         <p class="org-side-empty">Todas las personas tienen jefe, puesto y área.</p>
                     @endif
@@ -1203,7 +1327,6 @@
                 <span x-show="visible" x-cloak class="administration-form-thumb org-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                 </div>
             </aside>
-
         </div>
     </div>
     @endif
@@ -1656,32 +1779,36 @@
 {{-- ============================================================ --}}
 {{-- MODAL DE USUARIO --}}
 {{-- ============================================================ --}}
+{{-- La ficha aparece una sola vez, ya con todos sus datos (sin ventana intermedia de carga). --}}
 @if ($selectedUserDetails)
     {{-- Variables de estilo del formulario (en línea, para no mezclarse con otros bloques de PHP del panel). --}}
     @php($detailName = $selectedUserDetails['name'] ?? 'Usuario')
-    @php($detailInput = 'mt-[20px] block w-full rounded-xl border border-zinc-200 bg-white px-[20px] py-[15px] leading-none text-[15px] text-black shadow-none outline-none focus:border-zinc-200 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-400')
+    @php($detailInput = 'mt-[20px] block h-[50px] w-full rounded-xl border border-zinc-200 bg-white px-[20px] py-0 text-[15px] leading-[20px] text-black shadow-none outline-none focus:border-zinc-200 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-400')
     @php($detailLabel = 'org-label block text-[15px]')
     @php($detailValue = 'org-detail-value w-full text-[15px]')
-    @php($detailSecondaryButton = 'admin-btn admin-btn-secondary inline-flex min-w-28 items-center justify-center rounded-xl px-[20px] py-[15px] text-[15px] leading-none transition hover:opacity-90 focus:outline-none focus:ring-0')
-    @php($detailPrimaryButton = 'admin-btn admin-btn-primary inline-flex min-w-28 items-center justify-center gap-[10px] rounded-xl px-[20px] py-[15px] text-[15px] leading-none transition hover:opacity-90 focus:outline-none focus:ring-0 disabled:cursor-wait disabled:opacity-60')
-    <div x-data="{ visible: true }" x-show="visible" @click.capture="const button = $event.target.closest('button'); if (button?.getAttribute('wire:click') === 'closeUserDetails') visible = false" @keydown.escape.window="visible = false; $wire.closeUserDetails()" class="fixed inset-0 z-[200001] flex items-center justify-center bg-black/45 p-[20px] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="user-details-title" data-administration-modal="user-details">
+    @php($detailSecondaryButton = 'admin-btn admin-btn-secondary inline-flex h-[50px] min-w-28 items-center justify-center rounded-xl px-[20px] text-[15px] leading-none transition hover:opacity-90 focus:outline-none focus:ring-0')
+    @php($detailPrimaryButton = 'admin-btn admin-btn-primary inline-flex h-[50px] min-w-28 items-center justify-center gap-[20px] rounded-xl px-[20px] text-[15px] leading-none transition hover:opacity-90 focus:outline-none focus:ring-0 disabled:cursor-wait disabled:opacity-60')
+    <div x-data="{ visible: true }" x-show="visible" @click.capture="const button = $event.target.closest('button'); if (button?.getAttribute('wire:click') === 'closeUserDetails') visible = false" @keydown.escape.window="visible = false; $wire.closeUserDetails()" class="fixed inset-0 z-[200001] flex items-stretch justify-end bg-black/25" role="dialog" aria-modal="true" aria-labelledby="user-details-title" data-administration-modal="user-details">
         {{-- Mismo marco que el modal de Usuarios: blanco, bordes grises, 20px de relleno. --}}
-        <div @click.outside="if ($event.target.closest('.app-date-panel, [role=listbox]')) return; visible = false; $wire.closeUserDetails()" class="org-user-modal administration-form-panel relative flex w-full flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl" style="max-width: 620px; height: min(620px, calc(100dvh - 40px)); max-height: calc(100dvh - 40px); font-size: 15px; overscroll-behavior: contain;">
+        <div @click.outside="if ($event.target.closest('.app-date-panel, [role=listbox]')) return; visible = false; $wire.closeUserDetails()" class="org-user-modal administration-form-panel absolute inset-y-0 right-0 flex h-auto w-full max-w-[720px] flex-col overflow-hidden border-l border-zinc-200 bg-white shadow-2xl" style="font-size: 15px; overscroll-behavior: contain;">
 
             {{-- ===== ENCABEZADO (fijo) ===== --}}
-            <header class="flex flex-shrink-0 items-center justify-between gap-[15px] border-b border-zinc-200 bg-white p-[20px]">
-                <div class="flex min-w-0 items-center gap-[15px]">
+            <header class="flex flex-shrink-0 items-center justify-between gap-[20px] border-b border-zinc-200 bg-white p-[20px]">
+                <div class="flex min-w-0 items-center gap-[20px]">
+                    @if (! empty($selectedUserDetails['photo']))
+                        <img src="{{ $selectedUserDetails['photo'] }}" alt="" class="org-form-avatar">
+                    @endif
                     <div class="admin-title-icon flex shrink-0 items-center justify-center">
                         <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM5 21a7 7 0 0 1 14 0" />
                         </svg>
                     </div>
-                    <div class="flex min-w-0 flex-col gap-[15px]">
-                        <h1 id="user-details-title" class="truncate pb-[3px] text-[15px] font-semibold leading-none text-black" title="{{ $detailName }}" style="margin: 0;">{{ $detailName }}</h1>
-                        <p class="truncate pb-[3px] text-[15px] leading-none text-zinc-500" style="margin: 0;">{{ $userPickerAction ? 'Elige a la persona que quieres '.($userPickerAction === 'eliminar' ? 'eliminar' : 'editar').'.' : ($isCreatingUser ? 'Captura los datos de la nueva persona.' : ($isEditingUser ? 'Actualiza los datos de acceso y el perfil organizacional.' : 'Detalles del usuario')) }}</p>
+                    <div class="flex min-w-0 flex-col">
+                        <h1 id="user-details-title" class="truncate text-[15px] font-semibold leading-[20px] text-black" title="{{ $detailName }}" style="margin: 0;">{{ $detailName }}</h1>
+                        <p class="truncate text-[15px] leading-[20px] text-zinc-500" style="margin: 0;">{{ $userPickerAction ? 'Elige a la persona que quieres '.($userPickerAction === 'eliminar' ? 'eliminar' : 'editar').'.' : ($isCreatingUser ? 'Captura los datos de la nueva persona.' : ($isEditingUser ? 'Actualiza los datos de acceso y el perfil organizacional.' : 'Detalles del usuario')) }}</p>
                     </div>
                 </div>
-                <button type="button" wire:click="closeUserDetails" class="flex h-10 w-10 shrink-0 items-center justify-center text-xl leading-none text-zinc-500 transition hover:text-black focus:outline-none focus:ring-0" aria-label="Cerrar">&times;</button>
+                <button type="button" wire:click="closeUserDetails" class="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-xl border border-zinc-300 text-xl leading-none text-black transition hover:bg-zinc-100 focus:outline-none focus:ring-0" aria-label="Cerrar">&times;</button>
             </header>
 
             @if ($userPickerAction)
@@ -1713,64 +1840,72 @@
                 </div>
             @elseif ($isEditingUser)
                 {{-- ===== FORMULARIO (crear y editar) ===== --}}
-                <form wire:submit="saveSelectedUser" class="flex min-h-0 flex-1 flex-col">
+                <form wire:submit="saveSelectedUser" x-data="{ formSection: 'data' }" class="flex min-h-0 flex-1 flex-col">
+                    <nav class="grid shrink-0 grid-cols-2 gap-[20px] border-b border-zinc-200 bg-white p-[20px]" aria-label="Secciones del formulario">
+                        <button type="button" @click="formSection = 'data'" :class="formSection === 'data' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Datos y organización</button>
+                        @if ($canManagePermissions)
+                            <button type="button" @click="formSection = 'access'" :class="formSection === 'access' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Accesos</button>
+                        @else
+                            <span></span>
+                        @endif
+                    </nav>
                     <div x-data="backupOverlayScroll()" data-scroll-on-hover x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="relative min-h-0 flex-1 bg-white">
                         <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar absolute inset-0 overflow-y-auto bg-white" style="overscroll-behavior: contain;">
                             <div class="p-[20px] text-[15px]">
                                 <div class="flex flex-col gap-[20px]">
-                                    <section style="--admin-form-gap: 20px;">
+                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Datos personales</h2>
                                         <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
                                             <div class="min-w-0">
                                                 <label for="edit-name" class="{{ $detailLabel }}">Nombre(s)</label>
                                                 <input id="edit-name" type="text" class="{{ $detailInput }}" wire:model="userForm.name">
-                                                <x-input-error for="userForm.name" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.name" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                             <div class="min-w-0">
                                                 <label for="edit-last-name" class="{{ $detailLabel }}">Apellidos</label>
                                                 <input id="edit-last-name" type="text" class="{{ $detailInput }}" wire:model="userForm.last_name">
-                                                <x-input-error for="userForm.last_name" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.last_name" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                             <div class="min-w-0 sm:col-span-2">
                                                 <label for="edit-email" class="{{ $detailLabel }}">Correo electrónico</label>
                                                 <input id="edit-email" type="email" class="{{ $detailInput }}" wire:model="userForm.email">
-                                                <x-input-error for="userForm.email" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.email" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                             <div class="min-w-0">
                                                 <label for="edit-birth-date" class="{{ $detailLabel }}">Fecha de nacimiento · opcional</label>
                                                 <x-date-picker input-id="edit-birth-date" model="userForm.birth_date" placeholder="Elige la fecha" class="{{ $detailInput }}" />
-                                                <x-input-error for="userForm.birth_date" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.birth_date" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                             <div class="min-w-0">
                                                 <label for="edit-gender" class="{{ $detailLabel }}">Sexo · opcional</label>
                                                 <x-administration-search-picker style="margin-top: 20px;" input-id="edit-gender" model="userForm.gender" :selected="$userForm['gender'] ?? ''" :items="[['id' => '', 'label' => 'Sin especificar'], ['id' => 'hombre', 'label' => 'Hombre'], ['id' => 'mujer', 'label' => 'Mujer']]" placeholder="Sin especificar" />
-                                                <x-input-error for="userForm.gender" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.gender" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                         </div>
                                     </section>
 
-                                    <section style="--admin-form-gap: 20px;">
+                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Perfil organizacional</h2>
                                         <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
                                             <div class="min-w-0 sm:col-span-2">
                                                 <label for="edit-role" class="{{ $detailLabel }}">Rol en el sistema</label>
                                                 <x-administration-search-picker style="margin-top: 20px;" input-id="edit-role" model="userForm.role_id" :selected="$userForm['role_id'] ?? null" :items="$roles->map(fn ($availableRole) => ['id' => $availableRole->id, 'label' => $availableRole->role])" placeholder="Buscar rol..." empty-message="No se encontraron roles." />
-                                                <x-input-error for="userForm.role_id" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.role_id" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                             <div class="min-w-0">
                                                 <label for="edit-position" class="{{ $detailLabel }}">Puesto de trabajo</label>
                                                 <x-administration-search-picker style="margin-top: 20px;" input-id="edit-position" model="userForm.job_position_id" :selected="$userForm['job_position_id'] ?? null" :items="$jobPositions->map(fn ($position) => ['id' => $position->id, 'label' => $position->name, 'meta' => $position->payment_type === 'hourly' ? 'Pago por hora' : 'Tiempo completo'])" placeholder="Buscar puesto..." empty-message="No se encontraron puestos." />
-                                                <x-input-error for="userForm.job_position_id" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.job_position_id" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                             <div class="min-w-0">
                                                 <label for="edit-area" class="{{ $detailLabel }}">Área / departamento</label>
                                                 <x-administration-search-picker style="margin-top: 20px;" input-id="edit-area" model="userForm.physical_area_id" :selected="$userForm['physical_area_id'] ?? null" :items="$physicalAreas->map(fn ($area) => ['id' => $area->id, 'label' => $area->name])" placeholder="Buscar área o departamento..." empty-message="No se encontraron áreas." />
-                                                <x-input-error for="userForm.physical_area_id" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.physical_area_id" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                         </div>
                                     </section>
 
-                                    <section style="--admin-form-gap: 20px;">
+                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Configuración del checador{{ ($userForm['is_hourly_position'] ?? false) ? ' y nómina' : '' }}</h2>
                                         <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
                                             <div class="min-w-0 sm:col-span-2">
@@ -1792,7 +1927,7 @@
                                                             const up = below < Math.min(wanted, rowHeight * 3) && above > below;
                                                             const height = Math.min(wanted, Math.max(1, Math.floor((up ? above : below) / rowHeight)) * rowHeight);
                                                             const top = up ? rect.top - 10 - height - 2 : rect.bottom + 10;
-                                                            this.style = `position: fixed; left: ${rect.left}px; top: ${top}px; width: ${rect.width}px; --picker-max: ${height + 2}px; z-index: 200100;`;
+                                                            this.style = `position: fixed; left: ${rect.left}px; top: ${top}px; width: ${rect.width}px; --picker-max: ${height}px; z-index: 200100;`;
                                                         },
                                                         show() { this.open = true; this.$nextTick(() => this.place()); },
                                                         pick(id) { this.search = id; $wire.set('userForm.employee_id', id); this.open = false; },
@@ -1825,7 +1960,7 @@
                                                     <template x-teleport="body">
                                                         <div id="employee-id-suggestions" x-ref="list" x-cloak x-show="open" :style="style" data-panel class="panel-border overflow-hidden rounded-xl border" role="listbox">
                                                             <div x-data="backupOverlayScroll()" x-effect="open; search; $nextTick(() => update())" class="relative">
-                                                                <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar overflow-y-auto overscroll-contain" style="max-height: var(--picker-max, 16rem);">
+                                                                <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar employee-picker-scroll overflow-y-auto overscroll-contain" style="max-height: var(--picker-max, 16rem);">
                                                                     @foreach ($employeeIdSuggestions as $employeeIdSuggestion)
                                                                         <button
                                                                             type="button"
@@ -1847,83 +1982,126 @@
                                                     </template>
                                                 </div>
                                                 <p class="org-help">Selecciona un ID registrado; la sugerencia muestra el nombre detectado por el checador.</p>
-                                                <x-input-error for="userForm.employee_id" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.employee_id" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
 
                                             @if ($userForm['is_hourly_position'] ?? false)
                                                 <div class="min-w-0">
-                                                    <label for="edit-hourly-rate" class="{{ $detailLabel }}">Precio por hora</label>
+                                                    <label for="edit-hourly-rate" class="{{ $detailLabel }}">Precio por hora · opcional</label>
                                                     <input id="edit-hourly-rate" type="number" step="0.01" class="{{ $detailInput }}" wire:model="userForm.hourly_rate">
-                                                    <x-input-error for="userForm.hourly_rate" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                    <x-input-error for="userForm.hourly_rate" class="mt-[20px] text-[15px] leading-[20px]" />
                                                 </div>
                                                 <div class="min-w-0">
-                                                    <label for="edit-food-allowance" class="{{ $detailLabel }}">Apoyo económico por día</label>
+                                                    <label for="edit-food-allowance" class="{{ $detailLabel }}">Apoyo económico por día · opcional</label>
                                                     <input id="edit-food-allowance" type="number" step="0.01" class="{{ $detailInput }}" wire:model="userForm.food_allowance">
-                                                    <x-input-error for="userForm.food_allowance" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                    <x-input-error for="userForm.food_allowance" class="mt-[20px] text-[15px] leading-[20px]" />
                                                 </div>
                                             @endif
                                         </div>
                                     </section>
 
-                                    <section style="--admin-form-gap: 20px;">
+                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Jerarquía</h2>
                                         <div class="flex flex-col gap-[20px]">
-                                            <div class="min-w-0">
-                                                <span id="edit-superiors-label" class="{{ $detailLabel }}">Jefe directo</span>
-                                                <p class="org-help">Marca a una sola persona; vuelve a marcarla para quitarla. Debe estar asignada al organigrama.</p>
-                                                <div x-data="backupOverlayScroll()" data-scroll-on-hover x-effect="$nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
-                                                    <div id="edit-superiors" x-ref="scroller" data-row-step=".org-pick-row" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-superiors-label">
+                                            <div class="min-w-0" x-data="{ q: '', empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-superiors > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; check()">
+                                                <span id="edit-superiors-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Jefe directo</span>
+                                                <p class="org-help org-text20 org-after-label">Marca a una sola persona; vuelve a marcarla para quitarla. Debe estar asignada al organigrama.</p>
+                                                <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }}">
+                                                <div x-data="backupOverlayScroll()" data-scroll-on-hover x-effect="q; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
+                                                    <div id="edit-superiors" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-superiors-label">
                                                         @forelse ($superiorCandidates as $superiorCandidate)
-                                                            <div wire:key="superior-candidate-{{ $superiorCandidate->id }}">
-                                                                <label class="org-pick-row flex cursor-pointer items-center gap-[20px] p-[20px] text-left">
+                                                            <div wire:key="superior-candidate-{{ $superiorCandidate->id }}" x-show="!q || @js(mb_strtolower(trim($superiorCandidate->name.' '.$superiorCandidate->last_name).' '.$superiorCandidate->email)).includes(q.toLowerCase().trim())">
+                                                                <label class="org-pick-row flex cursor-pointer items-center gap-[20px] text-left">
                                                                     <input type="checkbox" value="{{ $superiorCandidate->id }}" wire:click="toggleSuperior({{ $superiorCandidate->id }})" @checked(in_array($superiorCandidate->id, $userForm['superior_ids'] ?? [])) class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0">
                                                                     <span class="org-pick-text" title="{{ trim($superiorCandidate->name.' '.$superiorCandidate->last_name) }} — {{ mb_strtolower((string) $superiorCandidate->email) }}"><span class="org-pick-name">{{ trim($superiorCandidate->name.' '.$superiorCandidate->last_name) }}</span><span class="org-pick-mail">{{ mb_strtolower((string) $superiorCandidate->email) }}</span></span>
                                                                 </label>
                                                             </div>
                                                         @empty
-                                                            <p class="p-[20px] leading-none">No hay colaboradores asignados al organigrama.</p>
+                                                            <p class="org-empty-state">No hay colaboradores asignados al organigrama.</p>
                                                         @endforelse
+                                                        <p x-show="empty" x-cloak class="org-empty-state">No se encontró a nadie.</p>
                                                     </div>
                                                     <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                                                 </div>
-                                                <x-input-error for="userForm.superior_ids" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.superior_ids" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
 
-                                            <div class="min-w-0">
-                                                <span id="edit-subordinates-label" class="{{ $detailLabel }}">Subordinados directos</span>
-                                                <p class="org-help">Solo aparecen personas sin jefe o que ya te reportan directamente.</p>
-                                                <div x-data="backupOverlayScroll()" data-scroll-on-hover x-effect="$nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
-                                                    <div id="edit-subordinates" x-ref="scroller" data-row-step=".org-pick-row" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-subordinates-label">
+                                            <div class="min-w-0" x-data="{ q: '', empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-subordinates > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; check()">
+                                                <span id="edit-subordinates-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Subordinados directos</span>
+                                                <p class="org-help org-text20 org-after-label">Solo aparecen personas sin jefe o que ya te reportan directamente.</p>
+                                                <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }}">
+                                                <div x-data="backupOverlayScroll()" data-scroll-on-hover x-effect="q; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
+                                                    <div id="edit-subordinates" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-subordinates-label">
                                                         @forelse ($subordinateCandidates as $subordinateCandidate)
-                                                            <div wire:key="subordinate-candidate-{{ $subordinateCandidate->id }}">
-                                                                <label class="org-pick-row flex cursor-pointer items-center gap-[20px] p-[20px] text-left">
+                                                            <div wire:key="subordinate-candidate-{{ $subordinateCandidate->id }}" x-show="!q || @js(mb_strtolower(trim($subordinateCandidate->name.' '.$subordinateCandidate->last_name).' '.$subordinateCandidate->email)).includes(q.toLowerCase().trim())">
+                                                                <label class="org-pick-row flex cursor-pointer items-center gap-[20px] text-left">
                                                                     <input type="checkbox" value="{{ $subordinateCandidate->id }}" wire:model.live="userForm.subordinate_ids" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0">
                                                                     <span class="org-pick-text" title="{{ trim($subordinateCandidate->name.' '.$subordinateCandidate->last_name) }} — {{ mb_strtolower((string) $subordinateCandidate->email) }}"><span class="org-pick-name">{{ trim($subordinateCandidate->name.' '.$subordinateCandidate->last_name) }}</span><span class="org-pick-mail">{{ mb_strtolower((string) $subordinateCandidate->email) }}</span></span>
                                                                 </label>
                                                             </div>
                                                         @empty
-                                                            <p class="p-[20px] leading-none">No hay colaboradores disponibles.</p>
+                                                            <p class="org-empty-state">No hay colaboradores disponibles.</p>
                                                         @endforelse
+                                                        <p x-show="empty" x-cloak class="org-empty-state">No se encontró a nadie.</p>
                                                     </div>
                                                     <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                                                 </div>
-                                                <x-input-error for="userForm.subordinate_ids" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.subordinate_ids" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                         </div>
                                     </section>
 
-                                    <section style="--admin-form-gap: 20px;">
+                                    @if ($canManagePermissions)
+                                    <section x-show="formSection === 'access'" x-data="{ openModule: null }" style="--admin-form-gap: 20px;">
+                                        <h2 class="admin-section-title org-title15">Accesos individuales</h2>
+                                        @if ((int) $selectedUserId === (int) auth()->id())
+                                            <p class="org-help !mt-0">Por seguridad no puedes modificar tus propios accesos desde esta ficha.</p>
+                                        @else
+                                            <p class="org-text20 text-[15px] text-zinc-500">Aquí aparecen todos los apartados disponibles para Administradores y Becarios. Marca solamente los que podrá ver esta persona.</p>
+                                            <div class="mt-[20px] grid grid-cols-1 gap-[20px] sm:grid-cols-3">
+                                                <button type="button" wire:click="restoreUserRolePermissions" class="{{ $detailSecondaryButton }}">Usar paquete rol</button>
+                                                <button type="button" wire:click="selectAllUserPermissions" class="{{ $detailSecondaryButton }}">Marcar todos</button>
+                                                <button type="button" wire:click="clearUserPermissions" class="{{ $detailSecondaryButton }}">Quitar todos</button>
+                                            </div>
+                                            {{-- Apartados comprimidos: cada módulo se despliega para elegir sus accesos. Sin líneas divisorias; solo el recuadro y 20px entre ellos. --}}
+                                            <div class="flex flex-col">
+                                            @foreach ($availableUserPermissions->groupBy(fn ($permission) => $permission->module ?: 'General')->sortKeysUsing(fn ($a, $b) => strcmp(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($a)), \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($b)))) as $module => $modulePermissions)
+                                                <div wire:key="permission-module-{{ $loop->index }}" x-data="{ count: 0, total: {{ $modulePermissions->count() }}, refresh() { this.count = this.$el.querySelectorAll('input[type=checkbox]:checked').length } }" x-init="refresh()" @change="refresh()" x-effect="$wire.userEffectivePermissionIds; $nextTick(() => refresh())" class="org-pick-box mt-[20px] overflow-hidden">
+                                                    <button type="button" @click="openModule = openModule === {{ $loop->index }} ? null : {{ $loop->index }}" :aria-expanded="openModule === {{ $loop->index }}" class="org-module-toggle focus:outline-none focus:ring-0">
+                                                        <span class="min-w-0 flex-1 truncate">{{ $module }}</span>
+                                                        <span class="org-module-count"><span x-text="count"></span><span>de</span><span x-text="total"></span></span>
+                                                        <svg class="org-module-chevron h-5 w-5 shrink-0" :class="openModule === {{ $loop->index }} ? 'is-open' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+                                                    </button>
+                                                    <div x-show="openModule === {{ $loop->index }}" x-cloak>
+                                                        @foreach ($modulePermissions as $permission)
+                                                            <label wire:key="user-permission-{{ $permission->id }}" class="access-permission-row org-pick-row flex cursor-pointer items-center gap-[20px]">
+                                                                <input type="checkbox" value="{{ $permission->id }}" wire:model="userEffectivePermissionIds" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0">
+                                                                <span class="org-pick-text">
+                                                                    <span class="org-pick-name">{{ $permission->name }}</span>
+                                                                    @if ($permission->description)<span class="org-pick-mail">{{ $permission->description }}</span>@endif
+                                                                </span>
+                                                            </label>
+                                                        @endforeach
+                                                    </div>
+                                                </div>
+                                            @endforeach
+                                            </div>
+                                        @endif
+                                    </section>
+                                    @endif
+
+                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Contraseña</h2>
                                         <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
                                             <div class="min-w-0">
                                                 <label for="edit-password" class="{{ $detailLabel }}">{{ $isCreatingUser ? 'Contraseña' : 'Nueva contraseña (opcional)' }}</label>
                                                 <input id="edit-password" type="password" autocomplete="new-password" class="{{ $detailInput }}" wire:model="userForm.password">
-                                                <x-input-error for="userForm.password" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.password" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                             <div class="min-w-0">
                                                 <label for="edit-password-confirmation" class="{{ $detailLabel }}">Confirmar contraseña</label>
                                                 <input id="edit-password-confirmation" type="password" autocomplete="new-password" class="{{ $detailInput }}" wire:model="userForm.password_confirmation">
-                                                <x-input-error for="userForm.password_confirmation" class="mt-[12.5px] -mb-[7.5px] text-[15px] leading-[30px]" />
+                                                <x-input-error for="userForm.password_confirmation" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                             @if ($isCreatingUser)
                                                 <div class="min-w-0 sm:col-span-2">
@@ -1943,7 +2121,7 @@
                     @if ($errors->any())
                         <div class="flex-shrink-0 border-t border-zinc-200 bg-white px-[20px] pt-[20px]" role="alert">
                             <p class="text-red-700">No se pudo guardar. Revisa lo siguiente:</p>
-                            <ul class="mt-[20px] flex flex-col gap-[15px]">
+                            <ul class="mt-[20px] flex flex-col gap-[20px]">
                                 @foreach (array_unique($errors->all()) as $message)
                                     <li class="text-red-700">{{ $message }}</li>
                                 @endforeach
@@ -2215,12 +2393,14 @@
         let startX, startY, startTranslateX, startTranslateY;
         let scale = 1;
         let translateX = 0, translateY = 0;
-
+        let userMovedView = false;
         // Píxeles de pantalla por píxel interno (la app aplica un zoom a todo el contenido)
         const unit = () => (container.offsetWidth ? container.getBoundingClientRect().width / container.offsetWidth : 1);
 
         function updateTransform() {
-            wrapper.style.transform = `scale(${scale}) translate(${translateX}px, ${translateY}px)`;
+            // El desplazamiento en pantalla cae en píxeles completos: así bordes y líneas de 1px se ven nítidos y del mismo grosor
+            const snap = (value) => Math.round(value * scale) / scale;
+            wrapper.style.transform = `scale(${scale}) translate(${snap(translateX)}px, ${snap(translateY)}px)`;
             const grid = 24 * scale;
             container.style.backgroundSize = `${grid}px ${grid}px`;
             container.style.backgroundPosition = `${translateX * scale}px ${translateY * scale}px`;
@@ -2230,6 +2410,7 @@
         // en el recuadro del organigrama (#org-tree-container) y su borde de arriba a 20px exactos de la barra del buscador. Se mide con la posición de maquetación (offset), no
         // con la que se ve en pantalla: así la animación de entrada (las tarjetas suben 8px) y el zoom no alteran el cálculo.
         function resetView() {
+            userMovedView = false;
             const treeEl = document.getElementById('org-tree-wrapper');
             const root = treeEl ? treeEl.querySelector('.org-node') : null;
             scale = 1;
@@ -2264,7 +2445,7 @@
         // el organigrama, el primer nodo se vuelve a centrar: nunca queda descentrado. Una vez que la persona lo mueve, se respeta.
         let autoView = null;
         const recenterIfUntouched = () => {
-            if (autoView && scale === autoView.scale && translateX === autoView.x && translateY === autoView.y && ! isPanning) resetView();
+            if (autoView && !userMovedView && scale === autoView.scale && translateX === autoView.x && translateY === autoView.y && !isPanning) resetView();
         };
         if (window.ResizeObserver) {
             const viewObserver = new ResizeObserver(() => requestAnimationFrame(recenterIfUntouched));
@@ -2293,7 +2474,7 @@
         const replayEntry = () => {
             container.classList.remove('org-settled');
             clearTimeout(settleTimer);
-            settleTimer = setTimeout(() => { container.classList.add('org-settled'); drawLines(); }, 1400);
+            settleTimer = setTimeout(() => { container.classList.add('org-settled'); drawLines(); }, 1800);
             // Las tarjetas suben 8px mientras aparecen: las líneas las siguen cuadro por cuadro para quedar pegadas a ellas
             if (typeof animateLines === 'function') animateLines(1450);
         };
@@ -2315,9 +2496,9 @@
             } else {
                 updateTransform();
                 playFlip();
+                animateNewOrgNodes();
             }
             hadTree = hasTree;
-            allNodes = [];
         };
         // Al entrar: se igualan las alturas, se centra el árbol y entonces aparece con un fundido (nunca se ve el salto)
         const reveal = () => {
@@ -2351,6 +2532,7 @@
 
         function centerNode(nodeElement) {
             resetView();
+            userMovedView = true;
             
             requestAnimationFrame(() => {
                 const wrapperRect = wrapper.getBoundingClientRect();
@@ -2376,6 +2558,7 @@
             }
             
             e.preventDefault();
+            userMovedView = true;
             const rect = container.getBoundingClientRect();
             const u = unit();
             const mouseX = (e.clientX - rect.left) / u;
@@ -2416,6 +2599,7 @@
             const dy = e.clientY - startY;
             if (!didDrag && Math.hypot(dx, dy) < 5) return;
             didDrag = true;
+            userMovedView = true;
             const k = unit() * scale;
             translateX = startTranslateX + dx / k;
             translateY = startTranslateY + dy / k;
@@ -2449,188 +2633,19 @@
         });
 
         // ============================================================
-        // BUSCADOR DE NODOS
-        // ============================================================
-        const searchInput = document.getElementById('node-search-input');
-        const searchResults = document.getElementById('search-results');
-        let allNodes = [];
-        let searchTimeout = null;
-
-        if (searchResults) {
-            searchResults.addEventListener('wheel', function(e) {
-                e.stopPropagation();
-            }, { passive: true });
-            
-            searchResults.addEventListener('mousedown', function(e) {
-                e.stopPropagation();
-            });
-            
-            searchResults.addEventListener('touchstart', function(e) {
-                e.stopPropagation();
-            });
-        }
-
-        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-        const normalize = (value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-        // Lee a las personas del árbol (cada una una sola vez, aunque aparezca bajo varios jefes).
-        function loadAllNodes() {
-            const seen = new Set();
-            allNodes = [];
-            document.querySelectorAll('.org-node').forEach((el) => {
-                const id = el.dataset.id ? parseInt(el.dataset.id) : null;
-                if (!id || seen.has(id)) return;
-                seen.add(id);
-                const d = el.dataset;
-                allNodes.push({
-                    id,
-                    name: d.name || '',
-                    email: d.email || '',
-                    role: d.role || '',
-                    position: d.position || '',
-                    area: d.area || '',
-                    photo: d.photo || '',
-                    initials: d.initials || '?',
-                    haystack: normalize([d.name, d.email, d.role, d.position, d.area].join(' ')),
-                });
-            });
-            allNodes.sort((a, b) => a.name.localeCompare(b.name, 'es'));
-            return allNodes;
-        }
-
-        // Lista de resultados con el mismo formato de las demás listas: foto o iniciales, nombre, correo y datos laborales.
-        function showResults(results) {
-            if (!searchResults) return;
-
-            if (results.length === 0) {
-                searchResults.innerHTML = '<div class="org-row org-muted">No se encontraron resultados</div>';
-                searchResults.style.display = 'block';
-                return;
-            }
-
-            searchResults.innerHTML = results.map((node) => {
-                const avatar = node.photo
-                    ? `<img src="${escapeHtml(node.photo)}" alt="" class="org-avatar">`
-                    : `<span class="org-avatar">${escapeHtml(node.initials)}</span>`;
-                const details = [node.role, node.position, node.area].filter(Boolean).join(' · ');
-                const chosen = node.id === selectedSearchId();
-                return `<button type="button" class="search-result-item org-row${chosen ? ' is-selected' : ''}" aria-selected="${chosen}" data-id="${node.id}">
-                    ${avatar}
-                    <span class="org-row-text">
-                        <span class="org-row-name">${escapeHtml(node.name)}</span>
-                        <span class="org-row-meta" title="${escapeHtml(node.email)}">${escapeHtml(node.email)}</span>
-                        ${details ? `<span class="org-row-meta" title="${escapeHtml(details)}">${escapeHtml(details)}</span>` : ''}
-                    </span>
-                </button>`;
-            }).join('');
-
-            searchResults.style.display = 'block';
-            // La persona señalada queda a la vista al abrir la lista
-            const chosenRow = searchResults.querySelector('.org-row.is-selected');
-            if (chosenRow) searchResults.scrollTop = chosenRow.offsetTop;
-            searchResults.dispatchEvent(new Event('scroll'));
-        }
-
-        // Lleva la vista al nodo elegido y lo resalta un momento.
-        // Persona señalada en el buscador: la última que se buscó o, si no, la que encabeza el árbol
-        let searchedId = null;
-        function selectedSearchId() {
-            if (searchedId && document.querySelector(`#org-tree-wrapper .org-node[data-id="${searchedId}"]`)) return searchedId;
-            const head = document.querySelector('#org-tree-wrapper .org-node[data-id]');
-            return head ? parseInt(head.dataset.id) : null;
-        }
-
-        function goToNode(nodeId) {
-            searchedId = nodeId;
-            const nodeEl = document.querySelector(`.org-node[data-id="${nodeId}"]`);
-            if (!nodeEl) return;
-
-            centerNode(nodeEl);
-            nodeEl.classList.remove('org-node-flash');
-            void nodeEl.offsetWidth;
-            nodeEl.classList.add('org-node-flash');
-            setTimeout(() => nodeEl.classList.remove('org-node-flash'), 1800);
-        }
-
-        if (searchResults) {
-            // Delegación: los resultados se vuelven a pintar al escribir, así que el clic se atiende en el contenedor.
-            searchResults.addEventListener('click', function (e) {
-                const item = e.target.closest('.search-result-item');
-                if (!item) return;
-
-                e.stopPropagation();
-                e.preventDefault();
-                goToNode(parseInt(item.dataset.id));
-                searchResults.style.display = 'none';
-                if (searchInput) searchInput.value = '';
-            });
-        }
-
-        if (searchInput) {
-            // Al hacer clic por primera vez aparece la lista completa; al escribir se va filtrando.
-            searchInput.addEventListener('focus', function() {
-                loadAllNodes();
-                const query = normalize(this.value.trim());
-                showResults(query ? allNodes.filter((n) => n.haystack.includes(query)) : allNodes);
-            });
-
-            searchInput.addEventListener('input', function() {
-                clearTimeout(searchTimeout);
-                searchTimeout = setTimeout(() => {
-                    if (allNodes.length === 0) loadAllNodes();
-                    const query = normalize(this.value.trim());
-                    showResults(query ? allNodes.filter((n) => n.haystack.includes(query)) : allNodes);
-                }, 80);
-            });
-
-            searchInput.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter') {
-                    const first = searchResults.querySelector('.search-result-item');
-                    if (first) {
-                        e.preventDefault();
-                        goToNode(parseInt(first.dataset.id));
-                        searchResults.style.display = 'none';
-                        this.value = '';
-                        this.blur();
-                    }
-                }
-            });
-
-            searchInput.addEventListener('blur', function() {
-                setTimeout(() => { 
-                    if (searchResults) searchResults.style.display = 'none'; 
-                }, 300);
-            });
-
-            searchInput.addEventListener('keydown', function(e) {
-                if (e.key === 'Escape') {
-                    if (searchResults) searchResults.style.display = 'none';
-                    this.blur();
-                }
-            });
-        }
-
-        document.addEventListener('click', function(e) {
-            if (searchInput && searchResults) {
-                if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
-                    searchResults.style.display = 'none';
-                }
-            }
-        });
-
-        document.addEventListener('livewire:navigated', function() {
-            setTimeout(() => { allNodes = []; loadAllNodes(); }, 300);
-        });
-
-        window.addEventListener('organization-chart-shown', function() {
+        // La búsqueda se resuelve en el servidor; sólo se envían 20 resultados y la rama elegida.
+        window.addEventListener('organization-chart-shown', () => requestAnimationFrame(updateTransform));
+        window.addEventListener('org-chart-focus', (event) => {
+            const id = Number(event.detail?.id);
             requestAnimationFrame(() => {
-                allNodes = [];
-                loadAllNodes();
-                updateTransform();
+                const card = document.querySelector(`#org-tree-wrapper .org-node[data-id="${id}"]`);
+                if (!card) return;
+                centerNode(card);
+                card.classList.remove('org-node-flash');
+                void card.offsetWidth;
+                card.classList.add('org-node-flash');
             });
         });
-
-        setTimeout(() => { allNodes = []; loadAllNodes(); }, 500);
 
         // ============================================================
         // LÍNEAS: se dibujan en una capa SVG según dónde está cada tarjeta, así siguen a las tarjetas mientras se deslizan
@@ -2643,6 +2658,7 @@
         let linesFrame = null;
         let linesUntil = 0;
         let linesTimer = null;
+        let lineWaveTimer = null;
 
         // Posición de un elemento dentro del árbol, en píxeles del propio árbol (sin el zoom ni el movimiento aplicados)
         function treeBox(treeEl) {
@@ -2740,7 +2756,10 @@
                 }
                 const cls = 'org-ln ' + shape + extra;
                 if (el.className !== cls) el.className = cls;
-                const css = `left:${x}px;top:${y}px;` + (shape === 'org-ln-v' ? `height:${h}px` : shape === 'org-ln-h' ? `width:${w}px` : `width:${w}px;height:${h}px`);
+                // A píxeles completos: una línea de 1px en medio píxel se reparte en dos y se ve más gruesa y clara que el
+                // borde de las tarjetas
+                const px = (value) => Math.round(value);
+                const css = `left:${px(x)}px;top:${px(y)}px;` + (shape === 'org-ln-v' ? `height:${px(h)}px` : shape === 'org-ln-h' ? `width:${px(w)}px` : `width:${px(w)}px;height:${px(h)}px`);
                 if (el.dataset.css !== css) { el.style.cssText = css; el.dataset.css = css; }
             });
         }
@@ -2765,6 +2784,7 @@
         // DESLIZAR: cada tarjeta va de donde estaba a su nuevo lugar (el árbol se acomoda solo, sin saltos)
         // ============================================================
         let flipBefore = null;  // dónde estaba cada tarjeta antes de volver a dibujar el árbol
+        let instancesBeforeMorph = null;
         let landing = null;     // persona que se acaba de mover: dónde quedó su hueco y qué se esperaba
 
         const slots = () => [...document.querySelectorAll('#org-tree-wrapper .visual-node-wrapper > .relative')];
@@ -2857,13 +2877,54 @@
             slideFrom(first, SETTLE_MS);
         }
 
+        function animateNewOrgNodes() {
+            const before = instancesBeforeMorph;
+            instancesBeforeMorph = null;
+            if (!before) return [];
+            const newcomers = [...document.querySelectorAll('#org-tree-wrapper .visual-node-wrapper[data-org-instance]')]
+                .filter((el) => !before.has(el.dataset.orgInstance));
+            if (!newcomers.length || reduceMotion || !container.classList.contains('org-settled')) return newcomers;
+            let order = 0;
+            newcomers.forEach((wrapperEl) => {
+                const cardSlot = wrapperEl.querySelector(':scope > .relative');
+                if (!cardSlot) return;
+                const card = cardSlot.querySelector(':scope > .org-node');
+                const delay = Math.min(order++, 8) * 65;
+                cardSlot.animate([
+                    { opacity: 0, transform: 'translateY(14px)' },
+                    { opacity: 1, transform: 'translateY(0)' },
+                ], { duration: 480, delay, easing: EASE, fill: 'backwards' });
+                if (card) {
+                    const style = getComputedStyle(card);
+                    const base = style.borderColor;
+                    const surface = style.backgroundColor;
+                    const flow = getComputedStyle(container).getPropertyValue('--org-flow').trim() || '#15803d';
+                    card.animate([
+                        { borderColor: base, backgroundColor: surface, boxShadow: '0 0 0 0 transparent' },
+                        { borderColor: flow, backgroundColor: `color-mix(in srgb, ${flow} 5%, ${surface})`, boxShadow: `0 0 0 7px color-mix(in srgb, ${flow} 13%, transparent)` },
+                        { borderColor: base, backgroundColor: surface, boxShadow: '0 0 0 0 transparent' },
+                    ], { duration: 900, delay: delay + 80, easing: 'ease-out' });
+                }
+            });
+            const lines = document.querySelector('#org-tree-wrapper .org-lines');
+            if (lines) {
+                lines.classList.remove('is-growing');
+                void lines.offsetWidth;
+                lines.classList.add('is-growing');
+                clearTimeout(lineWaveTimer);
+                lineWaveTimer = setTimeout(() => lines.classList.remove('is-growing'), 1000);
+            }
+            animateLines(1000);
+            return newcomers;
+        }
+
         function flashNode(id) {
             const card = document.querySelector(`#org-tree-wrapper .org-node[data-id="${id}"]`);
             if (!card) return;
             card.classList.remove('org-node-flash');
             void card.offsetWidth;
             card.classList.add('org-node-flash');
-            setTimeout(() => card.classList.remove('org-node-flash'), 1500);
+            setTimeout(() => card.classList.remove('org-node-flash'), 2600);
         }
         window.addEventListener('org-node-moved', (event) => {
             const id = event.detail?.id ?? (Array.isArray(event.detail) ? event.detail[0]?.id : null);
@@ -3339,6 +3400,7 @@
         function beforeMorph() {
             if (nodeDrag) endNodeDrag(false, true);
             if (nodePress) { clearTimeout(nodePress.timer); nodePress = null; }
+            instancesBeforeMorph = new Set([...document.querySelectorAll('#org-tree-wrapper .visual-node-wrapper[data-org-instance]')].map((el) => el.dataset.orgInstance));
             rememberPositions();
             if (pending) {
                 const phSlot = preview ? slotOf(preview.wrapper) : null;

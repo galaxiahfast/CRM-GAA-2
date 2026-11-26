@@ -343,16 +343,17 @@
         color: #ffffff !important;
     }
 
-    /* Ritmo del formulario: 20 px a los lados, 15 px arriba/abajo y entre líneas. */
+    /* Ritmo único del formulario: 20 px reales en los cuatro lados y entre cada bloque.
+       Este bloque queda al final a propósito para neutralizar reglas antiguas de 10/15 px. */
     [data-administration-modal] .administration-form-scrollbar > div {
-        padding: 15px 17px 15px 20px !important;
+        padding: 20px !important;
     }
     [data-administration-modal] .administration-form-panel > form > :is(header, footer),
     [data-administration-modal] .administration-form-panel > :is(header, footer) {
-        padding: 15px 20px !important;
+        padding: 20px !important;
     }
     [data-administration-modal] :is(textarea, .permission-access-card span.block, .permission-access-card strong.block) {
-        line-height: 30px !important;
+        line-height: 20px !important;
     }
     [data-administration-modal] :is(h2, h3, legend) {
         color: #18181b !important;
@@ -363,7 +364,7 @@
 
     /* Tarjetas de permisos legibles en ambos temas, incluso cuando aún no están elegidas. */
     [data-administration-modal] .permission-access-card {
-        padding: 15px 20px !important;
+        padding: 20px !important;
         opacity: 1 !important;
         background-color: #fafafa !important;
         border-color: #d4d4d8 !important;

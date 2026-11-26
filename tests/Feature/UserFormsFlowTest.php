@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Administracion\PanelAdministracion;
 use App\Models\JobPosition;
+use App\Models\AccessPermission;
 use App\Models\PhysicalArea;
 use App\Models\Role;
 use App\Models\User;
@@ -108,6 +109,40 @@ class UserFormsFlowTest extends TestCase
         $member->refresh();
         $this->assertSame('ANA MARÍA', $member->name);
         $this->assertNull($member->employee_id);
+    }
+
+    public function test_organigrama_opens_the_edit_form_and_applies_individual_access_one_person_at_a_time(): void
+    {
+        ['admin' => $admin, 'member' => $member, 'roles' => $roles] = $this->setUpData();
+        $other = User::create(['name' => 'Otra', 'last_name' => 'Persona', 'email' => 'otra-permiso@datamid.test', 'password' => Hash::make('secret-password'), 'role_id' => $roles['Contador']->id]);
+        $permission = AccessPermission::where('key', 'customers.view')->firstOrFail();
+
+        Livewire::actingAs($admin)->test(PanelAdministracion::class)
+            ->call('openUserManagement', 'editar', $member->id)
+            ->assertSet('selectedUserId', $member->id)
+            ->assertSet('isEditingUser', true)
+            // La lista individual no se filtra por el paquete actual: incluye apartados
+            // administrativos y operativos para poder crear cualquier excepción.
+            ->assertSee('Administración y organigrama')
+            ->assertSee('Reloj checador')
+            ->assertSee('Gestión de Respaldos')
+            ->assertSee('Reportes de Soporte')
+            ->assertSee('Reporte de Respaldos')
+            ->assertSee('Chat de Soporte')
+            ->set('userEffectivePermissionIds', [$permission->id])
+            ->call('saveSelectedUser')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('user_access_permission_overrides', [
+            'user_id' => $member->id,
+            'access_permission_id' => $permission->id,
+            'is_allowed' => true,
+        ]);
+        // Nadie más recibe esos accesos: se asignan uno por uno.
+        $this->assertDatabaseMissing('user_access_permission_overrides', [
+            'user_id' => $other->id,
+            'access_permission_id' => $permission->id,
+        ]);
     }
 
     public function test_the_clock_id_can_be_repeated_when_adding_or_editing(): void

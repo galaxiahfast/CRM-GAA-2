@@ -121,6 +121,39 @@ class AdministrationModalFormsTest extends TestCase
         ]);
     }
 
+    public function test_hourly_rate_and_food_allowance_are_optional_for_hourly_positions(): void
+    {
+        $administratorRole = Role::create(['role' => 'Administrador']);
+        $auxiliarRole = Role::create(['role' => 'Auxiliar', 'description' => 'Acceso operativo']);
+        $administrator = $this->createUser($administratorRole, 'admin-optional-pay@test.mx');
+        $position = JobPosition::create(['name' => 'Auxiliar por horas', 'payment_type' => JobPosition::PAYMENT_HOURLY]);
+        $area = PhysicalArea::create(['name' => 'Operación']);
+
+        Livewire::actingAs($administrator)
+            ->test(PanelAdministracion::class)
+            ->call('openUserManagement', 'crear')
+            ->set('userForm.name', 'Sin')
+            ->set('userForm.last_name', 'Precio')
+            ->set('userForm.email', 'sin.precio@test.mx')
+            ->set('userForm.password', 'password-seguro')
+            ->set('userForm.password_confirmation', 'password-seguro')
+            ->set('userForm.role_id', $auxiliarRole->id)
+            ->set('userForm.job_position_id', $position->id)
+            ->set('userForm.physical_area_id', $area->id)
+            ->set('userForm.hourly_rate', null)
+            ->set('userForm.food_allowance', null)
+            ->call('saveSelectedUser')
+            ->assertHasNoErrors();
+
+        $created = User::where('email', 'sin.precio@test.mx')->firstOrFail();
+        $this->assertDatabaseHas('user_organizational_profiles', [
+            'user_id' => $created->id,
+            'is_active' => true,
+            'hourly_rate' => 0,
+            'food_allowance' => 0,
+        ]);
+    }
+
     public function test_create_user_password_suggestion_can_be_restored_and_cleared(): void
     {
         $administratorRole = Role::create(['role' => 'Administrador']);

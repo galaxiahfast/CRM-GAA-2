@@ -3,6 +3,7 @@
 namespace App\Livewire\Administracion;
 
 use App\Models\Customer;
+use App\Models\AccessPermission;
 use App\Models\JobPosition;
 use App\Models\PermissionGroup;
 use App\Models\PhysicalArea;
@@ -13,6 +14,7 @@ use App\Models\UserHierarchyRelation;
 use App\Models\UserInterns;
 use App\Models\UserOrganizationalProfile;
 use App\Services\Administracion\OrganizationChartService;
+use App\Services\Authorization\PermissionAccessService;
 use App\Services\ReferenceDataCache;
 use App\Services\TimeControl\AttendanceSettingsService;
 use Illuminate\Support\Collection;
@@ -35,11 +37,9 @@ class PanelAdministracion extends Component
 
     public ?int $selectedPhysicalAreaId = null;
 
-    public array $orgChartTree = [];
+    public string $orgChartQuery = '';
 
-    public array $unassignedUsers = [];
-
-    public array $orgChartStats = [];
+    public array $orgChartSearchResults = [];
 
     /** true cuando el componente se muestra como el apartado «Organigrama» (y no como Administración). */
     public bool $orgChartPage = false;
@@ -66,6 +66,12 @@ class PanelAdministracion extends Component
     public ?string $userPickerAction = null;
 
     public array $userForm = [];
+
+    /** Apartados que la persona podrá ver al guardar (la UI los presenta como una sola lista de casillas). */
+    public array $userEffectivePermissionIds = [];
+
+    /** Apartados incluidos por el rol actual; sirve para restaurar el paquete con un botón. */
+    public array $userRolePermissionIds = [];
 
     public string $deleteConfirmationName = '';
 
@@ -241,6 +247,10 @@ class PanelAdministracion extends Component
             'is_auxiliar' => mb_strtolower((string) $presetRole) === 'auxiliar',
             'is_hourly_position' => false,
         ];
+        $this->userRolePermissionIds = $roleId
+            ? app(PermissionAccessService::class)->permissionIdsForRole(Role::find($roleId))
+            : [];
+        $this->userEffectivePermissionIds = $this->userRolePermissionIds;
     }
 
     #[On('user-management-closed')]
@@ -789,6 +799,8 @@ class PanelAdministracion extends Component
             $this->selectedPhysicalAreaId = null;
         }
 
+        $this->orgChartQuery = '';
+        $this->orgChartSearchResults = [];
         $this->loadOrgChart($chartService);
     }
 
@@ -796,11 +808,32 @@ class PanelAdministracion extends Component
     {
         $this->orgChartLoaded = true;
         $this->orgChartSignature = $chartService->chartSignature();
-        $data = $chartService->buildChartData($this->selectedPhysicalAreaId);
 
-        $this->orgChartTree = $data['tree'];
-        $this->unassignedUsers = $data['unassigned'];
-        $this->orgChartStats = $data['stats'];
+        // El árbol completo permanece en la caché del servidor. No se guarda como
+        // propiedad pública de Livewire porque eso lo serializaba de ida y vuelta en
+        // cada clic del formulario, aunque el organigrama no hubiera cambiado.
+    }
+
+    public function updatedOrgChartQuery(): void
+    {
+        $this->ensureOrganizationAdministrator();
+        $query = mb_strtolower(\Illuminate\Support\Str::ascii(trim($this->orgChartQuery)));
+        $data = app(OrganizationChartService::class)->chartView($this->selectedPhysicalAreaId, $this->orgChartSignature);
+        $this->orgChartSearchResults = array_values(array_slice(array_filter($data['people'],
+            static fn (array $person): bool => $query === '' || str_contains($person['hay'], $query)
+        ), 0, 20));
+    }
+
+    public function revealOrgUser(int $userId): void
+    {
+        $this->ensureOrganizationAdministrator();
+        $service = app(OrganizationChartService::class);
+        $data = $service->chartView($this->selectedPhysicalAreaId, $service->chartSignature());
+        abort_unless($service->pathToUser($data['tree'], $userId) !== null, 404);
+        $this->orgChartQuery = '';
+        $this->orgChartSearchResults = [];
+        $this->loadOrgChart($service);
+        $this->dispatch('org-chart-focus', id: $userId);
     }
 
     /**
@@ -1027,12 +1060,24 @@ class PanelAdministracion extends Component
             'is_auxiliar' => mb_strtolower((string) $role) === 'auxiliar',
             'is_hourly_position' => $profile?->jobPosition?->isHourly() ?? false,
         ];
+        $access = app(PermissionAccessService::class);
+        $this->userRolePermissionIds = $access->permissionIdsForRole($user->role);
+        $effective = array_fill_keys($this->userRolePermissionIds, true);
+        foreach ($user->accessPermissionOverrides()->active()->get(['access_permissions.id']) as $permission) {
+            if ((bool) $permission->pivot->is_allowed) {
+                $effective[(int) $permission->id] = true;
+            } else {
+                unset($effective[(int) $permission->id]);
+            }
+        }
+        $this->userEffectivePermissionIds = array_map('intval', array_keys($effective));
         $this->isCreatingUser = false;
         $this->userPickerAction = null;
         $this->selectedUserDetails = [
             'id' => $user->id,
             'name' => trim("{$user->name} {$user->last_name}"),
             'email' => mb_strtolower((string) $user->email),
+            'photo' => $user->avatarUrl(),
             // Fecha completa si se capturó; si solo hay año (datos anteriores), se muestra el año
             'birth_date' => $user->birth_date
                 ? $user->birth_date->locale('es')->translatedFormat('d \\d\\e F \\d\\e Y').' · '.$user->birth_date->age.' años'
@@ -1166,6 +1211,23 @@ class PanelAdministracion extends Component
     public function updatedUserFormRoleId($roleId): void
     {
         $this->userForm['is_auxiliar'] = Role::whereKey($roleId)->where('role', 'Auxiliar')->exists();
+        $this->userRolePermissionIds = app(PermissionAccessService::class)->permissionIdsForRole(Role::find((int) $roleId));
+        $this->userEffectivePermissionIds = $this->userRolePermissionIds;
+    }
+
+    public function restoreUserRolePermissions(): void
+    {
+        $this->userEffectivePermissionIds = $this->userRolePermissionIds;
+    }
+
+    public function selectAllUserPermissions(): void
+    {
+        $this->userEffectivePermissionIds = AccessPermission::query()->active()->pluck('id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    public function clearUserPermissions(): void
+    {
+        $this->userEffectivePermissionIds = [];
     }
 
     public function updatedUserFormJobPositionId($positionId): void
@@ -1243,6 +1305,7 @@ class PanelAdministracion extends Component
     public function saveSelectedUser(
         OrganizationChartService $chartService,
         AttendanceSettingsService $settingsService,
+        PermissionAccessService $permissionAccess,
     ): void {
         $this->ensureOrganizationAdministrator();
         abort_unless($this->selectedUserId || $this->isCreatingUser, 404);
@@ -1305,12 +1368,9 @@ class PanelAdministracion extends Component
                     }
                 },
             ],
+            'userEffectivePermissionIds' => ['array'],
+            'userEffectivePermissionIds.*' => ['integer', 'distinct', Rule::exists('access_permissions', 'id')->where('is_active', true)],
         ];
-
-        if ($isHourlyPosition) {
-            $rules['userForm.hourly_rate'] = ['required', 'numeric', 'min:0'];
-            $rules['userForm.food_allowance'] = ['required', 'numeric', 'min:0'];
-        }
 
         try {
             $data = $this->validate($rules, $this->userFormMessages(), $this->userFormAttributes())['userForm'];
@@ -1353,8 +1413,8 @@ class PanelAdministracion extends Component
                         'physical_area_id' => filled($data['physical_area_id'] ?? null) ? (int) $data['physical_area_id'] : null,
                         // SQL Server tiene estas columnas NOT NULL en instalaciones existentes.
                         // Los valores monetarios solo aplican a Auxiliar; los demás usan cero.
-                        'hourly_rate' => $isHourlyPosition ? $data['hourly_rate'] : 0,
-                        'food_allowance' => $isHourlyPosition ? $data['food_allowance'] : 0,
+                        'hourly_rate' => $isHourlyPosition ? (float) ($data['hourly_rate'] ?? 0) : 0,
+                        'food_allowance' => $isHourlyPosition ? (float) ($data['food_allowance'] ?? 0) : 0,
                         'valid_from' => now()->toDateString(),
                     ]
                 );
@@ -1384,10 +1444,27 @@ class PanelAdministracion extends Component
         if (filled($data['employee_id'] ?? null)) {
             $settingsService->saveGeneral(
                 (string) $data['employee_id'],
-                (float) ($isHourlyPosition ? $data['hourly_rate'] : 0),
-                (float) ($isHourlyPosition ? $data['food_allowance'] : 0),
+                (float) ($isHourlyPosition ? ($data['hourly_rate'] ?? 0) : 0),
+                (float) ($isHourlyPosition ? ($data['food_allowance'] ?? 0) : 0),
                 preserveDayOverrides: true,
             );
+        }
+
+        if ($permissionAccess->allows(auth()->user(), 'administration.permissions.manage')) {
+            $desiredIds = collect($this->userEffectivePermissionIds)->map(fn ($id): int => (int) $id)->unique();
+            // Los accesos se asignan persona por persona: solo se guardan los de la ficha que se está editando
+            // (y nunca los propios, para no quitarse acceso a uno mismo).
+            if ((int) $user->id !== (int) auth()->id()) {
+                $baseIds = collect($permissionAccess->permissionIdsForRole($user->role));
+                $allIds = $baseIds->merge($desiredIds)->unique();
+                $overrideMap = $allIds->mapWithKeys(function (int $permissionId) use ($baseIds, $desiredIds): array {
+                    $baseAllows = $baseIds->contains($permissionId);
+                    $desiredAllows = $desiredIds->contains($permissionId);
+
+                    return $baseAllows === $desiredAllows ? [] : [$permissionId => $desiredAllows];
+                })->all();
+                $permissionAccess->syncUserOverrides($user, $overrideMap);
+            }
         }
 
         $this->loadOrgChart($chartService);
@@ -1404,6 +1481,8 @@ class PanelAdministracion extends Component
         $this->selectedUserDetails = null;
         $this->selectedUserId = null;
         $this->userForm = [];
+        $this->userEffectivePermissionIds = [];
+        $this->userRolePermissionIds = [];
         $this->isEditingUser = false;
         $this->isCreatingUser = false;
         $this->userPickerAction = null;
@@ -1539,6 +1618,13 @@ class PanelAdministracion extends Component
 
     public function render()
     {
+        $orgChartData = $this->orgChartLoaded
+            ? app(OrganizationChartService::class)->chartView($this->selectedPhysicalAreaId, $this->orgChartSignature)
+            : [
+                'tree' => [],
+                'unassigned' => [],
+                'stats' => ['in_tree' => 0, 'relations' => 0, 'total_users' => 0, 'cycles_detected' => 0],
+            ];
         $selectedSuperiorIds = $this->normalizeHierarchyUserIds($this->userForm['superior_ids'] ?? []);
         $selectedSubordinateIds = $this->normalizeHierarchyUserIds($this->userForm['subordinate_ids'] ?? []);
         $needsHierarchyCandidates = $this->selectedUserDetails !== null || $this->selectedUserId !== null;
@@ -1548,10 +1634,28 @@ class PanelAdministracion extends Component
         $excludedSubordinateIds = $this->superiorLineageIds($selectedSuperiorIds, $hierarchyRelations);
         $references = app(ReferenceDataCache::class);
         $administrationReferences = $references->administration();
-        $dashboard = $references->organizationDashboard();
-        // Calienta el selector de usuarios durante la carga inicial para que
-        // abrir Editar o Eliminar no dispare otra consulta remota.
-        $references->manageableUsers();
+        // El apartado Organigrama no muestra las tarjetas del panel de
+        // Administración. Evitar sus once agregaciones en cada petición del
+        // formulario elimina picos periódicos de varios segundos.
+        $dashboard = $this->orgChartPage
+            ? [
+                'onlineUserIds' => collect(),
+                'recentUsers' => collect(),
+                'areaUserCounts' => collect(),
+                'roleUserCounts' => collect(),
+                'positionUserCounts' => collect(),
+                'customers' => collect(),
+                'customerCount' => 0,
+                'activities' => collect(),
+                'activityCount' => 0,
+                'assignmentCounts' => ['relations' => 0, 'interns' => 0],
+            ]
+            : $references->organizationDashboard();
+        if (! $this->orgChartPage) {
+            // Calienta el selector de usuarios durante la carga inicial para
+            // que abrir Editar o Eliminar no dispare otra consulta remota.
+            $references->manageableUsers();
+        }
         $onlineUserIds = $dashboard['onlineUserIds']
             ->push((int) auth()->id())
             ->filter()
@@ -1570,9 +1674,12 @@ class PanelAdministracion extends Component
             'activities' => $isAdministrator && $permissionAccess->allows($currentUser, 'administration.organization.manage'),
         ]);
         // En las actualizaciones de Livewire el directorio no se vuelve a calcular ni a enviar (la caja conserva lo que ya tiene).
-        $directoryStamp = $references->organizationDirectoryStamp();
-        $includeDirectory = ! request()->hasHeader('X-Livewire') || $directoryStamp !== $this->directoryStamp;
-        $this->directoryStamp = $directoryStamp;
+        $directoryStamp = $this->orgChartPage ? '' : $references->organizationDirectoryStamp();
+        $includeDirectory = ! $this->orgChartPage
+            && (! request()->hasHeader('X-Livewire') || $directoryStamp !== $this->directoryStamp);
+        if (! $this->orgChartPage) {
+            $this->directoryStamp = $directoryStamp;
+        }
         $organizationDirectory = $includeDirectory
             ? array_intersect_key($references->organizationDirectory(), $directoryAccess)
             : [];
@@ -1595,8 +1702,14 @@ class PanelAdministracion extends Component
                 ->orderBy('name')
                 ->get(['id', 'name', 'last_name', 'email'])
             : collect();
+        $availableUserPermissions = $this->isEditingUser
+            ? AccessPermission::query()->active()->orderBy('module')->orderBy('sort_order')->orderBy('name')->get()
+            : collect();
 
         return view('livewire.administracion.panel-administracion', [
+            'orgChartTree' => $orgChartData['tree'],
+            'unassignedUsers' => $orgChartData['unassigned'],
+            'orgChartStats' => $orgChartData['stats'],
             'onlineUserCount' => $onlineUserIds->count(),
             'recentOrganizationUsers' => $dashboard['recentUsers'],
             'lastOrganizationUserCreatedAt' => $dashboard['recentUsers']->first()?->created_at,
@@ -1625,6 +1738,7 @@ class PanelAdministracion extends Component
             // Un subordinado puede provenir de la lista general, excepto los
             // jefes seleccionados y todos los superiores de su línea de mando.
             'subordinateCandidates' => $subordinateCandidates,
+            'availableUserPermissions' => $availableUserPermissions,
         ])->layout('layouts.app');
     }
 
