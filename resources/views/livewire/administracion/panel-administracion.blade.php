@@ -696,32 +696,7 @@
            10px mientras aparecen, en cascada y rápido */
         #org-tree-wrapper { opacity: 0; transition: opacity 260ms ease-out; animation: org-show-late 0s 2s forwards; }
         .org-ready #org-tree-wrapper { opacity: 1; animation: none; }
-        /* Entrada del organigrama: un brillo de color recorre el árbol completo de izquierda a derecha.
-           Se anima una franja estrecha con transform (no el fondo de cada tarjeta), por lo que no mueve nodos
-           ni obliga al navegador a recalcular el árbol aunque contenga muchas personas. */
-        .org-ready #org-tree-wrapper::after {
-            content: '';
-            position: absolute;
-            z-index: 30;
-            top: 0;
-            bottom: 0;
-            left: -30%;
-            width: 30%;
-            pointer-events: none;
-            background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, #1A3A6B 5%, transparent) 35%, color-mix(in srgb, #1A3A6B 15%, transparent) 50%, color-mix(in srgb, #15803d 8%, transparent) 65%, transparent 100%);
-            will-change: transform, opacity;
-            animation: org-color-sweep 950ms cubic-bezier(.22, 1, .36, 1) both;
-        }
-        html.module-dark-theme .org-ready #org-tree-wrapper::after {
-            background: linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, .04) 35%, rgba(96, 165, 250, .16) 50%, rgba(74, 222, 128, .08) 65%, transparent 100%);
-        }
         @keyframes org-show-late { to { opacity: 1; } }
-        @keyframes org-color-sweep {
-            0% { opacity: 0; transform: translate3d(0, 0, 0); }
-            12% { opacity: 1; }
-            82% { opacity: 1; }
-            100% { opacity: 0; transform: translate3d(433.34%, 0, 0); }
-        }
         @keyframes org-rise { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
         .org-toolbar, .org-side { animation: org-rise 320ms cubic-bezier(.16, 1, .3, 1) both; }
         /* Anchos de los paneles laterales: la ficha de usuario necesita 600px para que quepa su subtítulo; «Personas sin asignar» es más angosto. */
@@ -737,7 +712,6 @@
         [data-administration-modal="user-details"] > .org-user-modal.org-in { transform: translate3d(0, 0, 0); }
         @media (prefers-reduced-motion: reduce) {
             #org-tree-wrapper { transition: none; }
-            .org-ready #org-tree-wrapper::after { display: none; animation: none; }
             .org-toolbar, .org-side, [data-administration-modal="user-details"] { animation: none !important; }
             [data-administration-modal="user-details"] > .org-user-modal { transition: none !important; }
         }
@@ -1252,7 +1226,7 @@
 
             {{-- Panel lateral (a la derecha, plegable): usuarios sin asignar --}}
             {{-- Al arrastrar a alguien del árbol el panel se abre solo (si estaba cerrado) para poder soltarlo aquí --}}
-            <aside data-org-panel class="org-panel org-side absolute right-[20px] flex flex-col !p-0" aria-label="Usuarios sin asignar"
+            <aside x-cloak data-org-panel class="org-panel org-side absolute right-[20px] flex flex-col !p-0" aria-label="Usuarios sin asignar"
                 x-data="{
                     open: false,
                     openedForDrag: false,
@@ -2702,7 +2676,7 @@
         // Cada línea baja del jefe, cruza por la barra (con esquinas de 12px en los extremos) y baja a la persona
         function drawLines() {
             const treeEl = document.getElementById('org-tree-wrapper');
-            const layer = treeEl ? treeEl.querySelector(':scope > .org-lines') : null;
+            const layer = treeEl ? treeEl.querySelector('.org-lines') : null;
             if (!treeEl || !layer || !treeEl.offsetWidth) return;
             container.classList.add('org-svg-lines');
             const pos = treeBox(treeEl);
@@ -2765,7 +2739,7 @@
                 }
                 kids.forEach(walk);
             };
-            treeEl.querySelectorAll(':scope > div > .visual-node-wrapper').forEach(walk);
+            treeEl.querySelectorAll('[data-org-tree-static] > div > .visual-node-wrapper').forEach(walk);
 
             // Primero la vista previa y lo atenuado; encima las líneas normales (donde se enciman se ve la normal)
             const ordered = [
