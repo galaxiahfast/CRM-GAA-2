@@ -1,4 +1,4 @@
-@props(['node', 'depth' => 0])
+@props(['node', 'depth' => 0, 'order' => 0])
 
 @php
     // Nombre y apellido van en dos líneas; si el nodo viene de una caché vieja sin esos datos se separa el nombre completo.
@@ -31,11 +31,11 @@
     ]);
 @endphp
 
-<div class="flex flex-col items-center visual-node-wrapper" style="--depth: {{ min((int) $depth, 6) }}" wire:key="org-node-box-{{ $node['instance'] ?? $node['id'] }}">
+<div class="flex flex-col items-center visual-node-wrapper" data-org-instance="{{ $node['instance'] ?? $node['id'] }}" style="--depth: {{ min((int) $depth, 6) }}" wire:key="org-node-box-{{ $node['instance'] ?? $node['id'] }}">
     {{-- Tarjeta con el diseño de Inicio: foto de 50px con el nombre a un lado, puesto y área en gris y un pie con la conexión. --}}
     <div class="relative z-10">
     <button type="button"
-        wire:click="selectUser({{ $node['id'] }})"
+        @click="$wire.openUserManagement('editar', {{ (int) $node['id'] }})"
         data-id="{{ $node['id'] }}"
         data-name="{{ $node['name'] }}"
         data-email="{{ $node['email'] }}"
@@ -86,7 +86,7 @@
             <svg class="h-[15px] w-[15px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
         </span>
         <button type="button"
-            wire:click="requestDeleteUser({{ $node['id'] }})"
+            @click="$wire.requestDeleteUser({{ (int) $node['id'] }})"
             class="org-node-delete focus:outline-none focus:ring-0"
             title="Eliminar a {{ $node['name'] }}" aria-label="Eliminar a {{ $node['name'] }}">
             <svg class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
@@ -101,7 +101,7 @@
         <div class="org-children">
             @foreach ($node['children'] as $child)
                 <div class="org-child">
-                    <x-administracion.organigrama-node :node="$child" :depth="$depth + 1" />
+                    <x-administracion.organigrama-node :node="$child" :depth="$depth + 1" :order="$loop->index" />
                 </div>
             @endforeach
         </div>

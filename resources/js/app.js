@@ -814,15 +814,17 @@ if (window.Livewire) {
 
 // Además de mantener la sesión, este pulso permite reflejar presencia real:
 // mientras el navegador autenticado siga abierto actualizará last_activity.
-const SESSION_KEEP_ALIVE_INTERVAL = 30 * 1000;
+// La sesión dura toda la jornada; un pulso cada cinco minutos es suficiente.
+// Hacerlo cada 30 s saturaba el servidor local de PHP (una sola petición a la
+// vez) y podía dejar un wire:click esperando detrás del keep-alive.
+const SESSION_KEEP_ALIVE_INTERVAL = 5 * 60 * 1000;
 let keepAliveRequest = null;
 let keepAliveController = null;
 let keepAliveTask = null;
 let sessionIsClosing = false;
-let sessionReady = false;
-let queuedInitialAction = null;
 let lastLivewireAction = null;
 let retryingLivewireAction = false;
+let lastSessionKeepAliveAt = Date.now();
 
 const goToLogin = () => {
     const loginUrl = document.body?.dataset.loginUrl || '/login';
@@ -867,6 +869,7 @@ const keepSessionAlive = () => {
                 window.axios.defaults.headers.common['X-CSRF-TOKEN'] = csrfToken;
             }
 
+            lastSessionKeepAliveAt = Date.now();
             return true;
         } catch {
             // Una caída de red no debe bloquear la interfaz ni el cronómetro.
@@ -890,28 +893,11 @@ document.addEventListener('submit', (event) => {
     keepAliveController?.abort();
 }, { capture: true });
 
-// Una pestaña restaurada por el navegador puede conservar HTML con un token
-// anterior aunque la cookie ya pertenezca a una sesión nueva. Sincronizarlo
-// antes del primer wire:click evita que Livewire reciba un 419 y recargue la
-// página justo al abrir Crear, Editar o Eliminar.
-const initialSessionSync = keepSessionAlive().finally(() => {
-    sessionReady = true;
-    const action = queuedInitialAction;
-    queuedInitialAction = null;
-    if (action?.isConnected) action.click();
-});
-
 document.addEventListener('click', (event) => {
     const action = event.target.closest?.('button[wire\\:click], a[wire\\:click]');
     if (!action) return;
 
     lastLivewireAction = action;
-    if (sessionReady) return;
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    queuedInitialAction = action;
-    void initialSessionSync;
 }, { capture: true });
 
 document.addEventListener('livewire:init', () => {
@@ -946,10 +932,12 @@ document.addEventListener('livewire:init', () => {
     });
 }, { once: true });
 
-window.setInterval(keepSessionAlive, SESSION_KEEP_ALIVE_INTERVAL);
-window.addEventListener('online', keepSessionAlive);
+window.setInterval(() => void keepSessionAlive(), SESSION_KEEP_ALIVE_INTERVAL);
+window.addEventListener('online', () => {
+    if (Date.now() - lastSessionKeepAliveAt >= SESSION_KEEP_ALIVE_INTERVAL) void keepSessionAlive();
+});
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-        keepSessionAlive();
+    if (!document.hidden && Date.now() - lastSessionKeepAliveAt >= SESSION_KEEP_ALIVE_INTERVAL) {
+        void keepSessionAlive();
     }
 });

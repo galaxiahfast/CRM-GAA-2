@@ -146,6 +146,80 @@ class OrganizationChartService
     }
 
     /**
+     * Datos listos para mostrar el organigrama con miles de personas sin dibujarlas todas: el árbol completo más un índice
+     * (cuántas personas hay debajo de cada una y la lista plana para buscar). Se guarda en caché unos
+     * segundos con el sello del organigrama, así abrir otra pantalla o expandir una rama no vuelve a armar todo.
+     *
+     * @return array{tree: array<int, array>, unassigned: array<int, array>, stats: array<string, int>, descendants: array<int, int>, people: array<int, array>}
+     */
+    public function chartView(?int $physicalAreaId, string $signature): array
+    {
+        $key = 'org-chart-view:'.md5(($physicalAreaId ?? 'todas').'|'.$signature);
+
+        return \Illuminate\Support\Facades\Cache::remember($key, 30, function () use ($physicalAreaId): array {
+            $data = $this->buildChartData($physicalAreaId);
+            $descendants = [];
+            $people = [];
+            $walk = function (array $nodes) use (&$walk, &$descendants, &$people): int {
+                $total = 0;
+                foreach ($nodes as $node) {
+                    $id = (int) $node['id'];
+                    $below = $walk($node['children'] ?? []);
+                    $descendants[$id] = max($descendants[$id] ?? 0, $below);
+                    $total += $below + 1;
+                    if (! isset($people[$id])) {
+                        $people[$id] = [
+                            'id' => $id,
+                            'name' => $node['name'],
+                            'email' => $node['email'],
+                            'role' => $node['role'] ?? '',
+                            'position' => $node['job_position'] ?? '',
+                            'area' => $node['physical_area'] ?? '',
+                            'photo' => $node['photo'] ?? '',
+                            'initials' => $this->initialsOf((string) $node['name']),
+                            'hay' => \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($node['name'].' '.$node['email'].' '.($node['role'] ?? '').' '.($node['job_position'] ?? '').' '.($node['physical_area'] ?? ''))),
+                        ];
+                    }
+                }
+
+                return $total;
+            };
+            $walk($data['tree']);
+            uasort($people, static fn (array $a, array $b): int => strcmp($a['name'], $b['name']));
+
+            return $data + ['descendants' => $descendants, 'people' => $people];
+        });
+    }
+
+    /** Returns the exact instance path, including the sibling index at every level. */
+    public function pathToUser(array $tree, int $userId): ?array
+    {
+        $find = function (array $nodes, array $path) use (&$find, $userId): ?array {
+            foreach ($nodes as $index => $node) {
+                $next = [...$path, ['instance' => $node['instance'], 'index' => $index]];
+                if ((int) $node['id'] === $userId) {
+                    return $next;
+                }
+                $found = $find($node['children'] ?? [], $next);
+                if ($found !== null) {
+                    return $found;
+                }
+            }
+
+            return null;
+        };
+
+        return $find($tree, []);
+    }
+
+    private function initialsOf(string $name): string
+    {
+        $parts = array_values(array_filter(preg_split('/\s+/', trim($name))));
+
+        return mb_strtoupper(count($parts) >= 2 ? mb_substr($parts[0], 0, 1).mb_substr($parts[count($parts) - 1], 0, 1) : mb_substr($parts[0] ?? '?', 0, 2));
+    }
+
+    /**
      * Construye el árbol a partir del mapa de usuarios, solo incluyendo nodos que tienen relaciones.
      *
      * @param array<int, array> $userMap

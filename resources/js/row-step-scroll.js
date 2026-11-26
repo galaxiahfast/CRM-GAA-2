@@ -9,7 +9,12 @@ const IDLE_MS = 110; // tiempo sin girar la rueda para alinear a la fila más ce
 const SETTLE_MS = 450; // respaldo: si el navegador pausa la animación, la lista igualmente termina alineada
 const LINE_PX = 16; // píxeles que vale una "línea" cuando la rueda reporta líneas
 
-const rowTops = (scroller) => [...scroller.querySelectorAll(scroller.dataset.rowStep)].map((row) => row.offsetTop);
+const rowTops = (scroller) => {
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const positions = [0, ...[...scroller.querySelectorAll(scroller.dataset.rowStep)].map((row) => row.offsetTop), max];
+
+    return [...new Set(positions.map((top) => Math.min(max, Math.max(0, top))))].sort((a, b) => a - b);
+};
 
 const nearestTop = (tops, value) => tops.reduce((best, top) => (Math.abs(top - value) < Math.abs(best - value) ? top : best), tops[0]);
 
