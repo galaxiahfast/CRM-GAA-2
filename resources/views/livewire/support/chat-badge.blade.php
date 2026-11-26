@@ -1,4 +1,4 @@
-<a href="{{ route('soporte.ticket') }}" wire:poll.15s.visible
+<a href="{{ route('soporte.ticket') }}" @if (request()->routeIs('organigrama.index')) wire:poll.120s.visible @else wire:poll.60s.visible @endif
     class="relative flex h-[42px] w-[42px] items-center justify-center rounded-lg border-0 bg-transparent text-white transition-colors duration-200 hover:bg-white/10 focus:outline-none focus:ring-0"
     aria-label="Abrir chat de soporte{{ $unread > 0 ? ' ('.$unread.' mensajes sin leer)' : '' }}"
     title="Chat de soporte">

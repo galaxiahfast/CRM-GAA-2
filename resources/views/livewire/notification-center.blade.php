@@ -34,7 +34,7 @@
             this.actionMenu = id;
         }
     }"
-    wire:poll.30s.visible
+    @if (request()->routeIs('organigrama.index')) wire:poll.120s.visible @else wire:poll.60s.visible @endif
     @resize.window="placePanel()"
     @keydown.escape.window="filterOpen ? filterOpen = false : open = false"
 >

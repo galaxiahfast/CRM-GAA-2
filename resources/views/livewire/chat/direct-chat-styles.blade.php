@@ -22,9 +22,10 @@
     [data-direct-chat] .dc-initials { background: var(--dc-soft); color: var(--panel-text); }
     [data-direct-chat] .dc-icon-btn { display: grid; height: 40px; width: 40px; place-items: center; border-radius: 12px; color: var(--panel-text); transition: background-color 150ms ease; }
     [data-direct-chat] .dc-icon-btn:hover { background-color: var(--dc-soft); }
-    /* En la cabecera los botones (40px) no estiran la fila: se ven centrados en el renglón de «Mensajes», que queda a 20px
-       exactos de arriba y de abajo, igual que en la barra minimizada */
-    [data-direct-chat] header .dc-icon-btn { margin-block: -15px; }
+    /* Barra minimizada y cabecera desplegada del mismo alto (65px): el renglón mide 24px (lo que el número de mensajes
+       nuevos) con 20px arriba y abajo. Los botones de 40px de la cabecera ocupan esos 24px y se ven centrados. */
+    [data-direct-chat] header .dc-icon-btn { margin-block: -8px; }
+    [data-direct-chat] .dc-bar:not(section) { min-height: 65px; }
     [data-direct-chat] .dc-badge { display: inline-flex; min-width: 24px; height: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; padding: 0 8px; background-color: var(--dc-green); color: #ffffff; line-height: 1; }
     /* Botón principal como la etiqueta fuerte de Inicio (la hora): fondo del color del texto */
     [data-direct-chat] .dc-primary { border-radius: 18px; padding: 15px 20px; background: var(--panel-text); color: var(--panel-surface); line-height: 1.3; transition: opacity 150ms ease; }

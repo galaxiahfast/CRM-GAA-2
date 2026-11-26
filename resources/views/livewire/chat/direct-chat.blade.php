@@ -28,7 +28,13 @@
     data-direct-chat
     class="no-print fixed z-[160] flex justify-end"
     style="right: calc(50px * var(--app-zoom, 1)); bottom: 0; min-height: 0; background: transparent"
-    @if ($expanded) wire:poll.2s.visible @else wire:poll.5s.visible @endif
+    @if ($expanded)
+        wire:poll.3s.visible
+    @elseif (request()->routeIs('organigrama.index'))
+        wire:poll.120s.visible
+    @else
+        wire:poll.30s.visible
+    @endif
     x-data="{
         open: @js($expanded),
         pending: [],
@@ -66,7 +72,9 @@
     <x-error-toast :wire:key="'direct-chat-error-'.$errorSeq" title="No se pudo enviar" :message="$errors->first('message')" />
 
         {{-- Minimizado: avisos de mensajes nuevos y de quién está escribiendo, y la barra «Mensajes» --}}
-        <div x-show="! open" style="grid-area: 1 / 1;@if ($expanded) display: none;@endif" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="flex flex-col items-end">
+        {{-- wire:ignore.self: las actualizaciones automáticas (cada 2 s) no tocan si se ve o no; eso lo lleva solo el navegador.
+             Antes, una actualización que llegaba justo al abrir o minimizar volvía a esconder la ventana y el chat se atoraba. --}}
+        <div wire:ignore.self x-show="! open" style="grid-area: 1 / 1;@if ($expanded) display: none;@endif" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-2" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="flex flex-col items-end">
         @if ($previews->isNotEmpty())
             <div class="mb-[20px] flex flex-col items-end gap-[20px]">
                 @foreach ($previews as $preview)
@@ -98,7 +106,7 @@
         </div>
 
         {{-- Expandido: sube desde abajo al abrir y baja al minimizar --}}
-        <section x-show="open" style="grid-area: 1 / 1;@if (! $expanded) display: none;@endif" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-full" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 translate-y-full" class="dc-card dc-bar flex {{ $activeUser ? 'h-[572px]' : '' }} max-h-[calc((100dvh-123px)/var(--app-zoom,1))] w-[400px] max-w-[calc(100vw-20px)] flex-col overflow-hidden" aria-label="Mensajes">
+        <section wire:ignore.self x-show="open" style="grid-area: 1 / 1;@if (! $expanded) display: none;@endif" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-full" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 translate-y-full" :class="$wire.activeUserId ? 'h-[572px]' : ''" class="dc-card dc-bar flex max-h-[calc((100dvh-123px)/var(--app-zoom,1))] w-[400px] max-w-[calc(100vw-20px)] flex-col overflow-hidden" aria-label="Mensajes">
             <header @if (! $activeUser) @click="open = false" title="Minimizar" @endif class="dc-divider flex shrink-0 {{ $activeUser ? '' : 'cursor-pointer' }} items-center justify-between gap-[20px] border-b p-[20px]" x-data="{ zoom: false }">
                 @if ($activeUser)
                     <div class="flex min-w-0 items-center gap-[20px]">
