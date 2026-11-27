@@ -1888,6 +1888,7 @@
                 <form wire:submit="saveSelectedUser" x-data="{ formSection: 'data', fadeTop: false, fadeBottom: false }" x-effect="formSection; $nextTick(() => setTimeout(() => { const sc = $el.querySelector('[data-form-scroll]'); if (sc) { fadeTop = sc.scrollTop > 2; fadeBottom = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 2; } }, 60))" :data-fade-top="fadeTop" :data-fade-bottom="fadeBottom" class="flex min-h-0 flex-1 flex-col">
                     <nav class="grid shrink-0 grid-cols-2 gap-[20px] border-b border-zinc-200 bg-white p-[20px]" aria-label="Secciones del formulario">
                         <button type="button" @click="formSection = 'data'" :class="formSection === 'data' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Información</button>
+                        <button type="button" @click="formSection = 'hierarchy'" :class="formSection === 'hierarchy' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Jerarquía</button>
                         @if ($canManagePermissions)
                             <button type="button" @click="formSection = 'access'" :class="formSection === 'access' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Accesos</button>
                         @else
@@ -2045,7 +2046,7 @@
                                         </div>
                                     </section>
 
-                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
+                                    <section x-show="formSection === 'hierarchy'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Jerarquía del despacho</h2>
                                         @php($supSelected = array_map('intval', (array) ($userForm['superior_ids'] ?? [])))
                                         @php($subSelected = array_map('intval', (array) ($userForm['subordinate_ids'] ?? [])))
