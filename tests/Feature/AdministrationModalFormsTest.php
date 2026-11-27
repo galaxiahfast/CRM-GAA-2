@@ -457,13 +457,15 @@ class AdministrationModalFormsTest extends TestCase
         Livewire::actingAs($administrator)
             ->test(PanelAdministracion::class)
             ->call('openUserManagement', 'crear')
-            ->assertSee('Crear usuario')
+            ->assertSee('Captura los datos de la nueva persona.')
+            ->assertSee('Guardar')
             ->call('closeUserDetails')
             ->call('openUserManagement', 'editar')
             ->assertSee('collaborator-user-tabs@test.mx')
             ->call('pickUserForAction', $collaborator->id)
             ->assertSet('selectedUserId', $collaborator->id)
-            ->assertSee('Guardar cambios');
+            ->assertSee('Cancelar')
+            ->assertSee('Guardar');
     }
 
     public function test_role_modal_preserves_create_and_edit_actions(): void

@@ -547,9 +547,8 @@
            Encabezado como las secciones de Inicio (título de 18px, texto gris y etiqueta con el total), un buscador y la lista
            como «En línea ahora»: filas de 20px separadas por una línea fina, foto de 50px, nombre en seminegrita y datos en
            gris. Las acciones de cada fila aparecen al pasar el puntero. */
-        .org-side-head .org-title, .org-side-head .org-gap { margin: 0 !important; padding: 4px 0; line-height: 15px !important; box-sizing: content-box; }
-        .org-side-head .org-title { margin-bottom: -4px !important; }
-        .org-side-head .org-gap { margin-top: 14px !important; }
+        .org-side-head .org-title, .org-side-head .org-gap { margin: 0 !important; padding: 0; line-height: 15px !important; }
+        .org-side-head .org-gap { margin-top: 18px !important; }
         .org-side-head { display: block; padding: 20px; border-bottom: 1px solid var(--panel-border) !important; }
         .org-side-head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
         .org-side-close { display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); font-size: 20px; line-height: 20px; transition: background-color 150ms ease; }
@@ -642,9 +641,9 @@
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:hover { background: var(--panel-subtle) !important; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row input { accent-color: #000000; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 18px; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text > span { display: block; padding: 4px 0; margin: -4px 0; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text > span { display: block; line-height: 15px; white-space: nowrap; overflow: clip; overflow-clip-margin: 4px; text-overflow: ellipsis; }
         :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-name { font-weight: 600 !important; color: var(--panel-text) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-mail { margin-top: -4px !important; color: var(--org-muted); }
+        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-mail { margin-top: 0 !important; color: var(--org-muted); }
         /* Texto de 15px con cajas exactas (15px de alto): 20px de aire entre nombre y correo y 20px entre una persona y la siguiente; la fila mide 20 + 15 + 18 + 15 + 20 = 88px (relleno de 20px arriba y abajo y 18px entre nombre y correo), sin márgenes ni líneas divisorias. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] label.org-pick-row { height: 88px !important; min-height: 88px !important; margin: 0 !important; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-pick-box { border: 1px solid var(--panel-border) !important; border-radius: 18px !important; }
@@ -661,21 +660,46 @@
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header :is(h1, p) { line-height: 15px !important; }
         /* Ficha de usuario: líneas solo debajo de las pestañas y encima de los botones de guardar; el encabezado no lleva línea. Entre el encabezado y las pestañas hay 20px, y entre las pestañas y la línea otros 20px. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel header { border: 0 !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer { border-width: 1px 0 0 !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] { border-width: 0 0 1px !important; padding-top: 0 !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header :is(h1, p) { padding: 4px 0 !important; margin: -4px 0 !important; }
-        .org-module-toggle > span:first-child { padding: 4px 0; margin: -4px 0; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer { border-width: 0 !important; position: relative; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] { border-width: 0 !important; padding-top: 0 !important; position: relative; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header :is(h1, p) { padding: 0 !important; margin: 0 !important; overflow: clip !important; overflow-clip-margin: 4px; }
+        .org-module-toggle > span:first-child { overflow: clip; overflow-clip-margin: 4px; }
         /* Lista del ID del checador: las filas se detienen completas (nunca a medias) y el alto es un número exacto de filas. */
         .employee-picker-scroll { scroll-snap-type: y mandatory; }
         .employee-picker-scroll > [role="option"] { scroll-snap-align: start; }
+        /* Todos los campos de la ficha miden 50px de alto (los selectores con buscador salían de 55px) y tienen el mismo borde de 1px y esquinas de 18px que «Buscar colaborador». */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, .app-date-trigger) { height: 50px !important; min-height: 50px !important; padding-top: 0 !important; padding-bottom: 0 !important; box-sizing: border-box !important; border-width: 1px !important; }
+        /* Como «Buscar colaborador»: al pasar el puntero o hacer clic en un campo su borde se marca en negro (sin aro ni sombra) y el texto mide 15px en todo el apartado. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger) { transition: border-color 150ms ease; font-size: 15px !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger):is(:hover, :focus, :focus-visible, [aria-expanded="true"]) { border-color: var(--panel-text) !important; box-shadow: none !important; outline: none !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; }
+        /* Botones de la ficha: relleno real de 15px arriba y abajo y 20px a los lados (15 + 18 de texto + 15 + 2 de borde = 50px de alto), no un alto fijo con relleno en 0. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(.admin-btn, nav[aria-label="Secciones del formulario"] > button) { height: auto !important; min-height: 0 !important; padding: 15px 20px !important; line-height: 18px !important; box-sizing: border-box; }
+        /* Botones del pie: los dos miden lo mismo (160px) y van a la derecha. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-foot-btn { width: 160px !important; min-width: 160px !important; flex: 0 0 160px; }
+        /* Pestañas «Información» y «Accesos»: no ocupan todo el ancho; las dos miden 160px, como los botones del pie. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"] { display: flex !important; justify-content: flex-start; gap: 20px; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"] > button { width: 160px !important; min-width: 160px !important; flex: 0 0 160px; }
+        /* En vez de líneas, el contenido se desvanece al llegar a las pestañas y al pie (20px de degradado): se nota dónde termina el área que se desplaza sin dibujar una raya. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { content: ''; position: absolute; left: 0; right: 0; height: 20px; z-index: 5; pointer-events: none; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after { top: calc(100% + 20px); background: linear-gradient(to bottom, var(--panel-surface), transparent); opacity: 0; transition: opacity 150ms ease; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { bottom: calc(100% + 20px); background: linear-gradient(to top, var(--panel-surface), transparent); opacity: 0; transition: opacity 150ms ease; }
+        /* El desvanecido solo aparece cuando hay contenido escondido de ese lado: al abrir la ficha (arriba del todo) no se difumina nada. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form[data-fade-top="true"] nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form[data-fade-bottom="true"] footer::before { opacity: 1; }
+        /* Cada línea tiene 20px de cada lado: 20px entre los botones y la línea y 20px entre la línea y el contenido; el desvanecido va en los primeros y últimos 20px del área que se desplaza. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 { margin-top: 20px; margin-bottom: 20px; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 [x-ref="scroller"] > div { padding-top: 0 !important; padding-bottom: 0 !important; }
+        /* Una línea fina bajo las pestañas y otra sobre los botones del pie, de borde a borde del panel, a 20px de los botones y a 20px del contenido (el fondo del encabezado y del pie es el mismo blanco que el contenido). */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::before, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::after { content: ''; position: absolute; left: 0; right: 0; height: 1px; z-index: 6; background: var(--panel-border); pointer-events: none; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::before { bottom: 0; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::after { top: 0; }
         /* Casillas con las esquinas redondeadas. */
         [data-administration-modal="user-details"] input[type="checkbox"] { border-radius: 5px !important; }
         /* Casillas en negro (en blanco en el tema oscuro). */
         [data-administration-modal="user-details"] input[type="checkbox"] { accent-color: #000 !important; color: #000 !important; }
         html.module-dark-theme [data-administration-modal="user-details"] input[type="checkbox"] { accent-color: #fff !important; color: #52525b !important; }
-        .org-module-toggle { display: flex; width: 100%; align-items: center; gap: 20px; padding: 20px; background: var(--panel-subtle); color: var(--panel-text); font-size: 15px; font-weight: 600; line-height: 15px; text-align: left; transition: background-color 150ms ease; }
+        .org-module-toggle { display: flex; width: 100%; align-items: center; gap: 20px; padding: 15px 20px; background: var(--panel-subtle); color: var(--panel-text); font-size: 15px; font-weight: 600; line-height: 20px; text-align: left; transition: background-color 150ms ease; }
         .org-module-toggle:hover { background: var(--panel-hover, var(--panel-subtle)); }
-        .org-module-count { display: grid; flex-shrink: 0; grid-template-columns: 20px auto 20px; column-gap: 5px; line-height: 15px; font-weight: 400; color: var(--org-muted, #71717a); }
+        .org-module-count { display: grid; flex-shrink: 0; grid-template-columns: 20px auto 20px; column-gap: 5px; line-height: 20px; font-weight: 400; color: var(--org-muted, #71717a); }
         .org-module-count > :first-child { text-align: right; }
         .org-module-count > :last-child { text-align: left; }
         .org-module-toggle .org-module-chevron { height: 15px !important; width: 15px !important; }
@@ -1796,7 +1820,7 @@
                     </div>
                     <div class="flex min-w-0 flex-col">
                         <h1 id="user-details-title" class="truncate text-[15px] font-semibold leading-[20px] text-black" title="{{ $detailName }}" style="margin: 0;">{{ $detailName }}</h1>
-                        <p class="truncate text-[15px] leading-[20px] text-zinc-500" style="margin: 0;">{{ $userPickerAction ? 'Elige a la persona que quieres '.($userPickerAction === 'eliminar' ? 'eliminar' : 'editar').'.' : ($isCreatingUser ? 'Captura los datos de la nueva persona.' : ($isEditingUser ? 'Actualiza los datos de acceso y el perfil organizacional.' : 'Detalles del usuario')) }}</p>
+                        <p class="truncate text-[15px] leading-[20px] text-zinc-500" style="margin: 0;">{{ $userPickerAction ? 'Elige a la persona que quieres '.($userPickerAction === 'eliminar' ? 'eliminar' : 'editar').'.' : ($isCreatingUser ? 'Captura los datos de la nueva persona.' : ($isEditingUser ? 'Actualiza los datos de acceso o los apartados del menú principal' : 'Detalles del usuario')) }}</p>
                     </div>
                 </div>
                 <button type="button" wire:click="closeUserDetails" class="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-xl border border-zinc-300 text-xl leading-none text-black transition hover:bg-zinc-100 focus:outline-none focus:ring-0" aria-label="Cerrar">&times;</button>
@@ -1831,17 +1855,17 @@
                 </div>
             @elseif ($isEditingUser)
                 {{-- ===== FORMULARIO (crear y editar) ===== --}}
-                <form wire:submit="saveSelectedUser" x-data="{ formSection: 'data' }" class="flex min-h-0 flex-1 flex-col">
+                <form wire:submit="saveSelectedUser" x-data="{ formSection: 'data', fadeTop: false, fadeBottom: false }" x-effect="formSection; $nextTick(() => setTimeout(() => { const sc = $el.querySelector('[data-form-scroll]'); if (sc) { fadeTop = sc.scrollTop > 2; fadeBottom = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 2; } }, 60))" :data-fade-top="fadeTop" :data-fade-bottom="fadeBottom" class="flex min-h-0 flex-1 flex-col">
                     <nav class="grid shrink-0 grid-cols-2 gap-[20px] border-b border-zinc-200 bg-white p-[20px]" aria-label="Secciones del formulario">
-                        <button type="button" @click="formSection = 'data'" :class="formSection === 'data' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Datos y organización</button>
+                        <button type="button" @click="formSection = 'data'" :class="formSection === 'data' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Información</button>
                         @if ($canManagePermissions)
                             <button type="button" @click="formSection = 'access'" :class="formSection === 'access' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Accesos</button>
                         @else
                             <span></span>
                         @endif
                     </nav>
-                    <div x-data="backupOverlayScroll()" data-scroll-on-hover x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="relative min-h-0 flex-1 bg-white">
-                        <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar absolute inset-0 overflow-y-auto bg-white" style="overscroll-behavior: contain;">
+                    <div x-data="backupOverlayScroll()" x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="relative min-h-0 flex-1 bg-white">
+                        <div x-ref="scroller" data-form-scroll @scroll="update(); fadeTop = $el.scrollTop > 2; fadeBottom = $el.scrollHeight - $el.clientHeight - $el.scrollTop > 2" @mouseenter="update()" class="administration-form-scrollbar absolute inset-0 overflow-y-auto bg-white" style="overscroll-behavior: contain;">
                             <div class="p-[20px] text-[15px]">
                                 <div class="flex flex-col gap-[20px]">
                                     <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
@@ -1889,8 +1913,8 @@
                                                 <x-input-error for="userForm.job_position_id" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                             <div class="min-w-0">
-                                                <label for="edit-area" class="{{ $detailLabel }}">Área / departamento</label>
-                                                <x-administration-search-picker style="margin-top: 20px;" input-id="edit-area" model="userForm.physical_area_id" :selected="$userForm['physical_area_id'] ?? null" :items="$physicalAreas->map(fn ($area) => ['id' => $area->id, 'label' => $area->name])" placeholder="Buscar área o departamento..." empty-message="No se encontraron áreas." />
+                                                <label for="edit-area" class="{{ $detailLabel }}">Área / departamento · opcional</label>
+                                                <x-administration-search-picker style="margin-top: 20px;" input-id="edit-area" model="userForm.physical_area_id" :selected="$userForm['physical_area_id'] ?? null" :items="$physicalAreas->map(fn ($area) => ['id' => $area->id, 'label' => $area->name])" placeholder="Buscar área o departamento..." empty-message="No se encontraron áreas." clear-label="Sin área" />
                                                 <x-input-error for="userForm.physical_area_id" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                         </div>
@@ -1972,7 +1996,7 @@
                                                         </div>
                                                     </template>
                                                 </div>
-                                                <p class="org-help">Selecciona un ID registrado; la sugerencia muestra el nombre detectado por el checador.</p>
+                                                <p class="org-help org-text20 org-after-label">Selecciona un ID registrado; la sugerencia muestra el nombre detectado por el checador.</p>
                                                 <x-input-error for="userForm.employee_id" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
 
@@ -1983,7 +2007,7 @@
                                                     <x-input-error for="userForm.hourly_rate" class="mt-[20px] text-[15px] leading-[20px]" />
                                                 </div>
                                                 <div class="min-w-0">
-                                                    <label for="edit-food-allowance" class="{{ $detailLabel }}">Apoyo económico por día · opcional</label>
+                                                    <label for="edit-food-allowance" class="{{ $detailLabel }}">Apoyo por día · opcional</label>
                                                     <input id="edit-food-allowance" type="number" step="0.01" class="{{ $detailInput }}" wire:model="userForm.food_allowance">
                                                     <x-input-error for="userForm.food_allowance" class="mt-[20px] text-[15px] leading-[20px]" />
                                                 </div>
@@ -1992,13 +2016,13 @@
                                     </section>
 
                                     <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
-                                        <h2 class="admin-section-title mb-[20px]">Jerarquía</h2>
+                                        <h2 class="admin-section-title mb-[20px]">Jerarquía del despacho</h2>
                                         <div class="flex flex-col gap-[20px]">
                                             <div class="min-w-0" x-data="{ q: '', empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-superiors > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; check()">
                                                 <span id="edit-superiors-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Jefe directo</span>
                                                 <p class="org-help org-text20 org-after-label">Marca a una sola persona; vuelve a marcarla para quitarla. Debe estar asignada al organigrama.</p>
                                                 <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }}">
-                                                <div x-data="backupOverlayScroll()" data-scroll-on-hover x-effect="q; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
+                                                <div x-data="backupOverlayScroll()" x-effect="q; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
                                                     <div id="edit-superiors" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-superiors-label">
                                                         @forelse ($superiorCandidates as $superiorCandidate)
                                                             <div wire:key="superior-candidate-{{ $superiorCandidate->id }}" x-show="!q || @js(mb_strtolower(trim($superiorCandidate->name.' '.$superiorCandidate->last_name).' '.$superiorCandidate->email)).includes(q.toLowerCase().trim())">
@@ -2021,7 +2045,7 @@
                                                 <span id="edit-subordinates-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Subordinados directos</span>
                                                 <p class="org-help org-text20 org-after-label">Solo aparecen personas sin jefe o que ya te reportan directamente.</p>
                                                 <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }}">
-                                                <div x-data="backupOverlayScroll()" data-scroll-on-hover x-effect="q; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
+                                                <div x-data="backupOverlayScroll()" x-effect="q; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
                                                     <div id="edit-subordinates" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-subordinates-label">
                                                         @forelse ($subordinateCandidates as $subordinateCandidate)
                                                             <div wire:key="subordinate-candidate-{{ $subordinateCandidate->id }}" x-show="!q || @js(mb_strtolower(trim($subordinateCandidate->name.' '.$subordinateCandidate->last_name).' '.$subordinateCandidate->email)).includes(q.toLowerCase().trim())">
@@ -2120,14 +2144,15 @@
                         </div>
                     @endif
 
+                    {{-- Los dos botones, a la derecha y del mismo ancho --}}
                     <footer class="flex flex-shrink-0 justify-end gap-[20px] border-t border-zinc-200 bg-white p-[20px]">
-                        <button type="button" wire:click="cancelEditingUser" class="{{ $detailSecondaryButton }}">Cancelar</button>
-                        <button type="submit" wire:loading.attr="disabled" wire:target="saveSelectedUser" class="{{ $detailPrimaryButton }}">
+                        <button type="button" wire:click="cancelEditingUser" class="{{ $detailSecondaryButton }} org-foot-btn">Cancelar</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="saveSelectedUser" class="{{ $detailPrimaryButton }} org-foot-btn">
                             <svg wire:loading wire:target="saveSelectedUser" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
                             </svg>
-                            <span wire:loading.remove wire:target="saveSelectedUser">{{ $isCreatingUser ? 'Crear usuario' : 'Guardar cambios' }}</span>
+                            <span wire:loading.remove wire:target="saveSelectedUser">Guardar</span>
                             <span wire:loading wire:target="saveSelectedUser">Guardando...</span>
                         </button>
                     </footer>
@@ -2136,7 +2161,7 @@
                 {{-- Sin menú de pestañas: los datos se ven aquí y la eliminación se pide con la X de cada nodo. --}}
 
                 {{-- ===== CONTENIDO CON SCROLL ===== --}}
-                <div x-data="backupOverlayScroll()" data-scroll-on-hover x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="relative min-h-0 flex-1 bg-white">
+                <div x-data="backupOverlayScroll()" x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="relative min-h-0 flex-1 bg-white">
                     <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar absolute inset-0 overflow-y-auto bg-white" style="overscroll-behavior: contain;">
                         <div class="p-[20px] text-[15px]">
                             @if ($activeTab === 'datos')

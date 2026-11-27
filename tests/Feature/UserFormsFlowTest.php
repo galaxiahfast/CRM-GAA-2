@@ -284,7 +284,7 @@ class UserFormsFlowTest extends TestCase
 
         $this->actingAs($admin)->get(route('administracion.index', ['usuario' => $member->id]))
             ->assertOk()
-            ->assertSee('Actualiza los datos de acceso y el perfil organizacional.');
+            ->assertSee('Actualiza los datos de acceso o los apartados del menú principal');
         $this->actingAs($admin)->get(route('administracion.index', ['usuario' => 'nuevo']))
             ->assertOk()
             ->assertSee('Captura los datos de la nueva persona.');

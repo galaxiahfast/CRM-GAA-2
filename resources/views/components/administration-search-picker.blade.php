@@ -9,6 +9,7 @@
     'placement' => 'auto',
     'resultsId' => null,
     'disabled' => false,
+    'clearLabel' => null,
 ])
 
 @php
@@ -74,6 +75,14 @@
             this.open = false;
             this.$nextTick(() => this.$refs.input.value = this.selectedLabel);
         },
+        clearSelection() {
+            this.selectedId = null;
+            this.selectedLabel = '';
+            this.query = '';
+            this.open = false;
+            this.$nextTick(() => this.$refs.input.value = '');
+            $wire.set(@js($model), null);
+        },
         choose(option) {
             if (option.disabled) return;
             this.selectedId = option.id;
@@ -116,6 +125,11 @@
         <div id="{{ $pickerResultsId }}" x-ref="results" x-cloak x-show="open" :style="dropdownStyle" data-panel class="panel-border overflow-hidden rounded-xl border" role="listbox">
             <div x-data="backupOverlayScroll()" x-effect="open; filteredOptions.length; $nextTick(() => update())" class="relative">
                 <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar overflow-y-auto overscroll-contain" style="max-height: var(--picker-max, 16rem);">
+                    @if ($clearLabel)
+                        <button type="button" x-show="selectedId && ! query" @click="clearSelection()" class="panel-option flex w-full min-w-0 items-center gap-[20px] p-[20px] text-left leading-none focus:outline-none" role="option">
+                            <span class="min-w-0 flex-1 truncate leading-none">{{ $clearLabel }}</span>
+                        </button>
+                    @endif
                     @foreach ($normalizedItems as $option)
                         <button type="button"
                             data-item-id="{{ $option['id'] }}"
