@@ -382,7 +382,7 @@
         html.module-dark-theme :is(.org-pick-row, .org-picker-row, button.org-row, .org-list .org-row, button.org-option, .org-un-row, .org-node):hover { background: #131316 !important; }
         .org-node:hover, html.module-dark-theme .org-node:hover { border-color: var(--panel-border) !important; box-shadow: none !important; }
         :is(.org-tool-btn, #fullscreen-toggle, .org-field) { transition: border-color 150ms ease !important; }
-        :is(.org-tool-btn, #fullscreen-toggle, .org-field):hover { border-color: var(--panel-text) !important; background-color: var(--panel-surface) !important; }
+        :is(.org-tool-btn, #fullscreen-toggle):hover { border-color: var(--panel-text) !important; background-color: var(--panel-surface) !important; }
         .org-viewport {
             height: calc((var(--app-dvh) - 123px) * var(--app-zoom, 1));
             min-height: 560px;
@@ -422,7 +422,8 @@
         /* Barra de herramientas: campos y botones del mismo alto (50px) y redondeo que las etiquetas de Inicio */
         .org-field { display: block; height: 50px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); padding: 0 20px; line-height: 1; box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
         .org-field::placeholder { color: var(--org-muted); opacity: 1; }
-        .org-field:hover { border-color: var(--panel-text) !important; }
+        /* Al pasar el puntero, los campos de la barra (buscador y áreas) y el buscador de «Personas sin asignar» no marcan su borde; solo al hacer clic. */
+        .org-field:hover:not(:focus):not([aria-expanded="true"]) { border-color: var(--panel-border) !important; }
         .org-field:focus { outline: none !important; box-shadow: 0 0 30px rgba(15, 23, 42, .12) !important; border-color: color-mix(in srgb, var(--panel-text) 45%, var(--panel-border)) !important; }
         .org-tool-btn { position: relative; display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); box-shadow: 0 0 30px rgba(15, 23, 42, .12); transition: background-color 150ms ease; }
         .org-tool-btn:hover { background: var(--panel-hover, var(--panel-subtle)); }
@@ -669,9 +670,9 @@
         .employee-picker-scroll > [role="option"] { scroll-snap-align: start; }
         /* Todos los campos de la ficha miden 50px de alto (los selectores con buscador salían de 55px) y tienen el mismo borde de 1px y esquinas de 18px que «Buscar colaborador». */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, .app-date-trigger) { height: 50px !important; min-height: 50px !important; padding-top: 0 !important; padding-bottom: 0 !important; box-sizing: border-box !important; border-width: 1px !important; }
-        /* Como «Buscar colaborador»: al pasar el puntero o hacer clic en un campo su borde se marca en negro (sin aro ni sombra) y el texto mide 15px en todo el apartado. */
+        /* Al hacer clic en un campo su borde se marca en negro (sin aro ni sombra); al solo pasar el puntero no cambia nada. El texto mide 15px en todo el apartado. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger) { transition: border-color 150ms ease; font-size: 15px !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger):is(:hover, :focus, :focus-visible, [aria-expanded="true"]) { border-color: var(--panel-text) !important; box-shadow: none !important; outline: none !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger):is(:focus, :focus-visible, [aria-expanded="true"]) { border-color: var(--panel-text) !important; box-shadow: none !important; outline: none !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; }
         /* Botones de la ficha: relleno real de 15px arriba y abajo y 20px a los lados (15 + 18 de texto + 15 + 2 de borde = 50px de alto), no un alto fijo con relleno en 0. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(.admin-btn, nav[aria-label="Secciones del formulario"] > button) { height: auto !important; min-height: 0 !important; padding: 15px 20px !important; line-height: 18px !important; box-sizing: border-box; }
         /* Botones del pie: los dos miden lo mismo (160px) y van a la derecha. */
@@ -685,6 +686,8 @@
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { bottom: calc(100% + 20px); background: linear-gradient(to top, var(--panel-surface), transparent); opacity: 0; transition: opacity 150ms ease; }
         /* El desvanecido solo aparece cuando hay contenido escondido de ese lado: al abrir la ficha (arriba del todo) no se difumina nada. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form[data-fade-top="true"] nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form[data-fade-bottom="true"] footer::before { opacity: 1; }
+        /* PRUEBA: sin desvanecido, el contenido se corta de golpe en el borde del área que se desplaza. Para volver al desvanecido basta con borrar esta regla. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { display: none !important; }
         /* Cada línea tiene 20px de cada lado: 20px entre los botones y la línea y 20px entre la línea y el contenido; el desvanecido va en los primeros y últimos 20px del área que se desplaza. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 { margin-top: 20px; margin-bottom: 20px; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 [x-ref="scroller"] > div { padding-top: 0 !important; padding-bottom: 0 !important; }
@@ -692,6 +695,15 @@
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::before, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::after { content: ''; position: absolute; left: 0; right: 0; height: 1px; z-index: 6; background: var(--panel-border); pointer-events: none; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::before { bottom: 0; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::after { top: 0; }
+        /* Al pasar el puntero, los bordes de los campos y de los botones claros no se marcan en negro. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger):hover:not(:focus):not([aria-expanded="true"]), body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .admin-btn:not(.admin-btn-primary):hover { border-color: var(--panel-border) !important; }
+        /* Buscador con filtro integrado: el botón de filtro va dentro del campo y sus opciones (Todos / Marcados / Sin marcar) solo aparecen al abrirlo, sin ocupar espacio. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel input.org-search-filter-input { padding-right: 65px !important; }
+        .org-search-filter .org-filter-btn { position: absolute; right: 5px; bottom: 5px; display: grid; height: 40px; width: 40px; place-items: center; border-radius: 14px; color: var(--panel-text); transition: background-color 150ms ease; }
+        .org-search-filter .org-filter-btn:hover { background: var(--panel-subtle); }
+        .org-filter-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 220px; overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-filter-menu .org-filter-option { display: flex !important; width: 100%; height: auto !important; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 20px !important; border: 0 !important; border-radius: 0 !important; background: transparent; color: var(--panel-text) !important; text-align: left; font-size: 15px; line-height: 18px !important; transition: background-color 150ms ease; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-filter-menu .org-filter-option:is(:hover, [aria-selected="true"]) { background: var(--panel-subtle); }
         /* Casillas con las esquinas redondeadas. */
         [data-administration-modal="user-details"] input[type="checkbox"] { border-radius: 5px !important; }
         /* Casillas en negro (en blanco en el tema oscuro). */
@@ -2017,15 +2029,29 @@
 
                                     <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Jerarquía del despacho</h2>
+                                        @php($supSelected = array_map('intval', (array) ($userForm['superior_ids'] ?? [])))
+                                        @php($subSelected = array_map('intval', (array) ($userForm['subordinate_ids'] ?? [])))
+                                        @php($supMarked = $superiorCandidates->whereIn('id', $supSelected)->count())
+                                        @php($subMarked = $subordinateCandidates->whereIn('id', $subSelected)->count())
                                         <div class="flex flex-col gap-[20px]">
-                                            <div class="min-w-0" x-data="{ q: '', empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-superiors > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; check()">
+                                            <div class="min-w-0" x-data="{ q: '', f: 'all', menu: false, empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-superiors > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; f; check()">
                                                 <span id="edit-superiors-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Jefe directo</span>
                                                 <p class="org-help org-text20 org-after-label">Marca a una sola persona; vuelve a marcarla para quitarla. Debe estar asignada al organigrama.</p>
-                                                <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }}">
-                                                <div x-data="backupOverlayScroll()" x-effect="q; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
+                                                <div class="org-search-filter relative" @click.outside="menu = false" @keydown.escape.stop="menu = false">
+                                                    <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
+                                                    <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="listbox" class="org-filter-btn focus:outline-none focus:ring-0" title="Filtrar la lista" aria-label="Filtrar la lista">
+                                                        <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></svg>
+                                                    </button>
+                                                    <div x-show="menu" x-cloak class="org-filter-menu" role="listbox" aria-label="Mostrar">
+                                                        <button type="button" role="option" :aria-selected="f === 'all'" @click="f = 'all'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Todos</span><svg x-show="f === 'all'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                                        <button type="button" role="option" :aria-selected="f === 'on'" @click="f = 'on'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Marcados ({{ $supMarked }})</span><svg x-show="f === 'on'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                                        <button type="button" role="option" :aria-selected="f === 'off'" @click="f = 'off'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Sin marcar ({{ $superiorCandidates->count() - $supMarked }})</span><svg x-show="f === 'off'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                                    </div>
+                                                </div>
+                                                <div x-data="backupOverlayScroll()" x-effect="q; f; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
                                                     <div id="edit-superiors" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-superiors-label">
                                                         @forelse ($superiorCandidates as $superiorCandidate)
-                                                            <div wire:key="superior-candidate-{{ $superiorCandidate->id }}" x-show="!q || @js(mb_strtolower(trim($superiorCandidate->name.' '.$superiorCandidate->last_name).' '.$superiorCandidate->email)).includes(q.toLowerCase().trim())">
+                                                            <div wire:key="superior-candidate-{{ $superiorCandidate->id }}" x-show="(!q || @js(mb_strtolower(trim($superiorCandidate->name.' '.$superiorCandidate->last_name).' '.$superiorCandidate->email)).includes(q.toLowerCase().trim())) && (f === 'all' || (f === 'on') === @js(in_array((int) $superiorCandidate->id, $supSelected, true)))">
                                                                 <label class="org-pick-row flex cursor-pointer items-center gap-[20px] text-left">
                                                                     <input type="checkbox" value="{{ $superiorCandidate->id }}" wire:click="toggleSuperior({{ $superiorCandidate->id }})" @checked(in_array($superiorCandidate->id, $userForm['superior_ids'] ?? [])) class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0">
                                                                     <span class="org-pick-text" title="{{ trim($superiorCandidate->name.' '.$superiorCandidate->last_name) }} — {{ mb_strtolower((string) $superiorCandidate->email) }}"><span class="org-pick-name">{{ trim($superiorCandidate->name.' '.$superiorCandidate->last_name) }}</span><span class="org-pick-mail">{{ mb_strtolower((string) $superiorCandidate->email) }}</span></span>
@@ -2041,14 +2067,24 @@
                                                 <x-input-error for="userForm.superior_ids" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
 
-                                            <div class="min-w-0" x-data="{ q: '', empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-subordinates > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; check()">
+                                            <div class="min-w-0" x-data="{ q: '', f: 'all', menu: false, empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-subordinates > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; f; check()">
                                                 <span id="edit-subordinates-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Subordinados directos</span>
                                                 <p class="org-help org-text20 org-after-label">Solo aparecen personas sin jefe o que ya te reportan directamente.</p>
-                                                <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }}">
-                                                <div x-data="backupOverlayScroll()" x-effect="q; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
+                                                <div class="org-search-filter relative" @click.outside="menu = false" @keydown.escape.stop="menu = false">
+                                                    <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
+                                                    <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="listbox" class="org-filter-btn focus:outline-none focus:ring-0" title="Filtrar la lista" aria-label="Filtrar la lista">
+                                                        <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></svg>
+                                                    </button>
+                                                    <div x-show="menu" x-cloak class="org-filter-menu" role="listbox" aria-label="Mostrar">
+                                                        <button type="button" role="option" :aria-selected="f === 'all'" @click="f = 'all'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Todos</span><svg x-show="f === 'all'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                                        <button type="button" role="option" :aria-selected="f === 'on'" @click="f = 'on'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Marcados ({{ $subMarked }})</span><svg x-show="f === 'on'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                                        <button type="button" role="option" :aria-selected="f === 'off'" @click="f = 'off'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Sin marcar ({{ $subordinateCandidates->count() - $subMarked }})</span><svg x-show="f === 'off'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                                    </div>
+                                                </div>
+                                                <div x-data="backupOverlayScroll()" x-effect="q; f; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
                                                     <div id="edit-subordinates" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-subordinates-label">
                                                         @forelse ($subordinateCandidates as $subordinateCandidate)
-                                                            <div wire:key="subordinate-candidate-{{ $subordinateCandidate->id }}" x-show="!q || @js(mb_strtolower(trim($subordinateCandidate->name.' '.$subordinateCandidate->last_name).' '.$subordinateCandidate->email)).includes(q.toLowerCase().trim())">
+                                                            <div wire:key="subordinate-candidate-{{ $subordinateCandidate->id }}" x-show="(!q || @js(mb_strtolower(trim($subordinateCandidate->name.' '.$subordinateCandidate->last_name).' '.$subordinateCandidate->email)).includes(q.toLowerCase().trim())) && (f === 'all' || (f === 'on') === @js(in_array((int) $subordinateCandidate->id, $subSelected, true)))">
                                                                 <label class="org-pick-row flex cursor-pointer items-center gap-[20px] text-left">
                                                                     <input type="checkbox" value="{{ $subordinateCandidate->id }}" wire:model.live="userForm.subordinate_ids" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0">
                                                                     <span class="org-pick-text" title="{{ trim($subordinateCandidate->name.' '.$subordinateCandidate->last_name) }} — {{ mb_strtolower((string) $subordinateCandidate->email) }}"><span class="org-pick-name">{{ trim($subordinateCandidate->name.' '.$subordinateCandidate->last_name) }}</span><span class="org-pick-mail">{{ mb_strtolower((string) $subordinateCandidate->email) }}</span></span>
