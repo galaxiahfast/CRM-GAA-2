@@ -112,7 +112,7 @@ class TimerService
 
     /**
      * Pausa las actividades en progreso de quien ya no tiene el CRM abierto. Mientras haya una página del CRM abierta
-     * (en cualquier apartado, aunque la pestaña esté en segundo plano) el navegador avisa cada 30 segundos y eso
+     * (en cualquier apartado, aunque la pestaña esté en segundo plano) el navegador avisa cada 45 segundos y eso
      * actualiza users.last_seen_at. Si pasan $graceMinutes sin aviso (cerró la página o el navegador, se apagó el
      * equipo o perdió la red), la actividad se pausa en la última vez que se le vio.
      */

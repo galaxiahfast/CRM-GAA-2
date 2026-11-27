@@ -814,10 +814,14 @@ if (window.Livewire) {
 
 // Además de mantener la sesión, este pulso permite reflejar presencia real:
 // mientras el navegador autenticado siga abierto actualizará last_activity.
-// La sesión dura toda la jornada; un pulso cada cinco minutos es suficiente.
-// Hacerlo cada 30 s saturaba el servidor local de PHP (una sola petición a la
-// vez) y podía dejar un wire:click esperando detrás del keep-alive.
-const SESSION_KEEP_ALIVE_INTERVAL = 5 * 60 * 1000;
+// También avisa que la página sigue abierta: si pasan 3 minutos sin aviso
+// (config time-control.presence_grace_minutes), el Cronómetro se pausa en la
+// última vez que se vio a la persona. Por eso el pulso debe llegar bastante más
+// seguido que ese margen: con 5 minutos el Cronómetro se pausaba solo con la
+// página abierta y su tiempo «regresaba». 45 s es ligero para el servidor local
+// (una petición GET pequeña) y deja holgura aunque el navegador retrase los
+// temporizadores de las pestañas en segundo plano.
+const SESSION_KEEP_ALIVE_INTERVAL = 45 * 1000;
 let keepAliveRequest = null;
 let keepAliveController = null;
 let keepAliveTask = null;

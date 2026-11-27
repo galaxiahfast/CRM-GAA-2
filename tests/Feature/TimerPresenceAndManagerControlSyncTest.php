@@ -268,7 +268,7 @@ class TimerPresenceAndManagerControlSyncTest extends TestCase
         $this->entry($aux, $customer, $sub, '2026-11-12', '09:00:00', '11:30:00'); // 2.5 h
         $this->entry($aux, $customer, $sub, '2026-11-13', '09:00:00', '10:00:00');
         $this->entry($aux, $customer, $sub, '2026-11-13', '15:00:00', '15:15:00'); // mismo día, cliente y actividad: se suman (1.25 h)
-        $this->entry($aux, $customer, $sub, '2026-11-14', '09:00:00', '', TimeEntry::STATUS_IN_PROGRESS); // en progreso: también se envía, con lo que lleva (11 h)
+        $this->entry($aux, $customer, $sub, '2026-11-14', '09:00:00', '', TimeEntry::STATUS_IN_PROGRESS); // en progreso: también se envía, con lo que lleva (de 09:00 a 14:00 en México = 5 h)
 
         // Sin --apply solo se revisa: no se escribe nada
         $this->artisan('managercontrol:sync-timer')->assertSuccessful();
@@ -282,7 +282,8 @@ class TimerPresenceAndManagerControlSyncTest extends TestCase
         $this->assertSame([7, 20, 10, 2.5], [$inserts[0][2][3], $inserts[0][2][4], $inserts[0][2][5], $inserts[0][2][6]]);
         $this->assertSame('2026-11-12', $inserts[0][2][8]);
         $this->assertSame(1.3, $inserts[1][2][6]); // 1:15 → 1.25 h → 1.3 en décimas, como el escritorio
-        $this->assertSame(11.0, $inserts[2][2][6]);
+        // 20:00 UTC son las 14:00 en México: lleva 5 h (antes se contaban 11 h porque se le sumaban las 6 h de diferencia con UTC)
+        $this->assertSame(5.0, $inserts[2][2][6]);
         $this->assertDatabaseHas('managercontrol_timer_syncs', ['work_date' => '2026-11-13', 'legacy_record_id' => 9002, 'status' => 'synced']);
 
         // Otra vuelta sin cambios no duplica nada

@@ -49,7 +49,7 @@ Schedule::command('biometric:sync --maintenance')
     ->withoutOverlapping();
 
 // Pausa la actividad del Cronómetro de quien cerró la página o el navegador: mientras el CRM esté abierto (en
-// cualquier apartado) el navegador avisa cada 30 s; tras unos minutos sin aviso se pausa en la última vez que se le vio.
+// cualquier apartado) el navegador avisa cada 45 s; tras 3 minutos sin aviso se pausa en la última vez que se le vio.
 Schedule::command('time:pause-abandoned')->everyMinute()->withoutOverlapping();
 
 // Envía las actividades del Cronómetro a ManagerControl (solo en ese sentido). Solo corre si está activado en el .env

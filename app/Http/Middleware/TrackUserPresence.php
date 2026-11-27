@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Marca la última actividad (y el apartado donde está) de la persona autenticada para saber quién está en línea.
- * Escribe como máximo una vez por minuto, o al cambiar de apartado, con una sola consulta ligera.
+ * Escribe como máximo cada 30 segundos, o al cambiar de apartado, con una sola consulta ligera.
  */
 class TrackUserPresence
 {
@@ -64,7 +64,8 @@ class TrackUserPresence
             ? $this->sectionFor($request)
             : null;
 
-        $stale = ! $user->last_seen_at || $user->last_seen_at->lt(now()->subMinute());
+        // Cada aviso de presencia (cada 45 s) debe quedar guardado: el Cronómetro se pausa si pasan 3 minutos sin él
+        $stale = ! $user->last_seen_at || $user->last_seen_at->lt(now()->subSeconds(30));
         $changed = $section !== null && $section !== $user->last_seen_section;
 
         if (! $stale && ! $changed) {

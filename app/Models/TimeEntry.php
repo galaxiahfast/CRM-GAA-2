@@ -95,6 +95,14 @@ class TimeEntry extends Model
         return self::STATUS_LABELS[$this->status] ?? 'Desconocido';
     }
 
+    /** El momento actual escrito igual que se guardan los intervalos: hora local del módulo, leída en la zona de la app. */
+    public static function moduleNowAsStored(): \Illuminate\Support\Carbon
+    {
+        $local = \Illuminate\Support\Carbon::now((string) config('time-control.timezone', 'America/Mexico_City'));
+
+        return \Illuminate\Support\Carbon::parse($local->format('Y-m-d H:i:s'), (string) config('app.timezone', 'UTC'));
+    }
+
     /**
      * Tiempo efectivo en segundos: suma de todos los intervalos cerrados más
      * el intervalo abierto contra el momento actual (ignora tiempos muertos).
@@ -102,8 +110,11 @@ class TimeEntry extends Model
     public function calculateEffectiveSeconds(): int
     {
         return (int) $this->intervals->reduce(function (int $carry, TimeInterval $interval) {
-            // ✅ Si no tiene ended_at, usar el momento actual
-            $end = $interval->ended_at ?? now();
+            // Si no tiene ended_at, usar el momento actual. Los intervalos se guardan con la hora local del módulo
+            // (America/Mexico_City) y se leen en la zona de la aplicación; «ahora» se expresa igual para que no se le
+            // sumen las horas de diferencia (con la app en UTC se sumaban 6 horas mientras corría y al pausar el tiempo
+            // «regresaba»).
+            $end = $interval->ended_at ?? self::moduleNowAsStored();
             $start = $interval->started_at;
             
             // ✅ Si ended_at es menor que started_at, usar abs() para obtener valor positivo
