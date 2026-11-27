@@ -678,7 +678,7 @@
         /* Botones del pie: los dos miden lo mismo (160px) y van a la derecha. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-foot-btn { width: 160px !important; min-width: 160px !important; flex: 0 0 160px; }
         /* Pestañas «Información» y «Accesos»: no ocupan todo el ancho; las dos miden 160px, como los botones del pie. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"] { display: flex !important; justify-content: flex-start; gap: 20px; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"] { display: flex !important; justify-content: flex-start; gap: 0; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"] > button { width: 160px !important; min-width: 160px !important; flex: 0 0 160px; }
         /* En vez de líneas, el contenido se desvanece al llegar a las pestañas y al pie (20px de degradado): se nota dónde termina el área que se desplaza sin dibujar una raya. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { content: ''; position: absolute; left: 0; right: 0; height: 20px; z-index: 5; pointer-events: none; }
