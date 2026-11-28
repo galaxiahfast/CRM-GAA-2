@@ -78,6 +78,14 @@ class PanelAdministracion extends Component
 
     public string $deleteConfirmationName = '';
 
+    /** Lo escrito en los buscadores de Jefe directo y Subordinados (la búsqueda se hace en el servidor). */
+    public string $superiorSearch = '';
+
+    public string $subordinateSearch = '';
+
+    /** Cuántas personas se muestran como máximo en esas listas (más las ya marcadas); con muchas personas hay que buscar. */
+    public const HIERARCHY_LIST_LIMIT = 50;
+
     /** Pestaña abierta en la ficha al editar: data, hierarchy, clock, access o delete (la última, para eliminar). */
     public string $userFormSection = 'data';
 
@@ -1710,23 +1718,29 @@ class PanelAdministracion extends Component
             ? array_intersect_key($references->organizationDirectory(), $directoryAccess)
             : [];
 
-        $superiorCandidates = $needsHierarchyCandidates
+        // Con muchas personas no se dibujan todas: se muestran hasta HIERARCHY_LIST_LIMIT que coincidan con lo escrito,
+        // y siempre las ya marcadas. Los totales se cuentan aparte para el filtro «Sin marcar».
+        $superiorQuery = $needsHierarchyCandidates
             ? User::query()
                 ->whereKeyNot($this->selectedUserId ?: 0)
                 ->whereIn('id', $this->hierarchyCandidateIds($hierarchyRelations))
                 ->when($selectedSubordinateIds !== [], fn ($query) => $query->whereNotIn('id', $selectedSubordinateIds))
-                ->orderBy('name')
-                ->get(['id', 'name', 'last_name', 'email'])
-            : collect();
-        $subordinateCandidates = $needsHierarchyCandidates
+            : null;
+        $subordinateQuery = $needsHierarchyCandidates
             ? User::query()
                 ->whereKeyNot($this->selectedUserId ?: 0)
                 ->when($excludedSubordinateIds !== [], fn ($query) => $query->whereNotIn('id', $excludedSubordinateIds))
                 ->whereDoesntHave('hierarchyRelationsAsSubordinate', function ($query): void {
                     $query->where('superior_id', '<>', $this->selectedUserId ?: 0);
                 })
-                ->orderBy('name')
-                ->get(['id', 'name', 'last_name', 'email'])
+            : null;
+        $superiorCandidateTotal = $superiorQuery ? (clone $superiorQuery)->count() : 0;
+        $subordinateCandidateTotal = $subordinateQuery ? (clone $subordinateQuery)->count() : 0;
+        $superiorCandidates = $superiorQuery
+            ? $this->limitedHierarchyCandidates($superiorQuery, $this->superiorSearch, $selectedSuperiorIds)
+            : collect();
+        $subordinateCandidates = $subordinateQuery
+            ? $this->limitedHierarchyCandidates($subordinateQuery, $this->subordinateSearch, $selectedSubordinateIds)
             : collect();
         if ($this->isEditingUser) {
             \App\Services\Authorization\AccessPermissionCatalog::ensure();
@@ -1764,11 +1778,45 @@ class PanelAdministracion extends Component
             'pickerUsers' => $this->userPickerAction ? User::query()->orderBy('name')->orderBy('last_name')->get(['id', 'name', 'last_name', 'email', 'profile_photo_path', 'gender']) : collect(),
             // Un jefe debe pertenecer ya al organigrama (tener alguna relación).
             'superiorCandidates' => $superiorCandidates,
+            'superiorCandidateTotal' => $superiorCandidateTotal,
+            'subordinateCandidateTotal' => $subordinateCandidateTotal,
+            'hierarchyListLimit' => self::HIERARCHY_LIST_LIMIT,
             // Un subordinado puede provenir de la lista general, excepto los
             // jefes seleccionados y todos los superiores de su línea de mando.
             'subordinateCandidates' => $subordinateCandidates,
             'availableUserPermissions' => $availableUserPermissions,
         ])->layout('layouts.app');
+    }
+
+    /**
+     * Hasta HIERARCHY_LIST_LIMIT personas que coinciden con lo buscado (nombre, apellidos o correo), más las ya marcadas.
+     *
+     * @param  array<int, int>  $selectedIds
+     */
+    private function limitedHierarchyCandidates(\Illuminate\Database\Eloquent\Builder $query, string $search, array $selectedIds): \Illuminate\Support\Collection
+    {
+        $term = trim($search);
+        $matches = (clone $query)
+            ->when($term !== '', function ($query) use ($term): void {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
+                $fullName = $query->getConnection()->getDriverName() === 'sqlite' ? "name || ' ' || last_name" : "CONCAT(name, ' ', last_name)";
+                $query->where(function ($query) use ($like, $fullName): void {
+                    $query->where('name', 'like', $like)
+                        ->orWhere('last_name', 'like', $like)
+                        ->orWhere('email', 'like', $like)
+                        ->orWhereRaw("{$fullName} like ?", [$like]);
+                });
+            })
+            ->orderBy('name')
+            ->orderBy('last_name')
+            ->limit(self::HIERARCHY_LIST_LIMIT)
+            ->get(['id', 'name', 'last_name', 'email']);
+        $missingSelected = array_values(array_diff($selectedIds, $matches->pluck('id')->map(fn ($id) => (int) $id)->all()));
+        $selected = $missingSelected === []
+            ? collect()
+            : (clone $query)->whereIn('id', $missingSelected)->get(['id', 'name', 'last_name', 'email']);
+
+        return $selected->concat($matches)->unique('id')->sortBy(fn (User $user) => mb_strtolower($user->name.' '.$user->last_name))->values();
     }
 
     /**
