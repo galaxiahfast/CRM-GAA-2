@@ -454,8 +454,8 @@
         button.org-option:hover { background: var(--panel-subtle); }
         /* El elegido se señala en azul: en áreas la elegida (por defecto «Todas las áreas") y en el buscador la persona que
            se está viendo (por defecto la que encabeza el árbol) */
-        .org-option[aria-selected="true"], #search-results > .org-row.is-selected .org-row-name { color: var(--panel-text) !important; font-weight: 600 !important; }
-        html.module-dark-theme :is(.org-option[aria-selected="true"], #search-results > .org-row.is-selected .org-row-name) { color: var(--panel-text) !important; }
+        .org-option[aria-selected="true"], #search-results > .org-row.is-selected .org-row-name { color: #1A3A6B !important; font-weight: 600 !important; }
+        html.module-dark-theme :is(.org-option[aria-selected="true"], #search-results > .org-row.is-selected .org-row-name) { color: #60a5fa !important; }
         /* El indicador de scroll queda dentro de las esquinas redondeadas (5px del borde, 18px arriba y abajo) */
         .org-thumb { right: 0 !important; }
         /* Con la lista de búsqueda cerrada su indicador de scroll nunca se ve (no se queda flotando junto al campo) */
@@ -669,7 +669,8 @@
         .employee-picker-scroll { scroll-snap-type: y mandatory; }
         .employee-picker-scroll > [role="option"] { scroll-snap-align: start; }
         /* Todos los campos de la ficha miden 50px de alto (los selectores con buscador salían de 55px) y tienen el mismo borde de 1px y esquinas de 18px que «Buscar colaborador». */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, .app-date-trigger) { height: 50px !important; min-height: 50px !important; padding-top: 0 !important; padding-bottom: 0 !important; box-sizing: border-box !important; border-width: 1px !important; }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, .app-date-trigger, .org-access-actions-btn) { height: 47px !important; min-height: 47px !important; padding-top: 15px !important; padding-bottom: 15px !important; padding-left: 20px !important; line-height: 15px !important; box-sizing: border-box !important; border-width: 1px !important; }
+        /* Campos: 20px a los lados y 15px arriba y abajo del texto de 15px: relleno real de 15px arriba y abajo y alto de 47px (15 + 15 + 15 + borde) para que el navegador no agrande el renglón. */
         /* Al hacer clic en un campo su borde se marca en negro (sin aro ni sombra); al solo pasar el puntero no cambia nada. El texto mide 15px en todo el apartado. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger) { transition: border-color 150ms ease; font-size: 15px !important; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger):is(:focus, :focus-visible, [aria-expanded="true"]) { border-color: var(--panel-text) !important; box-shadow: none !important; outline: none !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; }
@@ -767,6 +768,41 @@
         /* Etiquetas de la ficha con caja de 15px (sin interlineado extra): entre la etiqueta y su campo quedan exactamente 20px. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal label.org-label { line-height: 15px !important; }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal label.org-delete-label { margin-top: 20px !important; }
+        /* Cada fila es un recuadro con solo la casilla, el texto y el contador; la flecha y las líneas van afuera.
+           Las líneas horizontales llegan al centro del recuadro y quedan a 10px de la flecha o del recuadro. */
+        /* Todos los recuadros del árbol miden lo mismo (47px: 15px arriba y abajo, texto de 15px y borde), con la casilla centrada.
+           La descripción de cada apartado ya no ocupa lugar: aparece en una burbuja al pasar el puntero. */
+        .org-tree .org-tree-box, .org-tree .org-tree-leaf .org-tree-box { height: 47px; align-items: center !important; box-sizing: border-box; }
+        .org-tree .org-tree-box > input[type="checkbox"] { height: 15px !important; width: 15px !important; margin: 0 !important; }
+        .org-tree .org-tree-box .org-pick-name { line-height: 15px !important; }
+        .org-tree .org-tree-box[data-tip] { position: relative; }
+        .org-tree .org-tree-box[data-tip]::after { content: attr(data-tip); position: absolute; left: 20px; right: 20px; bottom: calc(100% + 10px); z-index: 30; width: max-content; max-width: calc(100% - 40px); padding: 15px 20px; border-radius: 14px; background: var(--panel-text); color: var(--panel-surface); font-size: 15px; font-weight: 400; line-height: 18px; white-space: normal; box-shadow: 0 10px 30px rgba(15, 23, 42, .2); opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity 150ms ease, transform 150ms ease, visibility 0s linear 150ms; pointer-events: none; }
+        .org-tree .org-tree-box[data-tip]::before { content: ''; position: absolute; left: 30px; bottom: calc(100% + 4px); z-index: 31; border: 6px solid transparent; border-top-color: var(--panel-text); border-bottom: 0; opacity: 0; visibility: hidden; transition: opacity 150ms ease, visibility 0s linear 150ms; pointer-events: none; }
+        .org-tree .org-tree-box[data-tip]:hover::after, .org-tree .org-tree-box[data-tip]:hover::before { opacity: 1; visibility: visible; transform: none; transition: opacity 150ms ease, transform 150ms ease, visibility 0s; }
+        /* 10px entre la flecha y el recuadro. */
+        .org-tree .org-tree-row:has(> .org-tree-toggle) { gap: 10px; }
+        .org-tree .org-tree-box { display: flex; min-width: 0; flex: 1; align-items: center; gap: 20px; padding: 15px 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); }
+        .org-tree .org-tree-leaf .org-tree-box { align-items: flex-start; transition: background-color 150ms ease; }
+        .org-tree .org-tree-leaf:hover .org-tree-box { background: var(--panel-subtle); }
+        .org-tree .org-tree-children > label.org-tree-leaf.access-permission-row { align-items: stretch; padding: 20px 0 0 28px !important; }
+        .org-tree .org-tree-children > .org-tree-node > .org-tree-row::before { top: 50%; width: 18px; }
+        .org-tree .org-tree-children > label.org-tree-leaf.access-permission-row::before { top: calc(50% + 10px); width: 18px; }
+        .org-tree .org-tree-children > .org-tree-node:last-child::after { height: calc(20px + 24px); }
+        .org-tree .org-tree-children > label.org-tree-leaf.access-permission-row:last-child::after { height: calc(50% + 10px); }
+        .org-tree .org-tree-children > :is(.org-tree-node, .org-tree-leaf):first-child::after { top: -5px; }
+        .org-tree .org-tree-children > .org-tree-node:first-child:last-child::after { height: calc(25px + 24px); }
+        .org-tree .org-tree-children > label.org-tree-leaf.access-permission-row:first-child:last-child::after { height: calc(50% + 15px); }
+        /* Pestaña Eliminar: las dos opciones son recuadros como las filas de Accesos (47px, borde redondeado) con una casilla redonda. */
+        .org-delete-option { display: flex; height: 47px; min-width: 0; align-items: center; gap: 20px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); font-size: 15px; line-height: 15px; text-align: left; transition: background-color 150ms ease, border-color 150ms ease; }
+        .org-delete-option:hover { background: var(--panel-subtle); }
+        .org-delete-option.is-on { border-color: var(--panel-text); font-weight: 600; }
+        .org-delete-option .org-delete-radio { position: relative; height: 15px; width: 15px; flex-shrink: 0; border: 1.5px solid var(--panel-text); border-radius: 9999px; }
+        .org-delete-option.is-on .org-delete-radio::after { content: ''; position: absolute; inset: 2.5px; border-radius: 9999px; background: var(--panel-text); }
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-delete-option span { font-weight: inherit !important; }
+        /* Renglón de 20px en los textos recortados (opciones de Eliminar y filas de Accesos) para que no se corten las letras con colita (g, p, y); el recuadro sigue midiendo 47px. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(.org-delete-option span, .org-tree .org-tree-label, .org-tree .org-tree-box .org-pick-name) { line-height: 20px !important; }
+        /* «Quitar del organigrama» en el pie mide lo que su texto. */
+        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal footer .org-foot-btn.org-foot-auto { width: auto !important; min-width: 160px !important; flex: 0 0 auto !important; white-space: nowrap; }
         /* Los desplegables «Selección» y «Vista» no suman margen propio: solo los 20px de su contenedor. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-access-actions-btn { margin: 0 !important; }
         /* Desplegable «Acciones rápidas»: el botón tiene el formato de los campos y el menú ocupa el mismo ancho. */
@@ -777,7 +813,7 @@
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-pick-summary { margin-top: 20px; line-height: 20px; }
         /* Buscador con filtro integrado: el botón de filtro va dentro del campo y sus opciones (Todos / Marcados / Sin marcar) solo aparecen al abrirlo, sin ocupar espacio. */
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel input.org-search-filter-input { padding-right: 65px !important; }
-        .org-search-filter .org-filter-btn { position: absolute; right: 5px; bottom: 5px; display: grid; height: 40px; width: 40px; place-items: center; border-radius: 14px; color: var(--panel-text); transition: background-color 150ms ease; }
+        .org-search-filter .org-filter-btn { position: absolute; right: 5px; top: 5px; display: grid; height: 37px; width: 37px; place-items: center; border-radius: 14px; color: var(--panel-text); transition: background-color 150ms ease; }
         .org-search-filter .org-filter-btn:hover { background: var(--panel-subtle); }
         .org-filter-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 220px; overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
         body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-filter-menu .org-filter-option { display: flex !important; width: 100%; height: auto !important; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 20px !important; border: 0 !important; border-radius: 0 !important; background: transparent; color: var(--panel-text) !important; text-align: left; font-size: 15px; line-height: 18px !important; transition: background-color 150ms ease; }
@@ -1213,6 +1249,8 @@
     {{-- wire:poll: cada 120 s se compara el sello del organigrama; si otra persona lo cambió se vuelve a dibujar solo (si no, no se envía nada) --}}
     {{-- wire:ignore.self en el contenedor y en el árbol: sus clases y su posición las maneja el script (acercar, mover, animar)
          y Livewire no debe reiniciarlas al volver a dibujar; lo de adentro sí se actualiza. --}}
+    {{-- Íconos de las tarjetas del organigrama, una sola vez para todas (cada tarjeta los usa con <use>). --}}
+    <svg width="0" height="0" class="absolute" aria-hidden="true" focusable="false"><defs><symbol id="org-i-drag" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></g></symbol><symbol id="org-i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></symbol></defs></svg>
     <div id="organigrama-principal" data-area="{{ $selectedPhysicalAreaId }}" @unless ($orgChartLoaded) wire:init="loadOrgChartData" @endunless wire:poll.120s.visible="syncOrgChart">
         <div id="org-tree-container" wire:ignore.self class="org-viewport relative overflow-hidden" style="touch-action: none;">
 
@@ -1945,7 +1983,7 @@
                 </div>
             @elseif ($isEditingUser)
                 {{-- ===== FORMULARIO (crear y editar) ===== --}}
-                <form wire:submit="saveSelectedUser" x-data="{ formSection: $wire.entangle('userFormSection'), fadeTop: false, fadeBottom: false }" x-effect="formSection; $nextTick(() => setTimeout(() => { const sc = $el.querySelector('[data-form-scroll]'); if (sc) { fadeTop = sc.scrollTop > 2; fadeBottom = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 20; } }, 60))" :data-fade-top="fadeTop" :data-fade-bottom="fadeBottom" :data-section="formSection" class="flex min-h-0 flex-1 flex-col">
+                <form wire:submit="saveSelectedUser" x-data="{ formSection: $wire.entangle('userFormSection'), deleteMode: 'remove', fadeTop: false, fadeBottom: false }" x-effect="formSection; $nextTick(() => setTimeout(() => { const sc = $el.querySelector('[data-form-scroll]'); if (sc) { fadeTop = sc.scrollTop > 2; fadeBottom = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 20; } }, 60))" :data-fade-top="fadeTop" :data-fade-bottom="fadeBottom" :data-section="formSection" class="flex min-h-0 flex-1 flex-col">
                     <nav class="grid shrink-0 grid-cols-2 gap-[20px] border-b border-zinc-200 bg-white p-[20px]" aria-label="Secciones del formulario">
                         <button type="button" @click="formSection = 'data'" :class="formSection === 'data' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Información</button>
                         <button type="button" @click="formSection = 'clock'" :class="formSection === 'clock' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Checador</button>
@@ -2146,29 +2184,31 @@
                                             <div class="org-tree mt-[20px]" x-data="{ rootOpen: true, open: {}, count: 0, total: {{ $availableUserPermissions->count() }}, refresh() { this.count = this.$el.querySelectorAll('input[data-permission]:checked').length }, setAll(value) { this.rootOpen = true; const next = {}; this.$el.querySelectorAll('[data-module-index]').forEach((el) => next[el.dataset.moduleIndex] = value); this.open = next } }" @org-tree-expand.window="setAll($event.detail)" x-init="refresh()" @change="refresh()" x-effect="$wire.userEffectivePermissionIds; $nextTick(() => refresh())">
                                                 <div class="org-tree-row org-tree-root">
                                                     <button type="button" @click="rootOpen = ! rootOpen" :aria-expanded="rootOpen" class="org-tree-toggle focus:outline-none focus:ring-0" aria-label="Mostrar u ocultar todos los apartados"><svg class="org-tree-chevron" :class="rootOpen ? 'is-open' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6" /></svg></button>
-                                                    <input type="checkbox" :checked="total > 0 && count === total" @click.prevent="count === total ? $wire.clearUserPermissions() : $wire.selectAllUserPermissions()" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0" aria-label="Marcar o quitar todos los apartados">
-                                                    <svg class="org-tree-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.379a1.5 1.5 0 0 1 1.06.44L11.5 8h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10Z" /></svg>
-                                                    <span class="org-tree-label">Todos los apartados</span>
-                                                    <span class="org-module-count"><span x-text="count"></span><span>de</span><span x-text="total"></span></span>
+                                                    <div class="org-tree-box">
+                                                        <input type="checkbox" :checked="total > 0 && count === total" @click.prevent="count === total ? $wire.clearUserPermissions() : $wire.selectAllUserPermissions()" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0" aria-label="Marcar o quitar todos los apartados">
+                                                        <span class="org-tree-label">Todos los apartados</span>
+                                                        <span class="org-module-count"><span x-text="count"></span><span>de</span><span x-text="total"></span></span>
+                                                    </div>
                                                 </div>
                                                 <div x-show="rootOpen" class="org-tree-children">
                                                     @foreach ($permissionModules as $module => $modulePermissions)
                                                         <div wire:key="permission-module-{{ $loop->index }}" data-module-index="{{ $loop->index }}" class="org-tree-node" x-data="{ mCount: 0, mTotal: {{ $modulePermissions->count() }}, ids: @js($modulePermissions->pluck('id')->map(fn ($id) => (int) $id)->values()), mRefresh() { this.mCount = this.$el.querySelectorAll('input[data-permission]:checked').length } }" x-init="mRefresh()" @change="mRefresh()" x-effect="$wire.userEffectivePermissionIds; $nextTick(() => mRefresh())">
                                                             <div class="org-tree-row">
                                                                 <button type="button" @click="open[{{ $loop->index }}] = ! open[{{ $loop->index }}]" :aria-expanded="!! open[{{ $loop->index }}]" class="org-tree-toggle focus:outline-none focus:ring-0" aria-label="Mostrar u ocultar {{ $module }}"><svg class="org-tree-chevron" :class="open[{{ $loop->index }}] ? 'is-open' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6" /></svg></button>
-                                                                <input type="checkbox" :checked="mCount === mTotal" @click.prevent="$wire.toggleUserPermissionGroup(ids, mCount !== mTotal)" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0" aria-label="Marcar o quitar todo {{ $module }}">
-                                                                <svg class="org-tree-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.379a1.5 1.5 0 0 1 1.06.44L11.5 8h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10Z" /></svg>
-                                                                <span class="org-tree-label">{{ $module }}</span>
-                                                                <span class="org-module-count"><span x-text="mCount"></span><span>de</span><span x-text="mTotal"></span></span>
+                                                                <div class="org-tree-box">
+                                                                    <input type="checkbox" :checked="mCount === mTotal" @click.prevent="$wire.toggleUserPermissionGroup(ids, mCount !== mTotal)" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0" aria-label="Marcar o quitar todo {{ $module }}">
+                                                                    <span class="org-tree-label">{{ $module }}</span>
+                                                                    <span class="org-module-count"><span x-text="mCount"></span><span>de</span><span x-text="mTotal"></span></span>
+                                                                </div>
                                                             </div>
                                                             <div x-show="open[{{ $loop->index }}]" x-cloak class="org-tree-children">
                                                                 @foreach ($modulePermissions as $permission)
                                                                     <label wire:key="user-permission-{{ $permission->id }}" class="org-tree-row org-tree-leaf access-permission-row">
-                                                                        <input type="checkbox" data-permission value="{{ $permission->id }}" wire:model="userEffectivePermissionIds" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0">
-                                                                        <svg class="org-tree-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3.5h6.5L18 8v12.5H7v-17Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 3.5V8H18" /></svg>
-                                                                        <span class="org-pick-text">
-                                                                            <span class="org-pick-name">{{ $permission->name }}</span>
-                                                                            @if ($permission->description)<span class="org-pick-mail">{{ $permission->description }}</span>@endif
+                                                                        <span class="org-tree-box" @if ($permission->description) data-tip="{{ $permission->description }}" @endif>
+                                                                            <input type="checkbox" data-permission value="{{ $permission->id }}" wire:model="userEffectivePermissionIds" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0">
+                                                                            <span class="org-pick-text">
+                                                                                <span class="org-pick-name">{{ $permission->name }}</span>
+                                                                            </span>
                                                                         </span>
                                                                     </label>
                                                                 @endforeach
@@ -2214,14 +2254,14 @@
                                                 <span id="edit-superiors-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Jefe directo</span>
                                                 <p class="org-help org-text20 org-after-label">Marca a una sola persona; vuelve a marcarla para quitarla. Debe estar asignada al organigrama.</p>
                                                 <div class="org-search-filter relative" @click.outside="menu = false; open = false" @keydown.escape.stop="menu = false; open = false">
-                                                    <input type="search" x-model="q" @input="open = true; check()" @focus="open = true" @click="open = true" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
+                                                    <input type="search" x-model="q" wire:model.live.debounce.300ms="superiorSearch" @input="open = true; check()" @focus="open = true" @click="open = true" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
                                                     <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="listbox" class="org-filter-btn focus:outline-none focus:ring-0" title="Filtrar la lista" aria-label="Filtrar la lista">
                                                         <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></svg>
                                                     </button>
                                                     <div x-show="menu" x-cloak class="org-filter-menu" role="listbox" aria-label="Mostrar">
                                                         <button type="button" role="option" :aria-selected="f === 'all'" @click="f = 'all'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Todos</span><svg x-show="f === 'all'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                                         <button type="button" role="option" :aria-selected="f === 'on'" @click="f = 'on'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Marcados ({{ $supMarked }})</span><svg x-show="f === 'on'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
-                                                        <button type="button" role="option" :aria-selected="f === 'off'" @click="f = 'off'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Sin marcar ({{ $superiorCandidates->count() - $supMarked }})</span><svg x-show="f === 'off'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                                        <button type="button" role="option" :aria-selected="f === 'off'" @click="f = 'off'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Sin marcar ({{ $superiorCandidateTotal - $supMarked }})</span><svg x-show="f === 'off'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                                     </div>
                                                 <div x-data="backupOverlayScroll()" x-effect="q; f; $nextTick(() => update())" x-show="open" x-cloak x-transition.opacity.duration.150ms class="org-pick-box org-pick-drop overflow-hidden">
                                                     <div id="edit-superiors" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-superiors-label">
@@ -2235,6 +2275,7 @@
                                                         @empty
                                                             <p class="org-empty-state">No hay colaboradores asignados al organigrama.</p>
                                                         @endforelse
+                                                        @if ($superiorCandidateTotal > $superiorCandidates->count())<p class="org-empty-state">Se muestran {{ $superiorCandidates->count() }} de {{ $superiorCandidateTotal }}. Escribe para buscar a los demás.</p>@endif
                                                         <p x-show="empty" x-cloak class="org-empty-state">No se encontró a nadie.</p>
                                                     </div>
                                                     <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
@@ -2248,14 +2289,14 @@
                                                 <span id="edit-subordinates-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Subordinados directos</span>
                                                 <p class="org-help org-text20 org-after-label">Solo aparecen personas sin jefe o que ya te reportan directamente.</p>
                                                 <div class="org-search-filter relative" @click.outside="menu = false; open = false" @keydown.escape.stop="menu = false; open = false">
-                                                    <input type="search" x-model="q" @input="open = true; check()" @focus="open = true" @click="open = true" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
+                                                    <input type="search" x-model="q" wire:model.live.debounce.300ms="subordinateSearch" @input="open = true; check()" @focus="open = true" @click="open = true" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
                                                     <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="listbox" class="org-filter-btn focus:outline-none focus:ring-0" title="Filtrar la lista" aria-label="Filtrar la lista">
                                                         <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></svg>
                                                     </button>
                                                     <div x-show="menu" x-cloak class="org-filter-menu" role="listbox" aria-label="Mostrar">
                                                         <button type="button" role="option" :aria-selected="f === 'all'" @click="f = 'all'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Todos</span><svg x-show="f === 'all'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                                         <button type="button" role="option" :aria-selected="f === 'on'" @click="f = 'on'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Marcados ({{ $subMarked }})</span><svg x-show="f === 'on'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
-                                                        <button type="button" role="option" :aria-selected="f === 'off'" @click="f = 'off'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Sin marcar ({{ $subordinateCandidates->count() - $subMarked }})</span><svg x-show="f === 'off'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                                        <button type="button" role="option" :aria-selected="f === 'off'" @click="f = 'off'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Sin marcar ({{ $subordinateCandidateTotal - $subMarked }})</span><svg x-show="f === 'off'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                                     </div>
                                                 <div x-data="backupOverlayScroll()" x-effect="q; f; $nextTick(() => update())" x-show="open" x-cloak x-transition.opacity.duration.150ms class="org-pick-box org-pick-drop overflow-hidden">
                                                     <div id="edit-subordinates" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-subordinates-label">
@@ -2269,6 +2310,7 @@
                                                         @empty
                                                             <p class="org-empty-state">No hay colaboradores disponibles.</p>
                                                         @endforelse
+                                                        @if ($subordinateCandidateTotal > $subordinateCandidates->count())<p class="org-empty-state">Se muestran {{ $subordinateCandidates->count() }} de {{ $subordinateCandidateTotal }}. Escribe para buscar a los demás.</p>@endif
                                                         <p x-show="empty" x-cloak class="org-empty-state">No se encontró a nadie.</p>
                                                     </div>
                                                     <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
@@ -2283,17 +2325,29 @@
                                     @unless ($isCreatingUser)
                                         {{-- Última pestaña: quitar del organigrama (no borra nada) o eliminar a la persona escribiendo su nombre completo. --}}
                                         <section x-show="formSection === 'delete'" x-cloak style="--admin-form-gap: 20px;">
-                                            <div>
-                                                <h2 class="admin-section-title org-title15">Solo quitar del organigrama</h2>
-                                                <p class="org-text20 text-[15px]">{{ $detailName }} sale del árbol y queda en «Sin asignar»; su equipo directo pasa a reportar a su jefe. No se borra ningún dato y después puedes volver a acomodarlo arrastrándolo.</p>
-                                                <button type="button" wire:click="removeSelectedUserFromChart" wire:loading.attr="disabled" wire:target="removeSelectedUserFromChart" class="{{ $detailPrimaryButton }} mt-[20px] w-full">Solo quitar del organigrama</button>
+                                            {{-- Primero se elige qué hacer (como las filas de Accesos); abajo solo aparece lo de esa opción y el botón del pie cambia (negro para quitar, rojo para eliminar). --}}
+                                            @php($deleteSuperior = $selectedUserDetails['superiors'][0] ?? null)
+                                            @php($deleteTeam = count($selectedUserDetails['subordinates'] ?? []))
+                                            <h2 class="admin-section-title org-title15">¿Qué quieres hacer?</h2>
+                                            <div class="grid grid-cols-2 gap-[20px]">
+                                                <button type="button" @click="deleteMode = 'remove'" :aria-pressed="deleteMode === 'remove'" :class="deleteMode === 'remove' ? 'is-on' : ''" class="org-delete-option focus:outline-none focus:ring-0"><span class="org-delete-radio" aria-hidden="true"></span><span class="min-w-0 truncate">Quitar del organigrama</span></button>
+                                                <button type="button" @click="deleteMode = 'delete'" :aria-pressed="deleteMode === 'delete'" :class="deleteMode === 'delete' ? 'is-on' : ''" class="org-delete-option focus:outline-none focus:ring-0"><span class="org-delete-radio" aria-hidden="true"></span><span class="min-w-0 truncate">Eliminar del sistema</span></button>
                                             </div>
                                             <div class="mt-[20px]">
-                                                <h2 class="admin-section-title org-title15">¿Estás seguro de eliminar este usuario?</h2>
-                                                <p class="org-text20 text-[15px] text-black">Esta acción es irreversible y eliminará permanentemente al usuario del sistema. Su equipo directo pasará a reportar a su jefe.</p>
-                                                <p class="org-text20 org-after-label text-[15px] text-black">Para confirmar, escribe el nombre completo del usuario: <span class="text-red-700">{{ $detailName }}</span></p>
-                                                <label for="delete-user-confirmation" class="org-delete-label {{ $detailLabel }}">Nombre completo</label>
-                                                <input id="delete-user-confirmation" type="text" autocomplete="off" wire:model="deleteConfirmationName" @keydown.enter.prevent="$wire.deleteSelectedUser()" class="{{ $detailInput }}" placeholder="Nombre completo del usuario">
+                                                <p x-show="deleteMode === 'remove'" class="org-text20 text-[15px] text-black">{{ $detailName }} sale del árbol y queda en «Sin asignar». No se borra ningún dato y después puedes volver a acomodarlo arrastrándolo.</p>
+                                                <p x-show="deleteMode === 'delete'" x-cloak class="org-text20 text-[15px] text-black">Esta acción no se puede deshacer: {{ $detailName }} se borra del sistema por completo.</p>
+                                                <p class="org-text20 org-after-label text-[15px] text-black">
+                                                    @if ($deleteTeam > 0)
+                                                        Su equipo directo ({{ $deleteTeam }} {{ $deleteTeam === 1 ? 'persona' : 'personas' }}) pasará a reportar a <span class="font-semibold">{{ $deleteSuperior ?: 'nadie (quedará sin jefe)' }}</span>.
+                                                    @else
+                                                        No tiene equipo directo a su cargo: nadie más cambia de jefe.
+                                                    @endif
+                                                </p>
+                                                <div x-show="deleteMode === 'delete'" x-cloak>
+                                                    <p class="org-text20 org-after-label text-[15px] text-black">Para confirmar, escribe su nombre completo: <span class="font-semibold text-red-700">{{ $detailName }}</span></p>
+                                                    <label for="delete-user-confirmation" class="org-delete-label {{ $detailLabel }}">Nombre completo</label>
+                                                    <input id="delete-user-confirmation" type="text" autocomplete="off" wire:model="deleteConfirmationName" @keydown.enter.prevent="$wire.deleteSelectedUser()" class="{{ $detailInput }}" placeholder="Nombre completo del usuario">
+                                                </div>
                                             </div>
                                         </section>
                                     @endunless
@@ -2321,7 +2375,8 @@
                     <footer class="flex flex-shrink-0 justify-end gap-[20px] border-t border-zinc-200 bg-white p-[20px]">
                         <button type="button" wire:click="cancelEditingUser" class="{{ $detailSecondaryButton }} org-foot-btn">Cancelar</button>
                         @unless ($isCreatingUser)
-                            <button type="button" x-show="formSection === 'delete'" x-cloak wire:click="deleteSelectedUser" wire:loading.attr="disabled" wire:target="deleteSelectedUser" class="org-delete-btn org-foot-btn bg-red-600 inline-flex items-center justify-center text-[15px] focus:outline-none focus:ring-0">Eliminar</button>
+                            <button type="button" x-show="formSection === 'delete' && deleteMode === 'remove'" x-cloak wire:click="removeSelectedUserFromChart" wire:loading.attr="disabled" wire:target="removeSelectedUserFromChart" class="{{ $detailPrimaryButton }} org-foot-btn org-foot-auto">Quitar del organigrama</button>
+                            <button type="button" x-show="formSection === 'delete' && deleteMode === 'delete'" x-cloak wire:click="deleteSelectedUser" wire:loading.attr="disabled" wire:target="deleteSelectedUser" class="org-delete-btn org-foot-btn bg-red-600 inline-flex items-center justify-center text-[15px] focus:outline-none focus:ring-0">Eliminar</button>
                         @endunless
                         <button type="submit" x-show="formSection !== 'delete'" wire:loading.attr="disabled" wire:target="saveSelectedUser" class="{{ $detailPrimaryButton }} org-foot-btn">
                             <svg wire:loading wire:target="saveSelectedUser" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">

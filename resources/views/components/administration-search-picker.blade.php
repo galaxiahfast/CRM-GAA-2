@@ -35,6 +35,7 @@
     x-data="{
         open: false,
         query: '',
+        typed: false,
         selectedId: @js(filled($selected) ? (string) $selected : null),
         selectedLabel: @js($selectedItem['label'] ?? ''),
         options: @js($normalizedItems),
@@ -48,13 +49,22 @@
             return term === '' ? this.options : this.options.filter(option => this.normalize(`${option.label} ${option.meta}`).includes(term));
         },
         openList() {
-            if (this.$refs.input.disabled) return;
+            if (this.$refs.input.disabled || this.open) return;
+            // Al abrir el campo queda vacío para buscar (si no se elige nada, vuelve lo que tenía) y la lista llega hasta la opción actual.
             this.query = '';
+            this.typed = false;
             this.$refs.input.value = '';
             this.open = true;
             this.$nextTick(() => {
                 this.$refs.input.focus();
                 this.positionList();
+                setTimeout(() => {
+                    const current = this.$refs.results?.querySelector('[role=option][aria-selected=true]');
+                    const scroller = current?.closest('.overflow-y-auto');
+                    if (! current || ! scroller) return;
+                    const offset = current.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+                    scroller.scrollTop = Math.max(0, offset - (scroller.clientHeight - current.offsetHeight) / 2);
+                }, 30);
             });
         },
         positionList() {
@@ -72,6 +82,7 @@
         },
         closeList() {
             this.query = '';
+            this.typed = false;
             this.open = false;
             this.$nextTick(() => this.$refs.input.value = this.selectedLabel);
         },
@@ -88,7 +99,9 @@
             this.selectedId = option.id;
             this.selectedLabel = option.label;
             this.query = '';
+            this.typed = false;
             this.open = false;
+            this.$nextTick(() => this.$refs.input.value = option.label);
             $wire.set(@js($model), option.id);
         }
     }"
@@ -105,7 +118,7 @@
         :value="open ? query : selectedLabel"
         @focus="openList()"
         @click="openList()"
-        @input="query = $event.target.value; open = true; $nextTick(() => positionList())"
+        @input="query = $event.target.value; typed = true; open = true; $nextTick(() => positionList())"
         @keydown.enter.prevent="if (filteredOptions.length) choose(filteredOptions[0])"
         @keydown.arrow-down.prevent="open = true; $nextTick(() => $refs.results?.querySelector('[role=option]')?.focus())"
         @disabled($disabled)
