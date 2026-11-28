@@ -1895,7 +1895,7 @@
     @php($detailPrimaryButton = 'admin-btn admin-btn-primary inline-flex h-[50px] min-w-28 items-center justify-center gap-[20px] rounded-xl px-[20px] text-[15px] leading-none transition hover:opacity-90 focus:outline-none focus:ring-0 disabled:cursor-wait disabled:opacity-60')
     <div x-data="{ visible: true }" x-show="visible" @click.capture="const button = $event.target.closest('button'); if (button?.getAttribute('wire:click') === 'closeUserDetails') visible = false" @keydown.escape.window="visible = false; $wire.closeUserDetails()" class="fixed inset-0 z-[200001] flex items-stretch justify-end bg-black/25" role="dialog" aria-modal="true" aria-labelledby="user-details-title" data-administration-modal="user-details">
         {{-- Mismo marco que el modal de Usuarios: blanco, bordes grises, 20px de relleno. --}}
-        <div x-data="{ slid: false }" x-init="setTimeout(() => slid = true, 40)" :class="{ 'org-in': slid }" @click.outside="if ($event.target.closest('.app-date-panel, [role=listbox]')) return; visible = false; $wire.closeUserDetails()" class="org-user-modal administration-form-panel absolute inset-y-0 right-0 flex h-auto w-full max-w-[720px] flex-col overflow-hidden border-l border-zinc-200 bg-white shadow-2xl" style="font-size: 15px; overscroll-behavior: contain;">
+        <div x-data="{ slid: false, pressedInside: false }" x-init="setTimeout(() => slid = true, 40)" :class="{ 'org-in': slid }" @pointerdown.window.capture="pressedInside = $el.contains($event.target)" @click.outside="if (pressedInside || $event.target.closest('.app-date-panel, [role=listbox]')) return; visible = false; $wire.closeUserDetails()" class="org-user-modal administration-form-panel absolute inset-y-0 right-0 flex h-auto w-full max-w-[720px] flex-col overflow-hidden border-l border-zinc-200 bg-white shadow-2xl" style="font-size: 15px; overscroll-behavior: contain;">
 
             {{-- ===== ENCABEZADO (fijo) ===== --}}
             <header class="flex flex-shrink-0 items-center justify-between gap-[20px] border-b border-zinc-200 bg-white p-[20px]">
@@ -1945,18 +1945,21 @@
                 </div>
             @elseif ($isEditingUser)
                 {{-- ===== FORMULARIO (crear y editar) ===== --}}
-                <form wire:submit="saveSelectedUser" x-data="{ formSection: 'data', fadeTop: false, fadeBottom: false }" x-effect="formSection; $nextTick(() => setTimeout(() => { const sc = $el.querySelector('[data-form-scroll]'); if (sc) { fadeTop = sc.scrollTop > 2; fadeBottom = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 2; } }, 60))" :data-fade-top="fadeTop" :data-fade-bottom="fadeBottom" :data-section="formSection" class="flex min-h-0 flex-1 flex-col">
+                <form wire:submit="saveSelectedUser" x-data="{ formSection: $wire.entangle('userFormSection'), fadeTop: false, fadeBottom: false }" x-effect="formSection; $nextTick(() => setTimeout(() => { const sc = $el.querySelector('[data-form-scroll]'); if (sc) { fadeTop = sc.scrollTop > 2; fadeBottom = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 20; } }, 60))" :data-fade-top="fadeTop" :data-fade-bottom="fadeBottom" :data-section="formSection" class="flex min-h-0 flex-1 flex-col">
                     <nav class="grid shrink-0 grid-cols-2 gap-[20px] border-b border-zinc-200 bg-white p-[20px]" aria-label="Secciones del formulario">
                         <button type="button" @click="formSection = 'data'" :class="formSection === 'data' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Información</button>
-                        <button type="button" @click="formSection = 'hierarchy'" :class="formSection === 'hierarchy' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Jerarquía</button>
+                        <button type="button" @click="formSection = 'clock'" :class="formSection === 'clock' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Checador</button>
                         @if ($canManagePermissions)
                             <button type="button" @click="formSection = 'access'" :class="formSection === 'access' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Accesos</button>
                         @else
                             <span></span>
                         @endif
+                        @unless ($isCreatingUser)
+                            <button type="button" @click="formSection = 'delete'" :class="formSection === 'delete' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Eliminar</button>
+                        @endunless
                     </nav>
                     <div x-data="backupOverlayScroll()" x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="relative min-h-0 flex-1 bg-white">
-                        <div x-ref="scroller" data-form-scroll @scroll="update(); fadeTop = $el.scrollTop > 2; fadeBottom = $el.scrollHeight - $el.clientHeight - $el.scrollTop > 2" @mouseenter="update()" class="administration-form-scrollbar absolute inset-0 overflow-y-auto bg-white" style="overscroll-behavior: contain;">
+                        <div x-ref="scroller" data-form-scroll x-init="const recheck = () => $el.dispatchEvent(new Event('scroll')); new ResizeObserver(recheck).observe($el); if ($el.firstElementChild) new ResizeObserver(recheck).observe($el.firstElementChild)" @scroll="update(); fadeTop = $el.scrollTop > 2; fadeBottom = $el.scrollHeight - $el.clientHeight - $el.scrollTop > 20" @mouseenter="update()" class="administration-form-scrollbar absolute inset-0 overflow-y-auto bg-white" style="overscroll-behavior: contain;">
                             <div class="p-[20px] text-[15px]">
                                 <div class="flex flex-col gap-[20px]">
                                     <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
@@ -2011,7 +2014,7 @@
                                         </div>
                                     </section>
 
-                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
+                                    <section x-show="formSection === 'clock'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Configuración del checador{{ ($userForm['is_hourly_position'] ?? false) ? ' y nómina' : '' }}</h2>
                                         <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
                                             <div class="min-w-0 sm:col-span-2">
