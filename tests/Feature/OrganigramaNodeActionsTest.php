@@ -65,7 +65,7 @@ class OrganigramaNodeActionsTest extends TestCase
             ->assertSet('selectedUserId', $member->id)
             ->assertSet('isEditingUser', true)
             ->assertSet('userFormSection', 'delete')
-            ->assertSee('¿Estás seguro de eliminar este usuario?')
+            ->assertSee('Eliminar del sistema')
             ->assertDontSeeHtml('aria-label="Secciones del usuario"');
 
         $this->assertDatabaseHas('users', ['id' => $member->id]);
@@ -82,7 +82,7 @@ class OrganigramaNodeActionsTest extends TestCase
             ->call('requestDeleteUser', $member->id)
             ->call('selectUser', $boss->id)
             ->assertSet('activeTab', 'datos')
-            ->assertDontSee('¿Estás seguro de eliminar este usuario?');
+            ->assertDontSee('Eliminar del sistema');
     }
 
     public function test_form_errors_in_the_chart_show_up_as_a_popup(): void
@@ -211,7 +211,7 @@ class OrganigramaNodeActionsTest extends TestCase
 
         Livewire::actingAs($boss)->test(PanelAdministracion::class)
             ->call('requestDeleteUser', $ana->id)
-            ->assertSee('Solo quitar del organigrama')
+            ->assertSee('Quitar del organigrama')
             ->call('removeSelectedUserFromChart')
             ->assertSet('selectedUserDetails', null);
 
