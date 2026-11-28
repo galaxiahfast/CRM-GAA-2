@@ -63,7 +63,8 @@ class OrganigramaNodeActionsTest extends TestCase
         Livewire::actingAs($boss)->test(PanelAdministracion::class)
             ->call('requestDeleteUser', $member->id)
             ->assertSet('selectedUserId', $member->id)
-            ->assertSet('activeTab', 'eliminar')
+            ->assertSet('isEditingUser', true)
+            ->assertSet('userFormSection', 'delete')
             ->assertSee('¿Estás seguro de eliminar este usuario?')
             ->assertDontSeeHtml('aria-label="Secciones del usuario"');
 

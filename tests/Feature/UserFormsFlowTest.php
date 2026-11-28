@@ -270,7 +270,8 @@ class UserFormsFlowTest extends TestCase
             ->call('openUserManagement', 'eliminar')
             ->call('pickUserForAction', $member->id)
             ->assertSet('selectedUserId', $member->id)
-            ->assertSet('activeTab', 'eliminar');
+            ->assertSet('isEditingUser', true)
+            ->assertSet('userFormSection', 'delete');
     }
 
     public function test_the_old_create_and_edit_pages_open_the_single_user_form(): void
@@ -330,19 +331,10 @@ class UserFormsFlowTest extends TestCase
         $this->assertTrue(Hash::check('nueva-clave-123', $member->fresh()->password));
     }
 
-    public function test_a_short_or_unconfirmed_password_is_rejected_with_a_visible_notice(): void
+    public function test_an_unconfirmed_password_is_rejected_with_a_visible_notice(): void
     {
         ['admin' => $admin, 'member' => $member] = $this->setUpData();
         $before = $member->password;
-
-        Livewire::actingAs($admin)->test(PanelAdministracion::class)
-            ->call('selectUser', $member->id)
-            ->call('beginEditingUser')
-            ->set('userForm.password', 'corta')
-            ->set('userForm.password_confirmation', 'corta')
-            ->call('saveSelectedUser')
-            ->assertHasErrors('userForm.password')
-            ->assertDispatched('notify', type: 'error');
 
         Livewire::actingAs($admin)->test(PanelAdministracion::class)
             ->call('selectUser', $member->id)
@@ -354,6 +346,53 @@ class UserFormsFlowTest extends TestCase
             ->assertDispatched('notify', type: 'error');
 
         $this->assertSame($before, $member->fresh()->password);
+    }
+
+    public function test_the_access_tree_marks_a_whole_folder_and_restores_what_was_saved(): void
+    {
+        ['admin' => $admin, 'member' => $member] = $this->setUpData();
+        $folder = AccessPermission::query()->active()->where('module', 'Administración')->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $this->assertNotEmpty($folder);
+
+        $component = Livewire::actingAs($admin)->test(PanelAdministracion::class)
+            ->call('openUserManagement', 'editar', $member->id);
+        $saved = $component->get('userSavedPermissionIds');
+
+        // La casilla de la carpeta marca todo lo que contiene…
+        $component->call('clearUserPermissions')->call('toggleUserPermissionGroup', $folder, true);
+        $this->assertEqualsCanonicalizing($folder, $component->get('userEffectivePermissionIds'));
+
+        // …y al quitarla se van todos sus apartados.
+        $component->call('toggleUserPermissionGroup', $folder, false);
+        $this->assertSame([], $component->get('userEffectivePermissionIds'));
+
+        // «Restablecer» vuelve a como estaba guardado al abrir la ficha.
+        $component->call('restoreSavedUserPermissions');
+        $this->assertEqualsCanonicalizing($saved, $component->get('userEffectivePermissionIds'));
+    }
+
+    public function test_a_password_has_no_minimum_or_maximum_length(): void
+    {
+        ['admin' => $admin, 'member' => $member] = $this->setUpData();
+
+        foreach (['a', str_repeat('x', 300)] as $password) {
+            Livewire::actingAs($admin)->test(PanelAdministracion::class)
+                ->call('selectUser', $member->id)
+                ->call('beginEditingUser')
+                ->set('userForm.password', $password)
+                ->set('userForm.password_confirmation', $password)
+                ->call('saveSelectedUser')
+                ->assertHasNoErrors('userForm.password');
+        }
+
+        // Una contraseña de un solo carácter sirve para entrar.
+        Livewire::actingAs($admin)->test(PanelAdministracion::class)
+            ->call('selectUser', $member->id)
+            ->call('beginEditingUser')
+            ->set('userForm.password', 'a')
+            ->set('userForm.password_confirmation', 'a')
+            ->call('saveSelectedUser');
+        $this->assertTrue(Hash::check('a', $member->fresh()->password));
     }
 
     /** @return array{admin: User, member: User, boss: User, free: User} */
