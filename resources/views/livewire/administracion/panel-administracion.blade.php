@@ -2288,66 +2288,29 @@
                                                 <p class="org-text20 text-[15px]">{{ $detailName }} sale del árbol y queda en «Sin asignar»; su equipo directo pasa a reportar a su jefe. No se borra ningún dato y después puedes volver a acomodarlo arrastrándolo.</p>
                                                 <button type="button" wire:click="removeSelectedUserFromChart" wire:loading.attr="disabled" wire:target="removeSelectedUserFromChart" class="{{ $detailPrimaryButton }} mt-[20px] w-full">Solo quitar del organigrama</button>
                                             </div>
-                                            {{-- Apartados comprimidos: cada módulo se despliega para elegir sus accesos. Sin líneas divisorias; solo el recuadro y 20px entre ellos. --}}
-                                            <div class="flex flex-col">
-                                            @foreach ($availableUserPermissions->groupBy(fn ($permission) => $permission->module ?: 'General')->sortKeysUsing(fn ($a, $b) => strcmp(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($a)), \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($b)))) as $module => $modulePermissions)
-                                                <div wire:key="permission-module-{{ $loop->index }}" x-data="{ count: 0, total: {{ $modulePermissions->count() }}, refresh() { this.count = this.$el.querySelectorAll('input[type=checkbox]:checked').length } }" x-init="refresh()" @change="refresh()" x-effect="$wire.userEffectivePermissionIds; $nextTick(() => refresh())" class="org-pick-box mt-[20px] overflow-hidden">
-                                                    <button type="button" @click="openModule = openModule === {{ $loop->index }} ? null : {{ $loop->index }}" :aria-expanded="openModule === {{ $loop->index }}" class="org-module-toggle focus:outline-none focus:ring-0">
-                                                        <span class="min-w-0 flex-1 truncate">{{ $module }}</span>
-                                                        <span class="org-module-count"><span x-text="count"></span><span>de</span><span x-text="total"></span></span>
-                                                        <svg class="org-module-chevron h-5 w-5 shrink-0" :class="openModule === {{ $loop->index }} ? 'is-open' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
-                                                    </button>
-                                                    <div x-show="openModule === {{ $loop->index }}" x-cloak>
-                                                        @foreach ($modulePermissions as $permission)
-                                                            <label wire:key="user-permission-{{ $permission->id }}" class="access-permission-row org-pick-row flex cursor-pointer items-center gap-[20px]">
-                                                                <input type="checkbox" value="{{ $permission->id }}" wire:model="userEffectivePermissionIds" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0">
-                                                                <span class="org-pick-text">
-                                                                    <span class="org-pick-name">{{ $permission->name }}</span>
-                                                                    @if ($permission->description)<span class="org-pick-mail">{{ $permission->description }}</span>@endif
-                                                                </span>
-                                                            </label>
-                                                        @endforeach
-                                                    </div>
-                                                </div>
-                                            @endforeach
+                                            <div class="mt-[20px]">
+                                                <h2 class="admin-section-title org-title15">¿Estás seguro de eliminar este usuario?</h2>
+                                                <p class="org-text20 text-[15px] text-black">Esta acción es irreversible y eliminará permanentemente al usuario del sistema. Su equipo directo pasará a reportar a su jefe.</p>
+                                                <p class="org-text20 org-after-label text-[15px] text-black">Para confirmar, escribe el nombre completo del usuario: <span class="text-red-700">{{ $detailName }}</span></p>
+                                                <label for="delete-user-confirmation" class="org-delete-label {{ $detailLabel }}">Nombre completo</label>
+                                                <input id="delete-user-confirmation" type="text" autocomplete="off" wire:model="deleteConfirmationName" @keydown.enter.prevent="$wire.deleteSelectedUser()" class="{{ $detailInput }}" placeholder="Nombre completo del usuario">
                                             </div>
-                                        @endif
-                                    </section>
-                                    @endif
-
-                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
-                                        <h2 class="admin-section-title mb-[20px]">Contraseña</h2>
-                                        <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
-                                            <div class="min-w-0">
-                                                <label for="edit-password" class="{{ $detailLabel }}">{{ $isCreatingUser ? 'Contraseña' : 'Nueva contraseña (opcional)' }}</label>
-                                                <input id="edit-password" type="password" autocomplete="new-password" class="{{ $detailInput }}" wire:model="userForm.password">
-                                                <x-input-error for="userForm.password" class="mt-[20px] text-[15px] leading-[20px]" />
-                                            </div>
-                                            <div class="min-w-0">
-                                                <label for="edit-password-confirmation" class="{{ $detailLabel }}">Confirmar contraseña</label>
-                                                <input id="edit-password-confirmation" type="password" autocomplete="new-password" class="{{ $detailInput }}" wire:model="userForm.password_confirmation">
-                                                <x-input-error for="userForm.password_confirmation" class="mt-[20px] text-[15px] leading-[20px]" />
-                                            </div>
-                                            @if ($isCreatingUser)
-                                                <div class="min-w-0 sm:col-span-2">
-                                                    <button type="button" wire:click="suggestUserPassword" class="{{ $detailSecondaryButton }}">Usar contraseña sugerida</button>
-                                                    <p class="org-help">Primer apellido + año + punto (por ejemplo, Ortiz{{ now()->year }}.). La persona puede cambiarla después en Mi cuenta.</p>
-                                                </div>
-                                            @endif
-                                        </div>
-                                    </section>
+                                        </section>
+                                    @endunless
                                 </div>
                             </div>
                         </div>
                         <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+                        <button type="button" :class="fadeBottom ? 'is-on' : ''" :tabindex="fadeBottom ? 0 : -1" :aria-hidden="! fadeBottom" @click="$el.parentElement.querySelector('[data-form-scroll]').scrollBy({ top: 250, behavior: 'smooth' })" class="org-scroll-hint focus:outline-none focus:ring-0" title="Hay más abajo" aria-label="Ver más abajo"><svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg></button>
                     </div>
 
                     {{-- Resumen de errores: siempre a la vista junto al botón, aunque el campo con el error esté más arriba en el formulario --}}
-                    @if ($errors->any())
+                    @php($saveErrors = collect($errors->getMessages())->except('deleteConfirmationName')->flatten()->unique())
+                    @if ($saveErrors->isNotEmpty())
                         <div class="flex-shrink-0 border-t border-zinc-200 bg-white px-[20px] pt-[20px]" role="alert">
                             <p class="text-red-700">No se pudo guardar. Revisa lo siguiente:</p>
                             <ul class="mt-[20px] flex flex-col gap-[20px]">
-                                @foreach (array_unique($errors->all()) as $message)
+                                @foreach ($saveErrors as $message)
                                     <li class="text-red-700">{{ $message }}</li>
                                 @endforeach
                             </ul>
@@ -2357,7 +2320,10 @@
                     {{-- Los dos botones, a la derecha y del mismo ancho --}}
                     <footer class="flex flex-shrink-0 justify-end gap-[20px] border-t border-zinc-200 bg-white p-[20px]">
                         <button type="button" wire:click="cancelEditingUser" class="{{ $detailSecondaryButton }} org-foot-btn">Cancelar</button>
-                        <button type="submit" wire:loading.attr="disabled" wire:target="saveSelectedUser" class="{{ $detailPrimaryButton }} org-foot-btn">
+                        @unless ($isCreatingUser)
+                            <button type="button" x-show="formSection === 'delete'" x-cloak wire:click="deleteSelectedUser" wire:loading.attr="disabled" wire:target="deleteSelectedUser" class="org-delete-btn org-foot-btn bg-red-600 inline-flex items-center justify-center text-[15px] focus:outline-none focus:ring-0">Eliminar</button>
+                        @endunless
+                        <button type="submit" x-show="formSection !== 'delete'" wire:loading.attr="disabled" wire:target="saveSelectedUser" class="{{ $detailPrimaryButton }} org-foot-btn">
                             <svg wire:loading wire:target="saveSelectedUser" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
@@ -2470,7 +2436,7 @@
                                 </div>
                             @elseif ($activeTab === 'eliminar')
                                 {{-- Lo más común es solo sacarlo del árbol: no se borra nada y su equipo pasa a su jefe --}}
-                                <div class="org-choice">
+                                <div>
                                     <h2 class="admin-section-title mb-[20px]">Solo quitar del organigrama</h2>
                                     <p class="-mt-[7.5px] -mb-[7.5px] text-[15px]">{{ $detailName }} sale del árbol y queda en «Sin asignar»; su equipo directo pasa a reportar a su jefe. No se borra ningún dato y después puedes volver a acomodarlo arrastrándolo.</p>
                                     <button type="button" wire:click="removeSelectedUserFromChart" wire:loading.attr="disabled" wire:target="removeSelectedUserFromChart" class="{{ $detailPrimaryButton }} mt-[20px] w-full">Solo quitar del organigrama</button>
