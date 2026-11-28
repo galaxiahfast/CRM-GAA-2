@@ -2109,18 +2109,112 @@
                                         </div>
                                     </section>
 
-                                    <section x-show="formSection === 'hierarchy'" style="--admin-form-gap: 20px;">
+                                    @if ($canManagePermissions)
+                                    <section x-show="formSection === 'access'" x-data="{ openModule: null }" style="--admin-form-gap: 20px;">
+                                        <h2 class="admin-section-title org-title15">Accesos individuales</h2>
+                                        @if ((int) $selectedUserId === (int) auth()->id())
+                                            <p class="org-help !mt-0">Por seguridad no puedes modificar tus propios accesos desde esta ficha.</p>
+                                        @else
+                                            <p class="org-text20 text-[15px] text-zinc-500">Aquí aparecen todos los apartados disponibles para Administradores y Becarios. Marca solamente los que podrá ver esta persona.</p>
+                                            {{-- Dos desplegables: «Selección» (qué accesos quedan marcados) y «Vista» (mostrar u ocultar las carpetas). --}}
+                                            <div class="mt-[20px] grid grid-cols-2 gap-[20px]">
+                                                <div class="org-access-actions relative" x-data="{ menu: false }" @click.outside="menu = false" @keydown.escape.stop="menu = false">
+                                                    <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="menu" class="{{ $detailInput }} org-access-actions-btn focus:outline-none focus:ring-0">
+                                                        <span class="min-w-0 flex-1 truncate text-left">Selección</span>
+                                                        <svg class="h-5 w-5 shrink-0 transition-transform duration-200" :class="menu ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+                                                    </button>
+                                                    <div x-show="menu" x-cloak x-transition.opacity.duration.150ms class="org-filter-menu org-access-actions-menu" role="menu">
+                                                        <button type="button" role="menuitem" @click="menu = false; $wire.restoreSavedUserPermissions()" class="org-filter-option focus:outline-none"><span>Restablecer como estaba</span></button>
+                                                        <button type="button" role="menuitem" @click="menu = false; $wire.restoreUserRolePermissions()" class="org-filter-option focus:outline-none"><span>Usar el paquete del rol</span></button>
+                                                        <button type="button" role="menuitem" @click="menu = false; $wire.selectAllUserPermissions()" class="org-filter-option focus:outline-none"><span>Seleccionar todo</span></button>
+                                                        <button type="button" role="menuitem" @click="menu = false; $wire.clearUserPermissions()" class="org-filter-option focus:outline-none"><span>Quitar todo</span></button>
+                                                    </div>
+                                                </div>
+                                                <div class="org-access-actions relative" x-data="{ menu: false }" @click.outside="menu = false" @keydown.escape.stop="menu = false">
+                                                    <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="menu" class="{{ $detailInput }} org-access-actions-btn focus:outline-none focus:ring-0">
+                                                        <span class="min-w-0 flex-1 truncate text-left">Vista</span>
+                                                        <svg class="h-5 w-5 shrink-0 transition-transform duration-200" :class="menu ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+                                                    </button>
+                                                    <div x-show="menu" x-cloak x-transition.opacity.duration.150ms class="org-filter-menu org-access-actions-menu" role="menu">
+                                                        <button type="button" role="menuitem" @click="menu = false; $dispatch('org-tree-expand', true)" class="org-filter-option focus:outline-none"><span>Mostrar todo</span></button>
+                                                        <button type="button" role="menuitem" @click="menu = false; $dispatch('org-tree-expand', false)" class="org-filter-option focus:outline-none"><span>Ocultar todo</span></button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            {{-- Accesos como un directorio: «Todos los apartados» contiene una carpeta por módulo y cada carpeta sus apartados. Cada carpeta se muestra u oculta con su flecha y su casilla marca o quita todo lo que contiene. --}}
+                                            @php($permissionModules = $availableUserPermissions->groupBy(fn ($permission) => $permission->module ?: 'General')->sortKeysUsing(fn ($a, $b) => strcmp(\Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($a)), \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($b)))))
+                                            <div class="org-tree mt-[20px]" x-data="{ rootOpen: true, open: {}, count: 0, total: {{ $availableUserPermissions->count() }}, refresh() { this.count = this.$el.querySelectorAll('input[data-permission]:checked').length }, setAll(value) { this.rootOpen = true; const next = {}; this.$el.querySelectorAll('[data-module-index]').forEach((el) => next[el.dataset.moduleIndex] = value); this.open = next } }" @org-tree-expand.window="setAll($event.detail)" x-init="refresh()" @change="refresh()" x-effect="$wire.userEffectivePermissionIds; $nextTick(() => refresh())">
+                                                <div class="org-tree-row org-tree-root">
+                                                    <button type="button" @click="rootOpen = ! rootOpen" :aria-expanded="rootOpen" class="org-tree-toggle focus:outline-none focus:ring-0" aria-label="Mostrar u ocultar todos los apartados"><svg class="org-tree-chevron" :class="rootOpen ? 'is-open' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6" /></svg></button>
+                                                    <input type="checkbox" :checked="total > 0 && count === total" @click.prevent="count === total ? $wire.clearUserPermissions() : $wire.selectAllUserPermissions()" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0" aria-label="Marcar o quitar todos los apartados">
+                                                    <svg class="org-tree-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.379a1.5 1.5 0 0 1 1.06.44L11.5 8h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10Z" /></svg>
+                                                    <span class="org-tree-label">Todos los apartados</span>
+                                                    <span class="org-module-count"><span x-text="count"></span><span>de</span><span x-text="total"></span></span>
+                                                </div>
+                                                <div x-show="rootOpen" class="org-tree-children">
+                                                    @foreach ($permissionModules as $module => $modulePermissions)
+                                                        <div wire:key="permission-module-{{ $loop->index }}" data-module-index="{{ $loop->index }}" class="org-tree-node" x-data="{ mCount: 0, mTotal: {{ $modulePermissions->count() }}, ids: @js($modulePermissions->pluck('id')->map(fn ($id) => (int) $id)->values()), mRefresh() { this.mCount = this.$el.querySelectorAll('input[data-permission]:checked').length } }" x-init="mRefresh()" @change="mRefresh()" x-effect="$wire.userEffectivePermissionIds; $nextTick(() => mRefresh())">
+                                                            <div class="org-tree-row">
+                                                                <button type="button" @click="open[{{ $loop->index }}] = ! open[{{ $loop->index }}]" :aria-expanded="!! open[{{ $loop->index }}]" class="org-tree-toggle focus:outline-none focus:ring-0" aria-label="Mostrar u ocultar {{ $module }}"><svg class="org-tree-chevron" :class="open[{{ $loop->index }}] ? 'is-open' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6" /></svg></button>
+                                                                <input type="checkbox" :checked="mCount === mTotal" @click.prevent="$wire.toggleUserPermissionGroup(ids, mCount !== mTotal)" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0" aria-label="Marcar o quitar todo {{ $module }}">
+                                                                <svg class="org-tree-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.379a1.5 1.5 0 0 1 1.06.44L11.5 8h8A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5v-10Z" /></svg>
+                                                                <span class="org-tree-label">{{ $module }}</span>
+                                                                <span class="org-module-count"><span x-text="mCount"></span><span>de</span><span x-text="mTotal"></span></span>
+                                                            </div>
+                                                            <div x-show="open[{{ $loop->index }}]" x-cloak class="org-tree-children">
+                                                                @foreach ($modulePermissions as $permission)
+                                                                    <label wire:key="user-permission-{{ $permission->id }}" class="org-tree-row org-tree-leaf access-permission-row">
+                                                                        <input type="checkbox" data-permission value="{{ $permission->id }}" wire:model="userEffectivePermissionIds" class="h-4 w-4 shrink-0 focus:outline-none focus:ring-0">
+                                                                        <svg class="org-tree-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3.5h6.5L18 8v12.5H7v-17Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 3.5V8H18" /></svg>
+                                                                        <span class="org-pick-text">
+                                                                            <span class="org-pick-name">{{ $permission->name }}</span>
+                                                                            @if ($permission->description)<span class="org-pick-mail">{{ $permission->description }}</span>@endif
+                                                                        </span>
+                                                                    </label>
+                                                                @endforeach
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+                                        @endif
+                                    </section>
+                                    @endif
+
+                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
+                                        <h2 class="admin-section-title mb-[20px]">Contraseña</h2>
+                                        <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
+                                            <div class="min-w-0">
+                                                <label for="edit-password" class="{{ $detailLabel }}">{{ $isCreatingUser ? 'Contraseña' : 'Nueva contraseña (opcional)' }}</label>
+                                                <input id="edit-password" type="password" autocomplete="new-password" class="{{ $detailInput }}" wire:model="userForm.password">
+                                                <x-input-error for="userForm.password" class="mt-[20px] text-[15px] leading-[20px]" />
+                                            </div>
+                                            <div class="min-w-0">
+                                                <label for="edit-password-confirmation" class="{{ $detailLabel }}">Confirmar contraseña</label>
+                                                <input id="edit-password-confirmation" type="password" autocomplete="new-password" class="{{ $detailInput }}" wire:model="userForm.password_confirmation">
+                                                <x-input-error for="userForm.password_confirmation" class="mt-[20px] text-[15px] leading-[20px]" />
+                                            </div>
+                                            @if ($isCreatingUser)
+                                                <div class="min-w-0 sm:col-span-2">
+                                                    <button type="button" wire:click="suggestUserPassword" class="{{ $detailSecondaryButton }}">Usar contraseña sugerida</button>
+                                                    <p class="org-help">Primer apellido + año + punto (por ejemplo, Ortiz{{ now()->year }}.). La persona puede cambiarla después en Mi cuenta.</p>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    </section>
+
+                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Jerarquía del despacho</h2>
                                         @php($supSelected = array_map('intval', (array) ($userForm['superior_ids'] ?? [])))
                                         @php($subSelected = array_map('intval', (array) ($userForm['subordinate_ids'] ?? [])))
                                         @php($supMarked = $superiorCandidates->whereIn('id', $supSelected)->count())
                                         @php($subMarked = $subordinateCandidates->whereIn('id', $subSelected)->count())
                                         <div class="flex flex-col gap-[20px]">
-                                            <div class="min-w-0" x-data="{ q: '', f: 'all', menu: false, empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-superiors > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; f; check()">
+                                            <div class="min-w-0" x-data="{ q: '', f: 'all', menu: false, open: false, empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-superiors > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; f; check()">
                                                 <span id="edit-superiors-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Jefe directo</span>
                                                 <p class="org-help org-text20 org-after-label">Marca a una sola persona; vuelve a marcarla para quitarla. Debe estar asignada al organigrama.</p>
-                                                <div class="org-search-filter relative" @click.outside="menu = false" @keydown.escape.stop="menu = false">
-                                                    <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
+                                                <div class="org-search-filter relative" @click.outside="menu = false; open = false" @keydown.escape.stop="menu = false; open = false">
+                                                    <input type="search" x-model="q" @input="open = true; check()" @focus="open = true" @click="open = true" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
                                                     <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="listbox" class="org-filter-btn focus:outline-none focus:ring-0" title="Filtrar la lista" aria-label="Filtrar la lista">
                                                         <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></svg>
                                                     </button>
@@ -2129,8 +2223,7 @@
                                                         <button type="button" role="option" :aria-selected="f === 'on'" @click="f = 'on'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Marcados ({{ $supMarked }})</span><svg x-show="f === 'on'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                                         <button type="button" role="option" :aria-selected="f === 'off'" @click="f = 'off'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Sin marcar ({{ $superiorCandidates->count() - $supMarked }})</span><svg x-show="f === 'off'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                                     </div>
-                                                </div>
-                                                <div x-data="backupOverlayScroll()" x-effect="q; f; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
+                                                <div x-data="backupOverlayScroll()" x-effect="q; f; $nextTick(() => update())" x-show="open" x-cloak x-transition.opacity.duration.150ms class="org-pick-box org-pick-drop overflow-hidden">
                                                     <div id="edit-superiors" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-superiors-label">
                                                         @forelse ($superiorCandidates as $superiorCandidate)
                                                             <div wire:key="superior-candidate-{{ $superiorCandidate->id }}" x-show="(!q || @js(mb_strtolower(trim($superiorCandidate->name.' '.$superiorCandidate->last_name).' '.$superiorCandidate->email)).includes(q.toLowerCase().trim())) && (f === 'all' || (f === 'on') === @js(in_array((int) $superiorCandidate->id, $supSelected, true)))">
@@ -2146,14 +2239,16 @@
                                                     </div>
                                                     <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                                                 </div>
+                                                </div>
+                                                <p x-show="! open" class="org-help org-pick-summary">@php($marked = $superiorCandidates->whereIn('id', $supSelected)->map(fn ($u) => trim($u->name.' '.$u->last_name)))@if ($marked->isEmpty())Nadie marcado.@else Marcados: {{ $marked->join(', ') }}@endif</p>
                                                 <x-input-error for="userForm.superior_ids" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
 
-                                            <div class="min-w-0" x-data="{ q: '', f: 'all', menu: false, empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-subordinates > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; f; check()">
+                                            <div class="min-w-0" x-data="{ q: '', f: 'all', menu: false, open: false, empty: false, check() { setTimeout(() => { const rows = [...this.$el.querySelectorAll('#edit-subordinates > div')]; this.empty = rows.length > 0 && ! rows.some((row) => row.style.display !== 'none'); }, 30); } }" x-effect="q; f; check()">
                                                 <span id="edit-subordinates-label" class="{{ $detailLabel }}" style="line-height: 15px !important;">Subordinados directos</span>
                                                 <p class="org-help org-text20 org-after-label">Solo aparecen personas sin jefe o que ya te reportan directamente.</p>
-                                                <div class="org-search-filter relative" @click.outside="menu = false" @keydown.escape.stop="menu = false">
-                                                    <input type="search" x-model="q" @input="check()" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
+                                                <div class="org-search-filter relative" @click.outside="menu = false; open = false" @keydown.escape.stop="menu = false; open = false">
+                                                    <input type="search" x-model="q" @input="open = true; check()" @focus="open = true" @click="open = true" placeholder="Buscar por nombre o correo…" aria-label="Buscar persona" class="{{ $detailInput }} org-search-filter-input">
                                                     <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="listbox" class="org-filter-btn focus:outline-none focus:ring-0" title="Filtrar la lista" aria-label="Filtrar la lista">
                                                         <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></svg>
                                                     </button>
@@ -2162,8 +2257,7 @@
                                                         <button type="button" role="option" :aria-selected="f === 'on'" @click="f = 'on'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Marcados ({{ $subMarked }})</span><svg x-show="f === 'on'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                                         <button type="button" role="option" :aria-selected="f === 'off'" @click="f = 'off'; menu = false; check()" class="org-filter-option focus:outline-none"><span>Sin marcar ({{ $subordinateCandidates->count() - $subMarked }})</span><svg x-show="f === 'off'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                                     </div>
-                                                </div>
-                                                <div x-data="backupOverlayScroll()" x-effect="q; f; $nextTick(() => update())" class="org-pick-box relative mt-[20px] overflow-hidden">
+                                                <div x-data="backupOverlayScroll()" x-effect="q; f; $nextTick(() => update())" x-show="open" x-cloak x-transition.opacity.duration.150ms class="org-pick-box org-pick-drop overflow-hidden">
                                                     <div id="edit-subordinates" x-ref="scroller" @scroll="update()" @mouseenter="update()" class="hierarchy-selection-list administration-form-scrollbar block w-full text-[15px]" role="group" aria-labelledby="edit-subordinates-label">
                                                         @forelse ($subordinateCandidates as $subordinateCandidate)
                                                             <div wire:key="subordinate-candidate-{{ $subordinateCandidate->id }}" x-show="(!q || @js(mb_strtolower(trim($subordinateCandidate->name.' '.$subordinateCandidate->last_name).' '.$subordinateCandidate->email)).includes(q.toLowerCase().trim())) && (f === 'all' || (f === 'on') === @js(in_array((int) $subordinateCandidate->id, $subSelected, true)))">
@@ -2179,22 +2273,20 @@
                                                     </div>
                                                     <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                                                 </div>
+                                                </div>
+                                                <p x-show="! open" class="org-help org-pick-summary">@php($marked = $subordinateCandidates->whereIn('id', $subSelected)->map(fn ($u) => trim($u->name.' '.$u->last_name)))@if ($marked->isEmpty())Nadie marcado.@else Marcados: {{ $marked->join(', ') }}@endif</p>
                                                 <x-input-error for="userForm.subordinate_ids" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                         </div>
                                     </section>
 
-                                    @if ($canManagePermissions)
-                                    <section x-show="formSection === 'access'" x-data="{ openModule: null }" style="--admin-form-gap: 20px;">
-                                        <h2 class="admin-section-title org-title15">Accesos individuales</h2>
-                                        @if ((int) $selectedUserId === (int) auth()->id())
-                                            <p class="org-help !mt-0">Por seguridad no puedes modificar tus propios accesos desde esta ficha.</p>
-                                        @else
-                                            <p class="org-text20 text-[15px] text-zinc-500">Aquí aparecen todos los apartados disponibles para Administradores y Becarios. Marca solamente los que podrá ver esta persona.</p>
-                                            <div class="mt-[20px] grid grid-cols-1 gap-[20px] sm:grid-cols-3">
-                                                <button type="button" wire:click="restoreUserRolePermissions" class="{{ $detailSecondaryButton }}">Usar paquete rol</button>
-                                                <button type="button" wire:click="selectAllUserPermissions" class="{{ $detailSecondaryButton }}">Marcar todos</button>
-                                                <button type="button" wire:click="clearUserPermissions" class="{{ $detailSecondaryButton }}">Quitar todos</button>
+                                    @unless ($isCreatingUser)
+                                        {{-- Última pestaña: quitar del organigrama (no borra nada) o eliminar a la persona escribiendo su nombre completo. --}}
+                                        <section x-show="formSection === 'delete'" x-cloak style="--admin-form-gap: 20px;">
+                                            <div>
+                                                <h2 class="admin-section-title org-title15">Solo quitar del organigrama</h2>
+                                                <p class="org-text20 text-[15px]">{{ $detailName }} sale del árbol y queda en «Sin asignar»; su equipo directo pasa a reportar a su jefe. No se borra ningún dato y después puedes volver a acomodarlo arrastrándolo.</p>
+                                                <button type="button" wire:click="removeSelectedUserFromChart" wire:loading.attr="disabled" wire:target="removeSelectedUserFromChart" class="{{ $detailPrimaryButton }} mt-[20px] w-full">Solo quitar del organigrama</button>
                                             </div>
                                             {{-- Apartados comprimidos: cada módulo se despliega para elegir sus accesos. Sin líneas divisorias; solo el recuadro y 20px entre ellos. --}}
                                             <div class="flex flex-col">
