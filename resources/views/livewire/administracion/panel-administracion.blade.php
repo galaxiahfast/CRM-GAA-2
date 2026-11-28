@@ -454,8 +454,8 @@
         button.org-option:hover { background: var(--panel-subtle); }
         /* El elegido se señala en azul: en áreas la elegida (por defecto «Todas las áreas") y en el buscador la persona que
            se está viendo (por defecto la que encabeza el árbol) */
-        .org-option[aria-selected="true"], #search-results > .org-row.is-selected .org-row-name { color: #1A3A6B !important; font-weight: 600 !important; }
-        html.module-dark-theme :is(.org-option[aria-selected="true"], #search-results > .org-row.is-selected .org-row-name) { color: #60a5fa !important; }
+        .org-option[aria-selected="true"], #search-results > .org-row.is-selected .org-row-name { color: var(--panel-text) !important; font-weight: 600 !important; }
+        html.module-dark-theme :is(.org-option[aria-selected="true"], #search-results > .org-row.is-selected .org-row-name) { color: var(--panel-text) !important; }
         /* El indicador de scroll queda dentro de las esquinas redondeadas (5px del borde, 18px arriba y abajo) */
         .org-thumb { right: 0 !important; }
         /* Con la lista de búsqueda cerrada su indicador de scroll nunca se ve (no se queda flotando junto al campo) */
