@@ -329,8 +329,10 @@
     html.module-dark-theme #main-content :is([data-administration-modal], .org-user-modal) [role="listbox"] [role="option"]:is(:hover, :focus) {
         background-color: #131316 !important;
     }
-    :is([data-administration-modal], .org-user-modal) [role="listbox"] [role="option"][aria-selected="true"] { color: #1A3A6B !important; }
-    html.module-dark-theme #main-content :is([data-administration-modal], .org-user-modal) [role="listbox"] [role="option"][aria-selected="true"] { color: #6aa9ff !important; }
+    :is([data-administration-modal], .org-user-modal) [role="listbox"] [role="option"][aria-selected="true"] { color: var(--panel-text, #000) !important; font-weight: 600 !important; }
+    html.module-dark-theme #main-content :is([data-administration-modal], .org-user-modal) [role="listbox"] [role="option"][aria-selected="true"] { color: var(--panel-text, #fff) !important; }
+    /* Las listas de los selectores con buscador se dibujan fuera de la ventana (en el body): la opción elegida también va en negritas y sin azul. */
+    .admin-picker-results [role="option"][aria-selected="true"] { color: var(--panel-text, #000) !important; font-weight: 600 !important; }
 
     /* Los títulos de sección usan el color del texto en cada tema. */
     .admin-section-title,

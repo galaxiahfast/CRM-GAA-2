@@ -122,7 +122,7 @@
     </button>
 
     <template x-teleport="body">
-        <div id="{{ $pickerResultsId }}" x-ref="results" x-cloak x-show="open" :style="dropdownStyle" data-panel class="panel-border overflow-hidden rounded-xl border" role="listbox">
+        <div id="{{ $pickerResultsId }}" x-ref="results" x-cloak x-show="open" :style="dropdownStyle" data-panel class="admin-picker-results panel-border overflow-hidden rounded-xl border" role="listbox">
             <div x-data="backupOverlayScroll()" x-effect="open; filteredOptions.length; $nextTick(() => update())" class="relative">
                 <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar overflow-y-auto overscroll-contain" style="max-height: var(--picker-max, 16rem);">
                     @if ($clearLabel)
