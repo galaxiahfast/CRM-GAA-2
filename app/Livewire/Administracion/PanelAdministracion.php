@@ -70,10 +70,16 @@ class PanelAdministracion extends Component
     /** Apartados que la persona podrá ver al guardar (la UI los presenta como una sola lista de casillas). */
     public array $userEffectivePermissionIds = [];
 
+    /** Accesos tal como estaban guardados al abrir la ficha (para «Restablecer»). */
+    public array $userSavedPermissionIds = [];
+
     /** Apartados incluidos por el rol actual; sirve para restaurar el paquete con un botón. */
     public array $userRolePermissionIds = [];
 
     public string $deleteConfirmationName = '';
+
+    /** Pestaña abierta en la ficha al editar: data, hierarchy, clock, access o delete (la última, para eliminar). */
+    public string $userFormSection = 'data';
 
     public string $activeTab = 'datos';
 
@@ -185,10 +191,10 @@ class PanelAdministracion extends Component
             return;
         }
         $this->selectUser($userId);
-        if ($tab === 'editar') {
-            $this->beginEditingUser();
-        } else {
-            $this->activeTab = 'eliminar';
+        $this->beginEditingUser();
+        // Eliminar ya no es una ventana aparte: es la última pestaña de la ficha.
+        if ($tab === 'eliminar') {
+            $this->userFormSection = 'delete';
         }
     }
 
@@ -1071,6 +1077,7 @@ class PanelAdministracion extends Component
             }
         }
         $this->userEffectivePermissionIds = array_map('intval', array_keys($effective));
+        $this->userSavedPermissionIds = $this->userEffectivePermissionIds;
         $this->isCreatingUser = false;
         $this->userPickerAction = null;
         $this->selectedUserDetails = [
@@ -1181,7 +1188,8 @@ class PanelAdministracion extends Component
     public function requestDeleteUser(int $userId): void
     {
         $this->selectUser($userId);
-        $this->activeTab = 'eliminar';
+        $this->beginEditingUser();
+        $this->userFormSection = 'delete';
     }
 
     /** Compatibilidad con los nodos ya renderizados en caché. */
@@ -1195,6 +1203,8 @@ class PanelAdministracion extends Component
         abort_unless($this->selectedUserId, 404);
         $this->ensureOrganizationAdministrator();
         $this->isEditingUser = true;
+        $this->userFormSection = 'data';
+        $this->deleteConfirmationName = '';
     }
 
     public function cancelEditingUser(): void
@@ -1228,6 +1238,21 @@ class PanelAdministracion extends Component
     public function clearUserPermissions(): void
     {
         $this->userEffectivePermissionIds = [];
+    }
+
+    /** «Restablecer»: vuelve a los accesos que la persona tenía guardados al abrir la ficha. */
+    public function restoreSavedUserPermissions(): void
+    {
+        $this->userEffectivePermissionIds = $this->userSavedPermissionIds;
+    }
+
+    /** Casilla de una carpeta del árbol de accesos: marca o quita todos los apartados que contiene. */
+    public function toggleUserPermissionGroup(array $permissionIds, bool $checked): void
+    {
+        $group = AccessPermission::query()->active()->whereIn('id', array_map('intval', $permissionIds))->pluck('id')->map(fn ($id): int => (int) $id);
+        $current = collect($this->userEffectivePermissionIds)->map(fn ($id): int => (int) $id);
+
+        $this->userEffectivePermissionIds = ($checked ? $current->merge($group) : $current->diff($group))->unique()->values()->all();
     }
 
     public function updatedUserFormJobPositionId($positionId): void
@@ -1342,8 +1367,8 @@ class PanelAdministracion extends Component
             'userForm.food_allowance' => ['nullable', 'numeric', 'min:0'],
             'userForm.is_auxiliar' => ['boolean'],
             'userForm.is_hourly_position' => ['boolean'],
-            // Al crear, la contraseña es obligatoria; al editar, solo si se quiere cambiar
-            'userForm.password' => [$creating ? 'required' : 'nullable', 'string', 'min:8', 'confirmed'],
+            // Al crear, la contraseña es obligatoria; al editar, solo si se quiere cambiar. Sin largo mínimo ni máximo.
+            'userForm.password' => [$creating ? 'required' : 'nullable', 'string', 'confirmed'],
             'userForm.superior_ids' => ['nullable', 'array', 'max:1'],
             'userForm.superior_ids.*' => [
                 'integer',
@@ -1487,6 +1512,7 @@ class PanelAdministracion extends Component
         $this->isCreatingUser = false;
         $this->userPickerAction = null;
         $this->deleteConfirmationName = '';
+        $this->userFormSection = 'data';
         $this->activeTab = 'datos';
     }
 
