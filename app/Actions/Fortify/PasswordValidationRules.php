@@ -2,8 +2,6 @@
 
 namespace App\Actions\Fortify;
 
-use Illuminate\Validation\Rules\Password;
-
 trait PasswordValidationRules
 {
     /**
@@ -13,6 +11,7 @@ trait PasswordValidationRules
      */
     protected function passwordRules(): array
     {
-        return ['required', 'string', Password::default(), 'confirmed'];
+        // Sin largo mínimo ni máximo: solo que no esté vacía.
+        return ['required', 'string', 'confirmed'];
     }
 }

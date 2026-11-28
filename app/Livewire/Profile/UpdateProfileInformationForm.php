@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\UpdatesUserProfileInformation;
 use Laravel\Jetstream\Contracts\DeletesUsers;
 use Laravel\Jetstream\Http\Livewire\UpdateProfileInformationForm as JetstreamUpdateProfileInformationForm;
@@ -172,7 +171,7 @@ class UpdateProfileInformationForm extends JetstreamUpdateProfileInformationForm
         if ($changingPassword) {
             $rules += [
                 'currentPassword' => ['required', 'current_password:web'],
-                'newPassword' => ['required', Password::defaults(), 'same:newPasswordConfirmation'],
+                'newPassword' => ['required', 'string', 'same:newPasswordConfirmation'],
                 'newPasswordConfirmation' => ['required'],
             ];
         }
