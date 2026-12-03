@@ -79,11 +79,20 @@ class CustomerDeclarationsListTest extends TestCase
         $this->assertSame(1, $months[0]['missing']);
         $this->assertSame('storage/app/public/'.$march->file_path, $months[1]['files'][0]['server_path']);
 
+        // En la página solo van los 12 meses; los archivos aparecen en el panel del mes
         $component->assertSee('Declaraciones cargadas')
             ->assertSee('3 archivos')
+            ->assertDontSee('storage/app/public/'.$march->file_path)
+            ->call('openDeclarations', 3)
+            ->assertSet('declarationsMonth', 3)
             ->assertSee('storage/app/public/'.$march->file_path)
             ->assertSee('por '.$this->user->fresh()->name)
-            ->assertSee('No está en el servidor');
+            ->call('openDeclarations', 5)
+            ->assertSee('No está en el servidor')
+            ->call('openDeclarations', 11)
+            ->assertSee('Aún no hay PDF cargados')
+            ->call('closeDeclarations')
+            ->assertSet('declarationsMonth', null);
     }
 
     public function test_replacing_keeps_the_record_and_swaps_the_file(): void

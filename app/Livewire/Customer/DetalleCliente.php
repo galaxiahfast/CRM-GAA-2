@@ -744,6 +744,21 @@ class DetalleCliente extends GestionClientes
             ->all();
     }
 
+    /** Mes cuyo panel lateral de PDF cargados está abierto (null = cerrado). */
+    public ?int $declarationsMonth = null;
+
+    public function openDeclarations(int $month): void
+    {
+        if ($month >= 1 && $month <= 12) {
+            $this->declarationsMonth = $month;
+        }
+    }
+
+    public function closeDeclarations(): void
+    {
+        $this->declarationsMonth = null;
+    }
+
     /** «Agregar»: pasa al mes elegido y baja a «Documentos del cliente», donde se suben los PDF de ese mes. */
     public function addDeclarationInMonth(int $month): void
     {
@@ -751,6 +766,7 @@ class DetalleCliente extends GestionClientes
             return;
         }
 
+        $this->declarationsMonth = null;
         $this->selectedMonth = $month;
         $this->updatedSelectedMonth();
         $this->dispatch('cd-scroll-to-docs');
