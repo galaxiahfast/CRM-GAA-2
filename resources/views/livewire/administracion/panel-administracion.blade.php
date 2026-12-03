@@ -2016,7 +2016,7 @@
                 </div>
             @elseif ($isEditingUser)
                 {{-- ===== FORMULARIO (crear y editar) ===== --}}
-                <form wire:submit="saveSelectedUser" x-data="{ formSection: $wire.entangle('userFormSection'), deleteMode: 'remove', fadeTop: false, fadeBottom: false }" x-effect="formSection; $nextTick(() => setTimeout(() => { const sc = $el.querySelector('[data-form-scroll]'); if (sc) { fadeTop = sc.scrollTop > 2; fadeBottom = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 20; } }, 60))" :data-fade-top="fadeTop" :data-fade-bottom="fadeBottom" :data-section="formSection" class="flex min-h-0 flex-1 flex-col">
+                <form wire:submit="saveSelectedUser" novalidate x-data="{ formSection: $wire.entangle('userFormSection'), deleteMode: 'remove', fadeTop: false, fadeBottom: false }" x-effect="formSection; $nextTick(() => setTimeout(() => { const sc = $el.querySelector('[data-form-scroll]'); if (sc) { fadeTop = sc.scrollTop > 2; fadeBottom = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 20; } }, 60))" :data-fade-top="fadeTop" :data-fade-bottom="fadeBottom" :data-section="formSection" class="flex min-h-0 flex-1 flex-col">
                     <nav class="grid shrink-0 grid-cols-2 gap-[20px] border-b border-zinc-200 bg-white p-[20px]" aria-label="Secciones del formulario">
                         <button type="button" @click="formSection = 'data'" :class="formSection === 'data' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Información</button>
                         <button type="button" @click="formSection = 'clock'" :class="formSection === 'clock' ? 'border-black bg-black text-white' : 'border-zinc-300 bg-white text-black hover:bg-zinc-100'" class="h-[50px] rounded-xl border px-[20px] text-[15px] leading-none focus:outline-none focus:ring-0">Checador</button>
@@ -2060,6 +2060,51 @@
                                                 <label for="edit-gender" class="{{ $detailLabel }}">Sexo · opcional</label>
                                                 <x-administration-search-picker style="margin-top: 20px;" input-id="edit-gender" model="userForm.gender" :selected="$userForm['gender'] ?? ''" :items="[['id' => '', 'label' => 'Sin especificar'], ['id' => 'hombre', 'label' => 'Hombre'], ['id' => 'mujer', 'label' => 'Mujer']]" placeholder="Sin especificar" />
                                                 <x-input-error for="userForm.gender" class="mt-[20px] text-[15px] leading-[20px]" />
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
+                                        <h2 class="admin-section-title mb-[20px]">Perfil público</h2>
+                                        <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
+                                            @foreach ([
+                                                ['model' => 'userPhoto', 'remove' => 'removeUserPhoto', 'label' => 'Foto · opcional', 'noun' => 'foto', 'current' => ($selectedUserDetails['has_photo'] ?? false) ? ($selectedUserDetails['photo'] ?? null) : null, 'file' => $userPhoto, 'removing' => $removeUserPhoto, 'help' => 'JPG o PNG de hasta 1 MB.', 'shape' => 'h-[80px] w-[80px] rounded-full'],
+                                                ['model' => 'userCover', 'remove' => 'removeUserCover', 'label' => 'Portada · opcional', 'noun' => 'portada', 'current' => $selectedUserDetails['cover'] ?? null, 'file' => $userCover, 'removing' => $removeUserCover, 'help' => 'JPG o PNG de hasta 3 MB.', 'shape' => 'h-[80px] w-full rounded-xl'],
+                                            ] as $image)
+                                                @php($preview = $image['file'] && $image['file']->isPreviewable() ? $image['file']->temporaryUrl() : ($image['removing'] ? null : $image['current']))
+                                                <div class="min-w-0" wire:key="admin-{{ $image['model'] }}">
+                                                    <span class="{{ $detailLabel }}">{{ $image['label'] }}</span>
+                                                    @if ($preview)
+                                                        <img src="{{ $preview }}" alt="Vista de la {{ $image['noun'] }}" class="mt-[20px] border border-zinc-200 object-cover {{ $image['shape'] }}">
+                                                    @endif
+                                                    <div class="mt-[20px] flex flex-wrap gap-[20px]">
+                                                        <label class="{{ $detailSecondaryButton }} inline-flex cursor-pointer items-center justify-center">
+                                                            <span wire:loading.remove wire:target="{{ $image['model'] }}">{{ $preview ? 'Cambiar' : 'Subir' }} {{ $image['noun'] }}</span>
+                                                            <span wire:loading wire:target="{{ $image['model'] }}">Subiendo…</span>
+                                                            <input type="file" accept="image/png,image/jpeg" wire:model="{{ $image['model'] }}" x-on:change="$wire.set('{{ $image['remove'] }}', false, false)" class="sr-only">
+                                                        </label>
+                                                        @if ($preview)
+                                                            <button type="button" x-on:click="$wire.set('{{ $image['model'] }}', null, false); $wire.set('{{ $image['remove'] }}', true)" class="{{ $detailSecondaryButton }}">Quitar {{ $image['noun'] }}</button>
+                                                        @endif
+                                                    </div>
+                                                    <p class="org-help">{{ $image['removing'] && $image['current'] ? 'Se quitará al guardar.' : $image['help'] }}</p>
+                                                    <x-input-error :for="$image['model']" class="mt-[20px] text-[15px] leading-[20px]" />
+                                                </div>
+                                            @endforeach
+                                            <div class="min-w-0 sm:col-span-2">
+                                                <label for="edit-description" class="{{ $detailLabel }}">Descripción · opcional</label>
+                                                <textarea id="edit-description" rows="3" maxlength="500" class="{{ $detailInput }}" style="height: auto !important; min-height: 100px; padding-top: 15px !important; padding-bottom: 15px !important; line-height: 20px !important;" wire:model="userForm.profile_description"></textarea>
+                                                <x-input-error for="userForm.profile_description" class="mt-[20px] text-[15px] leading-[20px]" />
+                                            </div>
+                                            <div class="min-w-0">
+                                                <label for="edit-instagram" class="{{ $detailLabel }}">Instagram · opcional</label>
+                                                <input id="edit-instagram" type="url" placeholder="https://instagram.com/…" class="{{ $detailInput }}" wire:model="userForm.instagram_url">
+                                                <x-input-error for="userForm.instagram_url" class="mt-[20px] text-[15px] leading-[20px]" />
+                                            </div>
+                                            <div class="min-w-0">
+                                                <label for="edit-facebook" class="{{ $detailLabel }}">Facebook · opcional</label>
+                                                <input id="edit-facebook" type="url" placeholder="https://facebook.com/…" class="{{ $detailInput }}" wire:model="userForm.facebook_url">
+                                                <x-input-error for="userForm.facebook_url" class="mt-[20px] text-[15px] leading-[20px]" />
                                             </div>
                                         </div>
                                     </section>

@@ -164,10 +164,16 @@
                 @csrf
 
                 <div>
-                    <label for="register_name" class="auth-label">Nombre completo</label>
-                    <input id="register_name" type="text" name="name" value="{{ $initial === 'register' ? old('name') : '' }}" required autocomplete="name"
+                    <label for="register_name" class="auth-label">Nombre(s)</label>
+                    <input id="register_name" type="text" name="name" value="{{ $initial === 'register' ? old('name') : '' }}" required autocomplete="given-name"
                         @if ($initial === 'register') autofocus @endif x-ref="registerFirst"
-                        placeholder="Nombre y apellidos" class="auth-input">
+                        placeholder="Tu nombre" class="auth-input">
+                </div>
+
+                <div>
+                    <label for="register_last_name" class="auth-label">Apellidos</label>
+                    <input id="register_last_name" type="text" name="last_name" value="{{ $initial === 'register' ? old('last_name') : '' }}" required autocomplete="family-name"
+                        placeholder="Tus apellidos" class="auth-input">
                 </div>
 
                 <div>

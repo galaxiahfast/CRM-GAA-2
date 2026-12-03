@@ -22,6 +22,7 @@ class CreateNewUser implements CreatesNewUsers
     {
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
+            'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
             // En el registro público la contraseña solo debe existir (sin largo mínimo ni confirmación);
             // el medidor de la pantalla de acceso orienta al usuario sobre su fortaleza.
@@ -43,6 +44,7 @@ class CreateNewUser implements CreatesNewUsers
 
         return User::create([
             'name' => $input['name'],
+            'last_name' => trim((string) ($input['last_name'] ?? '')) ?: null,
             'email' => $input['email'],
             'password' => Hash::make($input['password']),
             'role_id' => $defaultRole->id,

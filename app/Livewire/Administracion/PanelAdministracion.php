@@ -26,9 +26,21 @@ use Throwable;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 class PanelAdministracion extends Component
 {
+    use WithFileUploads;
+
+    /** Foto y portada que el administrador sube a la ficha de otra persona (se aplican al guardar). */
+    public $userPhoto = null;
+
+    public $userCover = null;
+
+    public bool $removeUserPhoto = false;
+
+    public bool $removeUserCover = false;
+
     public $totalUsers = 0;
 
     public $totalRoles = 0;
@@ -252,6 +264,9 @@ class PanelAdministracion extends Component
             'email' => '',
             'birth_date' => null,
             'gender' => null,
+            'profile_description' => '',
+            'instagram_url' => '',
+            'facebook_url' => '',
             'role_id' => $roleId,
             'employee_id' => '',
             'job_position_id' => null,
@@ -1094,6 +1109,7 @@ class PanelAdministracion extends Component
         $profile = $user->activeOrganizationalProfile;
         $role = $user->role?->role;
 
+        $this->resetUserImages();
         $this->deleteConfirmationName = '';
         $this->activeTab = 'datos';
         $this->selectedUserId = $user->id;
@@ -1104,6 +1120,9 @@ class PanelAdministracion extends Component
             'email' => mb_strtolower((string) $user->email),
             'birth_date' => $user->birth_date?->format('Y-m-d'),
             'gender' => in_array($user->gender, ['hombre', 'mujer'], true) ? $user->gender : null,
+            'profile_description' => (string) $user->profile_description,
+            'instagram_url' => (string) $user->instagram_url,
+            'facebook_url' => (string) $user->facebook_url,
             'role_id' => $user->role_id,
             'employee_id' => $user->employee_id,
             'job_position_id' => $profile?->job_position_id,
@@ -1136,6 +1155,8 @@ class PanelAdministracion extends Component
             'name' => trim("{$user->name} {$user->last_name}"),
             'email' => mb_strtolower((string) $user->email),
             'photo' => $user->avatarUrl(),
+            'has_photo' => $user->hasProfilePhotoFile(),
+            'cover' => $user->profile_cover_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->profile_cover_path) : null,
             // Fecha completa si se capturó; si solo hay año (datos anteriores), se muestra el año
             'birth_date' => $user->birth_date
                 ? $user->birth_date->locale('es')->translatedFormat('d \\d\\e F \\d\\e Y').' · '.$user->birth_date->age.' años'
@@ -1167,6 +1188,11 @@ class PanelAdministracion extends Component
             'unique' => 'Ese :attribute ya está en uso.',
             'exists' => 'El :attribute elegido no existe.',
             'numeric' => 'El campo :attribute debe ser un número.',
+            'url' => 'El :attribute debe empezar con http:// o https://.',
+            'image' => 'La :attribute debe ser una imagen JPG o PNG.',
+            'mimes' => 'La :attribute debe ser una imagen JPG o PNG.',
+            'userPhoto.max' => 'La foto no puede pesar más de 1 MB.',
+            'userCover.max' => 'La portada no puede pesar más de 3 MB.',
             'confirmed' => 'La confirmación de :attribute no coincide.',
             'array' => 'El campo :attribute no es válido.',
             'distinct' => 'El campo :attribute tiene valores repetidos.',
@@ -1195,6 +1221,11 @@ class PanelAdministracion extends Component
             'userForm.hourly_rate' => 'precio por hora',
             'userForm.food_allowance' => 'apoyo de comida',
             'userForm.password' => 'contraseña',
+            'userForm.profile_description' => 'descripción',
+            'userForm.instagram_url' => 'enlace de Instagram',
+            'userForm.facebook_url' => 'enlace de Facebook',
+            'userPhoto' => 'foto',
+            'userCover' => 'portada',
             'userForm.superior_ids' => 'jefe',
             'userForm.superior_ids.*' => 'jefe',
             'userForm.subordinate_ids' => 'subordinados',
@@ -1424,6 +1455,9 @@ class PanelAdministracion extends Component
         if (! in_array($this->userForm['gender'] ?? null, ['hombre', 'mujer'], true)) {
             $this->userForm['gender'] = null;
         }
+        foreach (['profile_description', 'instagram_url', 'facebook_url'] as $field) {
+            $this->userForm[$field] = trim((string) ($this->userForm[$field] ?? '')) ?: null;
+        }
         $isHourlyPosition = JobPosition::query()
             ->whereKey((int) ($this->userForm['job_position_id'] ?? 0))
             ->where('payment_type', JobPosition::PAYMENT_HOURLY)
@@ -1437,6 +1471,11 @@ class PanelAdministracion extends Component
             'userForm.email' => ['required', 'email', 'max:255', 'unique:users,email'.($user ? ','.$user->id : '')],
             'userForm.birth_date' => ['nullable', 'date', 'before:today', 'after:1900-01-01'],
             'userForm.gender' => ['nullable', Rule::in(['hombre', 'mujer'])],
+            'userForm.profile_description' => ['nullable', 'string', 'max:500'],
+            'userForm.instagram_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'userForm.facebook_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'userPhoto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:1024'],
+            'userCover' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:3072'],
             'userForm.role_id' => ['required', 'exists:roles,id'],
             'userForm.employee_id' => ['nullable', 'string', 'max:50'],
             // Un usuario sin asignar (sin puesto ni área) también debe poder guardarse.
@@ -1493,13 +1532,18 @@ class PanelAdministracion extends Component
                     'last_name' => $data['last_name'] ?? null,
                     'email' => $data['email'],
                     'birth_date' => $data['birth_date'] ?? null,
-                    // El año se mantiene para lo que ya lo usa (edad aproximada)
-                    'birth_year' => filled($data['birth_date'] ?? null) ? (int) substr((string) $data['birth_date'], 0, 4) : ($user?->birth_year),
+                    // El año se mantiene para lo que ya lo usa (edad aproximada). Si se borra una fecha capturada, su año también.
+                    'birth_year' => filled($data['birth_date'] ?? null) ? (int) substr((string) $data['birth_date'], 0, 4) : ($user?->birth_date ? null : $user?->birth_year),
                     'gender' => $data['gender'] ?? null,
                     'role_id' => $data['role_id'],
                     'employee_id' => filled($data['employee_id'] ?? null) ? trim((string) $data['employee_id']) : null,
                     'password' => filled($data['password'] ?? null) ? $data['password'] : null,
                 ], fn ($value, $key) => $key !== 'password' || $value !== null, ARRAY_FILTER_USE_BOTH);
+
+                // Fuera del filtro de arriba: dejar un campo vacío debe borrarlo.
+                $attributes['profile_description'] = $data['profile_description'] ?? null;
+                $attributes['instagram_url'] = $data['instagram_url'] ?? null;
+                $attributes['facebook_url'] = $data['facebook_url'] ?? null;
 
                 if ($creating) {
                     $user = User::query()->forceCreate($attributes + ['email_verified_at' => now()]);
@@ -1572,17 +1616,60 @@ class PanelAdministracion extends Component
             }
         }
 
+        $imagesSaved = $this->saveUserImages($user);
+
         $this->loadOrgChart($chartService);
         // Al actualizar se avisa y se sale del formulario (ya no se queda en la ficha del usuario).
         $this->closeUserDetails();
         $references = app(ReferenceDataCache::class);
         $references->forgetManageableUsers();
         $references->forgetOrganizationDashboard();
+        if (! $imagesSaved) {
+            $this->dispatch('notify', message: 'Los datos se guardaron, pero no la foto o la portada. Vuelve a subirlas.', type: 'error');
+
+            return;
+        }
         $this->notify($creating ? 'Usuario agregado.' : 'Usuario actualizado.');
+    }
+
+    private function resetUserImages(): void
+    {
+        $this->reset(['userPhoto', 'userCover', 'removeUserPhoto', 'removeUserCover']);
+    }
+
+    /** La foto y la portada se guardan después de los datos: un fallo del disco no debe deshacer lo ya guardado. */
+    private function saveUserImages(User $user): bool
+    {
+        try {
+            if ($this->userPhoto) {
+                $user->updateProfilePhoto($this->userPhoto);
+            } elseif ($this->removeUserPhoto) {
+                $user->deleteProfilePhoto();
+            }
+
+            if ($this->userCover || $this->removeUserCover) {
+                $previous = $user->profile_cover_path;
+                $path = $this->userCover ? $this->userCover->storePublicly('profile-covers', 'public') : null;
+                if ($this->userCover && ! $path) {
+                    throw new \RuntimeException('No se pudo escribir la portada en el disco.');
+                }
+                $user->forceFill(['profile_cover_path' => $path])->save();
+                if ($previous) {
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($previous);
+                }
+            }
+
+            return true;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
     }
 
     public function closeUserDetails(): void
     {
+        $this->resetUserImages();
         $this->selectedUserDetails = null;
         $this->selectedUserId = null;
         $this->userForm = [];
@@ -1969,7 +2056,8 @@ class PanelAdministracion extends Component
     }
 
     /**
-     * Reemplaza únicamente las relaciones directas del usuario editado.
+     * Ajusta únicamente las relaciones directas del usuario editado: las que no cambian se conservan tal cual (con su
+     * lugar dentro del equipo), las que se quitaron se borran y las nuevas se crean.
      * OrganizationChartService conserva la validación contra ciclos.
      *
      * @param  array<int, int|string>  $superiorIds
@@ -1998,9 +2086,14 @@ class PanelAdministracion extends Component
 
         UserHierarchyRelation::query()
             ->where('subordinate_id', $user->id)
-            ->orWhere('superior_id', $user->id)
+            ->whereNotIn('superior_id', $superiorIds)
+            ->delete();
+        UserHierarchyRelation::query()
+            ->where('superior_id', $user->id)
+            ->whereNotIn('subordinate_id', $subordinateIds)
             ->delete();
 
+        // createRelation devuelve la relación existente sin tocarla.
         foreach ($superiorIds as $superiorId) {
             $chartService->createRelation([
                 'subordinate_id' => $user->id,
