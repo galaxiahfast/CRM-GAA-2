@@ -238,7 +238,7 @@ class OrganigramaNodeActionsTest extends TestCase
     {
         $find = function (array $nodes) use (&$find, $user): ?array {
             foreach ($nodes as $node) {
-                if ($node['id'] === $user->id) {
+                if (in_array($user->id, array_column([$node, ...($node['partners'] ?? [])], 'id'), true)) {
                     return array_column($node['children'], 'id');
                 }
                 if (($found = $find($node['children'])) !== null) {
@@ -311,27 +311,63 @@ class OrganigramaNodeActionsTest extends TestCase
         $this->assertSame(5, \App\Models\UserHierarchyRelation::query()->count(), 'Repetir el gesto no duplica relaciones.');
     }
 
-    public function test_removing_one_copy_of_a_shared_subordinate_keeps_the_other_boss_and_her_team(): void
+    public function test_a_shared_leadership_is_one_node_and_its_team_moves_in_and_out_as_one(): void
     {
         ['boss' => $boss, 'ana' => $ana, 'luis' => $luis, 'eva' => $eva, 'nuevo' => $nuevo] = $this->biggerChart();
         $this->place($boss, $nuevo, $boss, 'after', null, null);
 
+        $tree = app(OrganizationChartService::class)->buildChartData(null)['tree'];
+        $this->assertCount(1, $tree, 'Un solo árbol');
+        $this->assertCount(1, $tree[0]['partners']);
+        $this->assertSame([$ana->id, $luis->id], array_column($tree[0]['children'], 'id'));
+
+        // Eva (equipo de Ana) se suelta en el equipo de la jefatura: reporta a los dos
+        $this->place($boss, $eva, $boss, 'child', $ana, null)->assertDispatched('org-node-moved', id: $eva->id);
+        $this->assertSame(2, \App\Models\UserHierarchyRelation::query()->where('subordinate_id', $eva->id)->whereIn('superior_id', [$boss->id, $nuevo->id])->count());
+
+        // Y al moverla bajo Luis sale de la jefatura completa
+        $this->place($boss, $eva, $luis, 'child', $boss, $boss);
+        $this->assertSame([$luis->id], \App\Models\UserHierarchyRelation::query()->where('subordinate_id', $eva->id)->pluck('superior_id')->all());
+
+        // Quitar a alguien del equipo común lo saca del organigrama (solo se ve una vez)
         Livewire::actingAs($boss)->test(PanelAdministracion::class)
             ->set('orgChartPage', true)
             ->call('removeUserFromChart', $ana->id, $boss->id)
             ->assertDispatched('notify');
+        $this->assertDatabaseMissing('user_hierarchy_relations', ['subordinate_id' => $ana->id]);
 
-        $this->assertDatabaseMissing('user_hierarchy_relations', [
-            'subordinate_id' => $ana->id,
-            'superior_id' => $boss->id,
-        ]);
-        $this->assertDatabaseHas('user_hierarchy_relations', [
-            'subordinate_id' => $ana->id,
-            'superior_id' => $nuevo->id,
-        ]);
-        $this->assertSame([$eva->id], $this->teamOf($ana), 'Ana conserva a su equipo bajo el otro jefe.');
+        // Quitar a un jefe de la pareja deja el equipo con el otro
+        Livewire::actingAs($boss)->test(PanelAdministracion::class)
+            ->set('orgChartPage', true)
+            ->call('removeUserFromChart', $nuevo->id, null)
+            ->assertDispatched('notify');
+        $this->assertDatabaseMissing('user_hierarchy_relations', ['superior_id' => $nuevo->id]);
         $this->assertSame([$luis->id], $this->teamOf($boss));
-        $this->assertSame([$ana->id, $luis->id], $this->teamOf($nuevo));
+    }
+
+    public function test_dragging_a_team_member_beside_the_head_makes_her_a_second_boss(): void
+    {
+        ['boss' => $boss, 'ana' => $ana, 'luis' => $luis, 'eva' => $eva] = $this->biggerChart();
+
+        $this->place($boss, $ana, $boss, 'before', $boss, null)->assertDispatched('org-node-moved', id: $ana->id);
+
+        $this->assertNull($this->superiorOf($ana));
+        $this->assertSame([$luis->id, $eva->id], $this->teamOf($boss));
+        $this->assertSame([$luis->id, $eva->id], $this->teamOf($ana));
+        $tree = app(OrganizationChartService::class)->buildChartData(null)['tree'];
+        $this->assertCount(1, $tree);
+        // Se soltó a la izquierda: queda a la izquierda, igual que en la vista previa
+        $this->assertSame([$ana->id, $boss->id], [$tree[0]['id'], $tree[0]['partners'][0]['id']]);
+    }
+
+    public function test_a_second_boss_dropped_on_the_right_stays_on_the_right(): void
+    {
+        ['boss' => $boss, 'ana' => $ana] = $this->biggerChart();
+
+        $this->place($boss, $ana, $boss, 'after', $boss, null)->assertDispatched('org-node-moved', id: $ana->id);
+
+        $tree = app(OrganizationChartService::class)->buildChartData(null)['tree'];
+        $this->assertSame([$boss->id, $ana->id], [$tree[0]['id'], $tree[0]['partners'][0]['id']]);
     }
 
     public function test_dropping_a_person_on_her_own_boss_keeps_her_in_the_team_at_the_end(): void

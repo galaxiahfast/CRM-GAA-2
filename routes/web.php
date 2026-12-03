@@ -125,6 +125,11 @@ Route::middleware([
         ->middleware('access.permission:administration.organization.manage')
         ->name('organigrama.index');
 
+    // Organigrama en PDF (una hoja, solo nombres)
+    Route::get('/organigrama/pdf', [\App\Http\Controllers\OrganizationChartController::class, 'pdf'])
+        ->middleware('access.permission:administration.organization.manage')
+        ->name('organigrama.pdf');
+
     // Organigrama - Solo Administrador
     Route::prefix('administracion/org-chart')
         ->middleware('access.permission:administration.organization.manage')

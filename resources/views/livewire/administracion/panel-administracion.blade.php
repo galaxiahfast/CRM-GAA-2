@@ -480,6 +480,11 @@
         /* «Personas sin asignar»: panel lateral como la ficha de usuario (pegado al borde derecho, de arriba a abajo y con las esquinas izquierdas redondeadas). */
         .org-side { position: fixed !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: auto !important; width: min(var(--org-side-w), 100vw) !important; max-width: none !important; height: 100dvh !important; z-index: 200000; border-right-width: 0 !important; border-radius: 18px 0 0 18px !important; }
 
+        /* Mientras se arrastra: el panel se reduce a un recuadro abajo al centro, solo con el lugar para soltar */
+        .org-side.org-side-mini { top: auto !important; bottom: 20px !important; left: 20px !important; right: 20px !important; width: fit-content !important; max-width: calc(100vw - 40px) !important; height: auto !important; margin: 0 auto; border: 2px dashed var(--panel-border) !important; border-radius: 18px !important; animation: org-rise 220ms cubic-bezier(.16, 1, .3, 1) both !important; }
+        .org-side.org-side-mini > :not(.org-side-drop) { display: none !important; }
+        .org-side.org-side-mini > .org-side-drop { display: block; margin: 0; border: 0; background: transparent; }
+
         /* Verde de Inicio para lo que se puede soltar y para la vista previa; anillo y fondo suaves de las tarjetas de Inicio */
         [data-panel] { --org-flow: #15803d; --org-ring: color-mix(in srgb, var(--panel-accent) 35%, var(--panel-border)); --org-soft: color-mix(in srgb, var(--panel-accent) 6%, var(--panel-surface)); }
         html.module-dark-theme [data-panel] { --org-flow: #4ade80; --org-soft: #111116; }
@@ -511,6 +516,16 @@
         .org-node-actions > :hover { color: var(--panel-text); }
         .org-node-actions > .org-node-delete:hover { color: #dc2626; }
         .org-drag-handle { cursor: grab; }
+        /* Jefatura compartida: dos tarjetas lado a lado unidas por una barra de la que sale un solo equipo (arriba, la misma barra
+           recibe la línea de su jefe) */
+        .org-unit { display: flex; align-items: stretch; gap: 20px; padding-bottom: 20px; }
+        .org-unit-member { position: relative; display: flex; }
+        .org-unit-member > .org-card-slot { display: flex; }
+        .org-unit::after, .org-child > .visual-node-wrapper > .org-unit::before { content: ''; position: absolute; left: 140px; right: 140px; height: 20px; box-sizing: border-box; border: 1px solid var(--org-line, var(--panel-border)); pointer-events: none; }
+        .org-unit::after { bottom: 0; border-top: 0; border-radius: 0 0 12px 12px; }
+        .org-child > .visual-node-wrapper > .org-unit { padding-top: 20px; }
+        .org-child > .visual-node-wrapper > .org-unit::before { top: 0; border-bottom: 0; border-radius: 12px 12px 0 0; }
+        .org-unit-member.org-dragging-member { opacity: .35; transition: opacity 200ms ease; }
         /* La ola dura una sola vez cuando aparece una rama; no mantiene animaciones permanentes en cientos de tarjetas. */
         @keyframes org-node-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
         @keyframes org-node-wave {
@@ -1379,6 +1394,10 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5" />
                             </svg>
                         </button>
+                {{-- Descargar: una hoja carta solo con los nombres (respeta el área elegida) --}}
+                <a href="{{ route('organigrama.pdf', array_filter(['physical_area_id' => $selectedPhysicalAreaId])) }}" class="org-tool-btn grid place-items-center focus:outline-none focus:ring-0" title="Descargar organigrama en PDF" aria-label="Descargar organigrama en PDF">
+                    <svg class="h-[22px] w-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4.5 19.5h15" /></svg>
+                </a>
                 <button type="button" data-unassigned-toggle class="org-tool-btn" @click="$dispatch('org-toggle-unassigned')" title="Usuarios sin asignar" aria-label="Mostrar u ocultar usuarios sin asignar">
                     <svg class="h-[22px] w-[22px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" /></svg>
                     <span class="org-tool-badge">{{ count($unassignedUsers) }}</span>
@@ -1386,19 +1405,22 @@
             </div>
 
             {{-- Panel lateral (a la derecha, plegable): usuarios sin asignar --}}
-            {{-- Al arrastrar a alguien del árbol el panel se abre solo (si estaba cerrado) para poder soltarlo aquí --}}
+            {{-- Mientras se arrastra a alguien el panel se recoge para ver todo el organigrama (si la persona viene del árbol queda
+                 solo un recuadro abajo para soltarla y sacarla); al terminar vuelve a mostrarse como estaba --}}
             <aside x-cloak data-org-panel class="org-panel org-side absolute right-[20px] flex flex-col !p-0" aria-label="Usuarios sin asignar"
                 x-data="{
                     open: false,
-                    openedForDrag: false,
+                    mini: false,
+                    fromTree: false,
                     q: '',
                     matches(haystack) { const term = this.q.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); return ! term || haystack.includes(term); },
                 }"
-                x-show="open"
-                @org-toggle-unassigned.window="open = ! open; openedForDrag = false;"
-                @org-drag-start.window="if ($event.detail?.source === 'tree' && ! open) { open = true; openedForDrag = true; }"
-                @org-drag-end.window="if (openedForDrag) { open = false; openedForDrag = false; }"
-                @click.outside="if (open && ! $event.target.closest('[data-unassigned-toggle], [data-administration-modal], .org-user-modal')) { open = false; openedForDrag = false; }">
+                x-show="mini ? fromTree : open"
+                :class="{ 'org-side-mini': mini }"
+                @org-toggle-unassigned.window="open = ! open"
+                @org-drag-start.window="fromTree = $event.detail?.source === 'tree'; mini = true"
+                @org-drag-end.window="setTimeout(() => mini = false, 0)"
+                @click.outside="if (open && ! mini && ! $event.target.closest('[data-unassigned-toggle], [data-administration-modal], .org-user-modal')) open = false">
                 {{-- Encabezado como las secciones de Inicio: título, texto gris y etiqueta con el total; debajo, el buscador --}}
                 <header class="org-side-head shrink-0">
                     <div class="org-side-head-top">
@@ -1406,7 +1428,7 @@
                             <h2 class="org-title">Personas sin asignar</h2>
                             <p class="org-muted org-gap">Arrástralas hacia el organigrama.</p>
                         </div>
-                        <button type="button" @click="open = false; openedForDrag = false" class="org-side-close focus:outline-none focus:ring-0" aria-label="Cerrar">&times;</button>
+                        <button type="button" @click="open = false" class="org-side-close focus:outline-none focus:ring-0" aria-label="Cerrar">&times;</button>
                     </div>
                     @if ($orgChartLoaded && count($unassignedUsers) > 3)
                         <input type="search" x-model="q" class="org-field org-side-search" placeholder="Buscar por nombre o correo" aria-label="Buscar en sin asignar" autocomplete="off">
@@ -2681,7 +2703,8 @@
         function resetView() {
             userMovedView = false;
             const treeEl = document.getElementById('org-tree-wrapper');
-            const root = treeEl ? treeEl.querySelector('.org-node') : null;
+            // La cabeza del árbol: una tarjeta o la jefatura compartida completa
+            const root = treeEl ? (treeEl.querySelector('[data-org-roots] > .visual-node-wrapper > .relative') || treeEl.querySelector('.org-node')) : null;
             scale = 1;
             translateX = 0;
             translateY = 0;
@@ -2927,6 +2950,7 @@
         let linesFrame = null;
         let linesUntil = 0;
         let linesTimer = null;
+        let lineSettleTimer = null;
         let lineWaveTimer = null;
 
         // Posición de un elemento dentro del árbol, en píxeles del propio árbol (sin el zoom ni el movimiento aplicados)
@@ -2940,7 +2964,7 @@
         }
 
         const slotOf = (wrapperEl) => (wrapperEl ? wrapperEl.querySelector(':scope > .relative') : null);
-        const cardOf = (wrapperEl) => (wrapperEl ? wrapperEl.querySelector(':scope > .relative > .org-node') : null);
+        const cardOf = (wrapperEl) => (wrapperEl ? wrapperEl.querySelector(':scope > .relative > .org-node, :scope > .org-unit') : null);
 
         // Cada línea baja del jefe, cruza por la barra (con esquinas de 12px en los extremos) y baja a la persona
         function drawLines() {
@@ -3034,6 +3058,9 @@
         }
         function animateLines(ms) {
             linesUntil = Math.max(linesUntil, performance.now() + ms);
+            // Trazo final aunque el navegador pause la animación (ventana en segundo plano): las líneas no se quedan a medias
+            clearTimeout(lineSettleTimer);
+            lineSettleTimer = setTimeout(drawLines, linesUntil - performance.now() + 60);
             if (linesFrame) return;
             const tick = () => {
                 drawLines();
@@ -3058,7 +3085,7 @@
 
         const slots = () => [...document.querySelectorAll('#org-tree-wrapper .visual-node-wrapper > .relative')];
         const slotKey = (slot) => {
-            const card = slot.querySelector(':scope > .org-node');
+            const card = slot.querySelector(':scope > .org-node, :scope > .org-unit-member .org-node:not(.org-ph-card)');
             if (!card) return null;
             return card.classList.contains('org-ph-card') ? 'ph' : card.dataset.id;
         };
@@ -3085,6 +3112,7 @@
                 return;
             }
             const k = unit() * scale;
+            const slides = [];
             slots().forEach((slot) => {
                 const key = slotKey(slot);
                 const was = key ? first.get(key) : null;
@@ -3093,9 +3121,13 @@
                 const dx = (was.left - now.left) / k;
                 const dy = (was.top - now.top) / k;
                 if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-                slot.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], { duration: ms, easing: EASE }).id = 'org-slide';
+                const slide = slot.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], { duration: ms, easing: EASE });
+                slide.id = 'org-slide';
+                slides.push(slide.finished);
             });
             animateLines(ms + 40);
+            // Y un trazo justo cuando las tarjetas terminan de llegar, aunque la animación arranque tarde
+            Promise.all(slides).then(drawLines, () => {});
         }
 
         // Deja una tarjeta en el mismo punto de la pantalla después de reacomodar el árbol (se mueve el lienzo, no ella):
@@ -3120,7 +3152,7 @@
                 if (land.placement === 'remove') {
                     ok = !card;
                 } else if (card) {
-                    ok = superiorIdOf(card) === land.expectSuperior;
+                    ok = land.expectSuperior === null ? superiorIdOf(card) === null : superiorsOf(card).includes(land.expectSuperior);
                     if (ok && land.placement === 'above') {
                         const target = document.querySelector(`#org-tree-wrapper .org-node[data-id="${land.targetId}"]`);
                         ok = Boolean(target) && superiorIdOf(target) === land.id;
@@ -3226,12 +3258,9 @@
             return wrapperEl;
         };
         // Jefe que la pantalla muestra para una tarjeta (null si es la cabeza de su rama)
-        const superiorIdOf = (card) => {
-            const own = card.closest('.visual-node-wrapper');
-            const parentCard = cardOf(realWrapperFrom(own ? own.parentElement : null));
-            return parentCard && parentCard.dataset.id ? parseInt(parentCard.dataset.id) : null;
-        };
-        const slotOfId = (id) => document.querySelector(`#org-tree-wrapper .org-node[data-id="${id}"]`)?.parentElement || null;
+        const superiorIdOf = (card) => (card && card.dataset.superior ? parseInt(card.dataset.superior) : null);
+        const superiorsOf = (card) => (card && card.dataset.superiors ? card.dataset.superiors.split(',').map((id) => parseInt(id)) : []);
+        const slotOfId = (id) => document.querySelector(`#org-tree-wrapper .org-node[data-id="${id}"]`)?.closest('.visual-node-wrapper')?.querySelector(':scope > .relative') || null;
         // Compañera de al lado dentro del mismo equipo (sin contar el hueco de la vista previa)
         const neighbourChild = (childEl, direction) => {
             let el = childEl ? childEl[direction] : null;
@@ -3263,7 +3292,7 @@
             lastPointer = { x: e.clientX, y: e.clientY };
             const handle = e.target.closest('.org-drag-handle');
             if (handle) {
-                const card = cardOf(handle.closest('.visual-node-wrapper'));
+                const card = handle.closest('.org-card-slot')?.querySelector(':scope > .org-node');
                 if (!card) return;
                 e.preventDefault();
                 startPress(e, { source: 'tree', card, id: parseInt(card.dataset.id), from: superiorIdOf(card), longPress: false });
@@ -3345,11 +3374,26 @@
         }
 
         // Pone el hueco en el árbol (con los mismos contenedores que una tarjeta real) y devuelve cómo quitarlo
-        function applyPreview(drag, targetCard, placement) {
+        function applyPreview(drag, targetCard, placement, shared) {
             const targetWrapper = targetCard.closest('.visual-node-wrapper');
             const ph = buildPlaceholder(drag);
             const make = (className) => Object.assign(document.createElement('div'), { className });
             const undo = [];
+            if (shared) {
+                // Compartir jefatura: el hueco va pegado a su futuro compañero, como quedará (los dos lado a lado con un solo
+                // equipo debajo), y no como otra cabeza al otro extremo del árbol
+                const targetSlot = targetCard.closest('.org-card-slot');
+                const unit = make('relative z-10 org-unit org-ph-unit');
+                const own = make('org-unit-member');
+                const guest = make('org-unit-member org-ph-member');
+                const guestSlot = ph.firstElementChild;
+                guestSlot.classList.add('org-card-slot');
+                guest.append(guestSlot);
+                targetWrapper.insertBefore(unit, targetSlot);
+                own.append(targetSlot);
+                if (placement === 'before') unit.append(guest, own); else unit.append(own, guest);
+                return { slot: guest, anchor: targetSlot, restore: () => { targetWrapper.insertBefore(targetSlot, unit); unit.remove(); } };
+            }
             if (placement === 'child') {
                 let kids = targetWrapper.querySelector(':scope > .org-children');
                 if (!kids) {
@@ -3386,31 +3430,32 @@
                 ph.append(stem, kids);
                 undo.push(() => { parent.insertBefore(targetWrapper, ph); ph.remove(); });
             }
-            return { wrapper: ph, restore: () => undo.reverse().forEach((fn) => fn()) };
+            return { slot: slotOf(ph), anchor: null, restore: () => undo.reverse().forEach((fn) => fn()) };
         }
 
-        function setPreview(targetCard, placement) {
+        function setPreview(targetCard, placement, shared = false) {
             const targetId = parseInt(targetCard.dataset.id);
             if (preview && preview.targetId === targetId && preview.placement === placement) return;
             const first = reduceMotion ? null : measureSlots();
-            const anchorSlot = targetCard.parentElement;
+            // Lo que se queda quieto bajo el puntero: la tarjeta señalada (o la jefatura completa si ya era compartida)
+            const anchorSlot = targetCard.closest('.org-ph-unit') ? targetCard.closest('.org-card-slot') : targetCard.closest('.visual-node-wrapper').querySelector(':scope > .relative');
             const anchorRect = anchorSlot.getBoundingClientRect();
             const travelling = Boolean(preview);
             stopSlides();
             if (preview) preview.restore();
-            preview = { targetId, placement, ...applyPreview(nodeDrag, targetCard, placement) };
+            preview = { targetId, placement, ...applyPreview(nodeDrag, targetCard, placement, shared) };
             anchorTo(anchorSlot, anchorRect);
             slideFrom(first, SLIDE_MS);
             // Si ya había un hueco, se desliza al nuevo lugar; si no, aparece suave
             if (!travelling && !reduceMotion) {
-                slotOf(preview.wrapper).animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 220, easing: EASE }).id = 'org-ph-in';
+                preview.slot.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 220, easing: EASE }).id = 'org-ph-in';
             }
         }
 
         function clearPreview(animate = true) {
             if (!preview) return;
             const first = animate && !reduceMotion ? measureSlots() : null;
-            const anchorSlot = slotOfId(preview.targetId);
+            const anchorSlot = preview.anchor || slotOfId(preview.targetId);
             const anchorRect = anchorSlot ? anchorSlot.getBoundingClientRect() : null;
             stopSlides();
             preview.restore();
@@ -3437,7 +3482,9 @@
             const branch = source === 'tree' ? press.card.closest('.visual-node-wrapper') : null;
             // Su propia rama (ella y su equipo) no puede recibirla
             const blocked = new Set([press.id]);
-            if (branch) branch.querySelectorAll('.org-node[data-id]').forEach((card) => blocked.add(parseInt(card.dataset.id)));
+            const member = source === 'tree' ? press.card.closest('.org-unit-member') : null;
+            const team = branch ? (member ? branch.querySelectorAll(':scope > .org-children .org-node[data-id]') : branch.querySelectorAll('.org-node[data-id]')) : [];
+            team.forEach((card) => blocked.add(parseInt(card.dataset.id)));
             const sample = document.querySelector('#org-tree-wrapper .js-org-card');
 
             nodeDrag = {
@@ -3448,7 +3495,8 @@
                 origin: (source === 'tree' ? press.card.parentElement : press.row).getBoundingClientRect(),
                 cardHeight: (source === 'tree' ? press.card.offsetHeight : sample?.offsetHeight) || 200,
                 teamSize: blocked.size - 1,
-                branch,
+                branch: member ? null : branch,
+                member,
                 blocked,
                 drop: null,
                 zone: false,
@@ -3457,7 +3505,8 @@
             nodePress = null;
             document.body.append(nodeDrag.ghost);
             if (!reduceMotion) nodeDrag.ghost.animate([{ opacity: 0, scale: '.94' }, { opacity: 1, scale: '1' }], { duration: 160, easing: EASE });
-            branch?.classList.add('org-dragging');
+            nodeDrag.branch?.classList.add('org-dragging');
+            member?.classList.add('org-dragging-member');
             press.row?.classList.add('is-dragging-row');
             container.classList.add('org-is-dragging');
             if (source === 'tree') container.classList.add('org-drag-from-tree');
@@ -3481,11 +3530,24 @@
 
         function nearPreview(point) {
             if (!preview) return false;
-            return [slotOf(preview.wrapper), slotOfId(preview.targetId)].some((el) => {
+            return [preview.slot, slotOfId(preview.targetId)].some((el) => {
                 if (!el) return false;
                 const r = el.getBoundingClientRect();
                 return point.x > r.left - 40 && point.x < r.right + 40 && point.y > r.top - 40 && point.y < r.bottom + 40;
             });
+        }
+
+        // Tarjeta que queda justo a un lado del puntero (a menos de 150px y a su misma altura): soltar ahí es ponerla junto a ella
+        function cardBeside(point, drag) {
+            let best = { card: null, beside: null, gap: 150 };
+            document.querySelectorAll('#org-tree-wrapper .org-node[data-id]').forEach((card) => {
+                if (drag.blocked.has(parseInt(card.dataset.id))) return;
+                const r = card.getBoundingClientRect();
+                if (point.y < r.top || point.y > r.bottom) return;
+                const gap = point.x < r.left ? r.left - point.x : point.x - r.right;
+                if (gap >= 0 && gap < best.gap) best = { card, beside: point.x < r.left ? 'before' : 'after', gap };
+            });
+            return best;
         }
 
         // Qué pasaría al soltar aquí: se calcula una vez por cuadro con lo que está bajo el puntero
@@ -3514,9 +3576,13 @@
             }
 
             // Sobre su propio hueco: todo se queda como está
-            if (preview && under && under.closest('.org-ph-wrapper > .relative')) return;
+            if (preview && under && preview.slot.contains(under)) return;
 
-            const card = under ? under.closest('#org-tree-wrapper .org-node') : null;
+            let card = under ? under.closest('#org-tree-wrapper .org-node') : null;
+            let beside = null;
+            if (!card && under && container.contains(under) && !under.closest('[data-org-panel]') && !(preview && nearPreview(point))) {
+                ({ card, beside } = cardBeside(point, drag));
+            }
             if (card && card.dataset.id && !card.classList.contains('org-ph-card')) {
                 const id = parseInt(card.dataset.id);
                 if (id === drag.id) {
@@ -3538,9 +3604,10 @@
                 const ry = (point.y - r.top) / r.height;
                 const targetSuperior = superiorIdOf(card);
                 let placement = 'child';
-                if (ry < 0.3) placement = 'above';
-                else if (rx < 0.2) placement = 'before';
-                else if (rx > 0.8) placement = 'after';
+                if (beside) placement = beside;
+                else if (ry < 0.25) placement = 'above';
+                else if (rx < 0.3) placement = 'before';
+                else if (rx > 0.7) placement = 'after';
 
                 // Lo que no cambiaría nada no muestra hueco
                 const ownChild = drag.branch && drag.branch.parentElement.classList.contains('org-child') ? drag.branch.parentElement : null;
@@ -3557,10 +3624,22 @@
                     return;
                 }
 
+                const sharedLeadership = targetSuperior === null && (placement === 'before' || placement === 'after');
+                if (sharedLeadership) {
+                    const unit = card.closest('.org-unit:not(.org-ph-unit)');
+                    const together = unit && unit.querySelector(`.org-node[data-id="${drag.id}"]`);
+                    if (together || unit) {
+                        clearPreview();
+                        drag.drop = null;
+                        mark(card, together ? 'org-drop-target' : 'org-drop-bad');
+                        showHint(together ? '' : 'bad', together ? 'Ya comparten la jefatura' : 'Esa jefatura ya tiene dos jefes');
+                        return;
+                    }
+                }
+
                 mark(card, 'org-drop-target');
                 drag.drop = { targetId: id, placement, targetSuperior };
-                setPreview(card, placement);
-                const sharedLeadership = targetSuperior === null && (placement === 'before' || placement === 'after');
+                setPreview(card, placement, sharedLeadership);
                 showHint('ok', sharedLeadership
                     ? `Compartirá la jefatura y el equipo con ${card.dataset.name}`
                     : (placement === 'child' && id === drag.from ? `Quedará al final del equipo de ${card.dataset.name}` : HINTS[placement](card.dataset.name)));
@@ -3631,6 +3710,7 @@
             const action = drop && wire ? (drag.zone ? 'remove' : (drag.drop && preview ? 'place' : null)) : null;
             const release = () => {
                 drag.branch?.classList.remove('org-dragging');
+                drag.member?.classList.remove('org-dragging-member');
                 drag.row?.classList.remove('is-dragging-row');
                 window.dispatchEvent(new CustomEvent('org-drag-end'));
             };
@@ -3645,7 +3725,7 @@
 
             let request;
             if (action === 'place') {
-                const phSlot = slotOf(preview.wrapper);
+                const phSlot = preview.slot;
                 phSlot.querySelector('.org-ph-card')?.classList.add('is-saving');
                 flyGhost(drag.ghost, phSlot.getBoundingClientRect(), false);
                 const { targetId, placement, targetSuperior } = drag.drop;
@@ -3680,7 +3760,7 @@
             instancesBeforeMorph = new Set([...document.querySelectorAll('#org-tree-wrapper .visual-node-wrapper[data-org-instance]')].map((el) => el.dataset.orgInstance));
             rememberPositions();
             if (pending) {
-                const phSlot = preview ? slotOf(preview.wrapper) : null;
+                const phSlot = preview ? preview.slot : null;
                 landing = { ...pending, rect: phSlot ? phSlot.getBoundingClientRect() : null };
                 if (flipBefore && landing.rect) flipBefore.set(String(pending.id), landing.rect);
                 pending = null;

@@ -140,6 +140,14 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasProfilePhotoFile() ? $this->profile_photo_url : $this->defaultAvatarUrl();
     }
 
+    /** El mismo archivo que muestra avatarUrl(), pero su ruta en disco (para incrustarlo en un PDF). */
+    public function avatarFilePath(): string
+    {
+        return $this->hasProfilePhotoFile()
+            ? \Illuminate\Support\Facades\Storage::disk($this->profilePhotoDisk())->path($this->profile_photo_path)
+            : public_path('img/avatars/'.basename($this->defaultAvatarUrl()));
+    }
+
     /** Jetstream usa esto cuando no hay foto: en vez de las letras, la ilustración según el género. */
     protected function defaultProfilePhotoUrl(): string
     {

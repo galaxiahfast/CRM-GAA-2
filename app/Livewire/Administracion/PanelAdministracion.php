@@ -917,6 +917,13 @@ class PanelAdministracion extends Component
             $this->notify('El organigrama cambió mientras lo veías (alguien más lo modificó). Ya se actualizó: revísalo y vuelve a intentarlo.', 'error');
 
             return;
+        } catch (\Illuminate\Database\QueryException $exception) {
+            // La base rechazó el cambio (p. ej. falta aplicar una migración): se avisa en lugar de mostrar la página de error
+            report($exception);
+            $this->refreshChartAfterChange($chartService);
+            $this->notify('No se pudo guardar el movimiento en la base de datos. No se cambió nada; avisa a soporte si se repite.', 'error');
+
+            return;
         } catch (ValidationException $exception) {
             $this->refreshChartAfterChange($chartService);
             $this->notify((string) collect($exception->errors())->flatten()->first(), 'error');
@@ -951,6 +958,13 @@ class PanelAdministracion extends Component
         } catch (\App\Services\Administracion\OrganizationChartConflict) {
             $this->refreshChartAfterChange($chartService);
             $this->notify('El organigrama cambió mientras lo veías (alguien más lo modificó). Ya se actualizó: revísalo y vuelve a intentarlo.', 'error');
+
+            return;
+        } catch (\Illuminate\Database\QueryException $exception) {
+            // La base rechazó el cambio (p. ej. falta aplicar una migración): se avisa en lugar de mostrar la página de error
+            report($exception);
+            $this->refreshChartAfterChange($chartService);
+            $this->notify('No se pudo guardar el movimiento en la base de datos. No se cambió nada; avisa a soporte si se repite.', 'error');
 
             return;
         } catch (ValidationException $exception) {

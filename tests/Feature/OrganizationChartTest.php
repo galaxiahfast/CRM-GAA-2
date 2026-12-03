@@ -193,41 +193,57 @@ class OrganizationChartTest extends TestCase
         $this->assertNotEmpty($data['tree']);
     }
 
-    public function test_a_subordinate_with_two_superiors_appears_complete_under_each_one(): void
+    public function test_two_superiors_of_the_same_team_are_drawn_together_in_a_single_tree(): void
     {
-        // La base de datos solo admite un jefe por persona, pero el árbol debe resistir datos antiguos o importados con dos:
-        // se prueba directamente la construcción del árbol con un mapa de relaciones.
+        // Dos jefes con equipo en común son un solo nodo (lado a lado) con el equipo dibujado una sola vez.
         $service = app(OrganizationChartService::class);
         $node = fn (int $id): array => ['id' => $id, 'name' => 'Persona '.$id, 'email' => $id.'@test.mx', 'children' => []];
         $userMap = [1 => $node(1), 2 => $node(2), 3 => $node(3), 4 => $node(4)];
-        $superiorIdsByUser = [3 => [1, 2], 4 => [3]];
-        $subordinateIdsByUser = [1 => [3], 2 => [3], 3 => [4]];
 
         $method = new \ReflectionMethod($service, 'buildTreeFromUserMap');
         $method->setAccessible(true);
-        $tree = $method->invoke($service, $userMap, $superiorIdsByUser, $subordinateIdsByUser, [1, 2, 3, 4]);
+        $tree = $method->invoke($service, $userMap, [3 => [1, 2], 4 => [3]], [1 => [3], 2 => [3], 3 => [4]], [1, 2, 3, 4]);
 
-        $roots = collect($tree)->keyBy('id');
-        $this->assertCount(2, $roots);
+        $this->assertCount(1, $tree);
+        $this->assertSame(1, $tree[0]['id']);
+        $this->assertSame([2], array_column($tree[0]['partners'], 'id'));
+        $this->assertCount(1, $tree[0]['children']);
+        $this->assertSame(3, $tree[0]['children'][0]['id']);
+        $this->assertSame(4, $tree[0]['children'][0]['children'][0]['id']);
 
-        foreach ([1, 2] as $bossId) {
-            $copy = $roots[$bossId]['children'][0];
-            $this->assertSame(3, $copy['id']);
-            $this->assertCount(1, $copy['children'], 'La persona compartida conserva a su equipo bajo cada jefe.');
-            $this->assertSame(4, $copy['children'][0]['id']);
-        }
+        $count = new \ReflectionMethod($service, 'countNodesInTree');
+        $count->setAccessible(true);
+        $this->assertSame(4, $count->invoke($service, $tree));
+        $this->assertNotNull($service->pathToUser($tree, 2), 'El segundo jefe también se puede localizar.');
 
+        // Un segundo jefe sin jefe propio se pone junto al otro aunque esté más abajo (no abre otro árbol)
+        $userMap[5] = $node(5);
+        $tree = $method->invoke($service, $userMap, [2 => [1], 5 => [1], 3 => [2, 4]], [1 => [2, 5], 2 => [3], 4 => [3]], [1, 2, 3, 4, 5]);
+        $this->assertCount(1, $tree);
+        $this->assertSame(2, $tree[0]['children'][0]['id']);
+        $this->assertSame([4], array_column($tree[0]['children'][0]['partners'], 'id'));
+    }
+
+    public function test_superiors_from_different_branches_keep_their_own_branch(): void
+    {
+        $service = app(OrganizationChartService::class);
+        $node = fn (int $id): array => ['id' => $id, 'name' => 'Persona '.$id, 'email' => $id.'@test.mx', 'children' => []];
+        $userMap = [1 => $node(1), 2 => $node(2), 3 => $node(3), 4 => $node(4)];
+
+        $method = new \ReflectionMethod($service, 'buildTreeFromUserMap');
+        $method->setAccessible(true);
+        // 2 depende de 1; 4 depende de 2; 3 es de 1 y también de 4 (distinto nivel): nada se encima ni hace círculos
+        $tree = $method->invoke($service, $userMap, [2 => [1], 4 => [2], 3 => [1, 4]], [1 => [2, 3], 2 => [4], 4 => [3]], [1, 2, 3, 4]);
+
+        $this->assertCount(1, $tree);
+        $this->assertSame([], $tree[0]['partners']);
         $instances = [];
         array_walk_recursive($tree, function ($value, $key) use (&$instances): void {
             if ($key === 'instance') {
                 $instances[] = $value;
             }
         });
-        $this->assertSame(count($instances), count(array_unique($instances)), 'Cada posición del árbol tiene su propia llave.');
-
-        $count = new \ReflectionMethod($service, 'countNodesInTree');
-        $count->setAccessible(true);
-        $this->assertSame(4, $count->invoke($service, $tree), 'La persona compartida se dibuja dos veces pero cuenta una sola.');
+        $this->assertSame(count($instances), count(array_unique($instances)));
     }
 
     public function test_prevents_circular_hierarchy(): void
