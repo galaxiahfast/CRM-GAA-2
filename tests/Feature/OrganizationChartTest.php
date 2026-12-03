@@ -459,7 +459,7 @@ class OrganizationChartTest extends TestCase
             ->assertSet('userForm.subordinate_ids', []);
     }
 
-    public function test_editing_keeps_only_the_last_selected_superior(): void
+    public function test_editing_keeps_two_selected_superiors(): void
     {
         ['adminRole' => $adminRole, 'contadorRole' => $contadorRole, 'auxRole' => $auxRole] = $this->seedRoles();
 
@@ -483,15 +483,16 @@ class OrganizationChartTest extends TestCase
             ->test(PanelAdministracion::class)
             ->call('selectUser', $subject->id)
             ->set('userForm.superior_ids', [$manager->id, $director->id])
-            ->assertSet('userForm.superior_ids', [$director->id]);
+            ->assertSet('userForm.superior_ids', [$manager->id, $director->id]);
     }
 
-    public function test_service_rejects_a_second_superior_for_the_same_subordinate(): void
+    public function test_service_accepts_two_superiors_and_rejects_a_third_for_the_same_subordinate(): void
     {
         ['contadorRole' => $contadorRole, 'auxRole' => $auxRole] = $this->seedRoles();
 
         $firstBoss = $this->createUser($contadorRole, 'first-boss@test.mx', 'Primer Jefe');
         $secondBoss = $this->createUser($contadorRole, 'second-boss@test.mx', 'Segundo Jefe');
+        $thirdBoss = $this->createUser($contadorRole, 'third-boss@test.mx', 'Tercer Jefe');
         $subordinate = $this->createUser($auxRole, 'single-boss@test.mx', 'Subordinado');
         $service = app(OrganizationChartService::class);
 
@@ -500,15 +501,29 @@ class OrganizationChartTest extends TestCase
             'superior_id' => $firstBoss->id,
         ]);
 
-        $this->expectException(ValidationException::class);
-
         $service->createRelation([
             'subordinate_id' => $subordinate->id,
             'superior_id' => $secondBoss->id,
         ]);
+
+        $this->assertDatabaseHas('user_hierarchy_relations', [
+            'subordinate_id' => $subordinate->id,
+            'superior_id' => $firstBoss->id,
+        ]);
+        $this->assertDatabaseHas('user_hierarchy_relations', [
+            'subordinate_id' => $subordinate->id,
+            'superior_id' => $secondBoss->id,
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        $service->createRelation([
+            'subordinate_id' => $subordinate->id,
+            'superior_id' => $thirdBoss->id,
+        ]);
     }
 
-    public function test_editing_does_not_offer_a_subordinate_assigned_to_another_boss(): void
+    public function test_editing_offers_a_subordinate_with_one_boss_for_a_shared_leadership(): void
     {
         ['adminRole' => $adminRole, 'contadorRole' => $contadorRole, 'auxRole' => $auxRole] = $this->seedRoles();
 
@@ -527,7 +542,7 @@ class OrganizationChartTest extends TestCase
             ->test(PanelAdministracion::class)
             ->call('selectUser', $secondBoss->id)
             ->assertViewHas('subordinateCandidates', function ($candidates) use ($assignedSubordinate, $availableSubordinate): bool {
-                return ! $candidates->contains('id', $assignedSubordinate->id)
+                return $candidates->contains('id', $assignedSubordinate->id)
                     && $candidates->contains('id', $availableSubordinate->id);
             });
     }

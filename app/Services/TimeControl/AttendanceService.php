@@ -14,9 +14,12 @@ class AttendanceService
     /**
      * Procesa registros crudos de asistencia agrupados por día.
      *
-     * @param  array{hourly_rate: float, bonus_amount: float, day_overrides: array<string, array{hourly_rate: float, bonus_amount: float, modified_individual: bool}>}  $settings
+     * Con el periodo ($from/$to) también aparecen los días que solo existen por un ajuste (marcas agregadas a mano en un
+     * día sin marcas del reloj). Los días quitados del informe no se cuentan; con $includeExcluded se muestran en 0.
+     *
+     * @param  array{hourly_rate: float, bonus_amount: float, day_overrides: array<string, array<string, mixed>>}  $settings
      */
-    public function processPayroll(Collection $records, array $settings): array
+    public function processPayroll(Collection $records, array $settings, ?string $from = null, ?string $to = null, bool $includeExcluded = false): array
     {
         $diasDict = [];
         $detalles = [];
@@ -38,6 +41,14 @@ class AttendanceService
             ];
         }
 
+        if ($from !== null && $to !== null) {
+            foreach ($this->settingsService->overrideDatesBetween($settings, $from, $to) as $overrideDate) {
+                if (! isset($diasDict[$overrideDate]) && $this->settingsService->correctedMarksForDay($settings, $overrideDate)) {
+                    $diasDict[$overrideDate] = [];
+                }
+            }
+        }
+
         krsort($diasDict);
 
         $resumenNomina = [];
@@ -50,6 +61,11 @@ class AttendanceService
 
         foreach ($diasDict as $fechaStr => $items) {
             usort($items, fn ($a, $b) => $a['objeto']->timestamp <=> $b['objeto']->timestamp);
+            $marcasReloj = array_column($items, 'hora_txt');
+            $excluido = $this->settingsService->isDayExcluded($settings, $fechaStr);
+            if ($excluido && ! $includeExcluded) {
+                continue;
+            }
 
             $correctedMarks = $this->settingsService->correctedMarksForDay($settings, $fechaStr);
             if ($correctedMarks !== null) {
@@ -92,9 +108,15 @@ class AttendanceService
                     : round($horasDecimal * $hourlyRate, 2))
                 : 0.0;
             $totalDia = $esCorrecto ? round($pagoBase + $bonoDia + $bonoExtraDia, 2) : 0.0;
-            $estado = $tieneImpares
+            if ($excluido) {
+                $pagoBase = 0.0;
+                $bonoDia = 0.0;
+                $bonoExtraDia = 0.0;
+                $totalDia = 0.0;
+            }
+            $estado = $excluido ? 'Quitada del informe' : ($tieneImpares
                 ? ($rates['modified_individual'] ? 'Modificado / Revisar' : 'Impar / Revisar')
-                : ($rates['modified_individual'] ? 'Corregido' : 'Correcto');
+                : ($rates['modified_individual'] ? 'Corregido' : 'Correcto'));
 
             $resumenNomina[] = [
                 'fecha' => $fechaStr,
@@ -112,6 +134,8 @@ class AttendanceService
                 'is_weekend' => $esFinDeSemana,
                 'detalles_marcas' => implode(', ', $marcasImprimir),
                 'marks' => $marcasImprimir,
+                'device_marks' => $marcasReloj,
+                'excluded' => $excluido,
                 'tiempo_segundos' => $tiempoNeto,
                 'pago_base_raw' => $pagoBase,
                 'comida_raw' => $bonoDia,
@@ -119,7 +143,7 @@ class AttendanceService
                 'total_raw' => $totalDia,
             ];
 
-            if ($esCorrecto) {
+            if ($esCorrecto && ! $excluido) {
                 $totalSegundosPeriodo += $tiempoNeto;
                 $totalDecimalPeriodo += $horasDecimal;
                 $totalPagoBasePeriodo += $pagoBase;

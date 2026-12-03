@@ -5,6 +5,7 @@ namespace App\Livewire\TimeControl\Admin;
 use App\Models\User;
 use App\Services\ReferenceDataCache;
 use App\Services\Reports\ReportExportManager;
+use App\Services\TimeControl\AttendanceDayChangedException;
 use App\Services\TimeControl\AttendanceExportService;
 use App\Services\TimeControl\AttendanceService;
 use App\Services\TimeControl\AttendanceSettingsService;
@@ -12,6 +13,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -58,6 +60,8 @@ class AttendanceManagement extends Component
 
     public string $editingEmployeeName = '';
 
+    public string $editingEmployeePhoto = '';
+
     public string $editingEmployeeId = '';
 
     public $editingHourlyRate = 20.00;
@@ -97,6 +101,40 @@ class AttendanceManagement extends Component
     public array $originalModalMarks = [];
 
     public string $modalChangeComment = '';
+
+    /** Panel de la jornada: «edit» (marcas y pagos del día) o «delete» (quitar ajustes o quitar la jornada del informe). */
+    public string $dayPanelSection = 'edit';
+
+    /** Pago base fijo del día (opcional): si se llena, reemplaza a horas × pago por hora. */
+    public $modalDailyPayAmount = '';
+
+    /** @var list<string> Marcas tal como llegaron del reloj (referencia; nunca se modifican) */
+    public array $modalDeviceMarks = [];
+
+    /** Versión del ajuste al abrir el panel: si cambia antes de guardar, otra persona editó el día. */
+    public string $dayStamp = '';
+
+    public bool $selectedDayExcluded = false;
+
+    public bool $selectedDayModified = false;
+
+    public string $selectedEmployeePhoto = '';
+
+    // Apartado «Agregar»: una jornada completa en un día que el reloj no tiene
+    public string $newDayDate = '';
+
+    /** @var list<string> */
+    public array $newDayMarks = ['', ''];
+
+    public $newDayHourlyRate = 0.0;
+
+    public $newDayBonusAmount = 0.0;
+
+    public $newDayExtraBonusAmount = 0.0;
+
+    public $newDayDailyPayAmount = '';
+
+    public float $newDayCalculatedTotal = 0.0;
 
     /** @var array<int, array<string, mixed>> */
     public $payrollRows = [];
@@ -176,6 +214,13 @@ class AttendanceManagement extends Component
         $this->selectionReportIsCurrent = false;
     }
 
+    /** Al guardar la ficha del organigrama abierta desde aquí, se vuelve a dibujar con el ID y los pagos nuevos. */
+    #[On('user-ficha-saved')]
+    public function refreshAfterUserFicha(): void
+    {
+        app(ReferenceDataCache::class)->forgetEmployeeSuggestions();
+    }
+
     public function openEmployeeIdModal(int $userId, AttendanceSettingsService $settingsService): void
     {
         abort_unless(Gate::allows('view-time-admin'), 403);
@@ -184,6 +229,7 @@ class AttendanceManagement extends Component
 
         $this->editingEmployeeUserId = $user->id;
         $this->editingEmployeeName = trim($user->name.' '.$user->last_name);
+        $this->editingEmployeePhoto = (string) $user->avatarUrl();
         $this->editingEmployeeId = (string) $user->employee_id;
         $profile = $user->activeOrganizationalProfile;
         $settings = filled($user->employee_id)
@@ -216,7 +262,7 @@ class AttendanceManagement extends Component
     {
         $this->showEmployeeIdModal = false;
         $this->employeeIdSuggestionsRequested = false;
-        $this->reset(['editingEmployeeUserId', 'editingEmployeeName', 'editingEmployeeId']);
+        $this->reset(['editingEmployeeUserId', 'editingEmployeeName', 'editingEmployeePhoto', 'editingEmployeeId']);
         $this->editingHourlyRate = AttendanceSettingsService::DEFAULT_HOURLY_RATE;
         $this->editingFoodAllowance = AttendanceSettingsService::DEFAULT_BONUS_AMOUNT;
         $this->resetErrorBag(['editingEmployeeId', 'editingHourlyRate', 'editingFoodAllowance']);
@@ -335,7 +381,7 @@ class AttendanceManagement extends Component
 
         if (! $this->changeHistoryLoaded) {
             $employees = User::query()
-                ->select('id', 'name', 'last_name', 'employee_id')
+                ->select('id', 'name', 'last_name', 'employee_id', 'profile_photo_path', 'gender')
                 ->whereNotNull('employee_id')
                 ->where('employee_id', '!=', '')
                 ->get();
@@ -344,6 +390,7 @@ class AttendanceManagement extends Component
                 return collect($settingsService->changeHistoryForEmployee((string) $user->employee_id))
                     ->map(fn (array $change): array => array_merge($change, [
                         'employee_name' => trim($user->name.' '.$user->last_name),
+                        'employee_photo' => $user->avatarUrl(),
                     ]));
             });
 
@@ -369,6 +416,8 @@ class AttendanceManagement extends Component
                         'is_example' => false,
                         'employee_name' => (string) ($change['employee_name'] ?? 'Colaborador'),
                         'employee_id' => (string) ($change['employee_id'] ?? ''),
+                        'employee_photo' => (string) ($change['employee_photo'] ?? ''),
+                        'action' => (string) ($change['action'] ?? 'edit'),
                         'date' => $date,
                         'changed_at' => $changedAt,
                         'admin_name' => $adminNames->get($change['admin_id'] ?? null, 'Administrador'),
@@ -494,7 +543,7 @@ class AttendanceManagement extends Component
         $this->generalBonusAmount = $settings['bonus_amount'];
 
         $records = $attendanceService->fetchRecords($this->employeeId, $this->from, $this->to);
-        $result = $attendanceService->processPayroll($records, $settings);
+        $result = $attendanceService->processPayroll($records, $settings, $this->from, $this->to, includeExcluded: true);
 
         $this->payrollRows = $result['resumen'];
         $this->totalsFooter = $result['totales_pie'];
@@ -517,6 +566,7 @@ class AttendanceManagement extends Component
             $this->employeeId,
             (float) $this->generalHourlyRate,
             (float) $this->generalBonusAmount,
+            preserveDayOverrides: true,
         );
 
         $user = User::query()->with('activeOrganizationalProfile')->find($this->userId);
@@ -525,7 +575,7 @@ class AttendanceManagement extends Component
             'food_allowance' => (float) $this->generalBonusAmount,
         ]);
 
-        session()->flash('message', 'Tarifas generales aplicadas. Los ajustes individuales previos fueron reemplazados.');
+        session()->flash('message', 'Tarifas generales aplicadas. Los días con ajuste individual conservan su ajuste.');
         $this->searchAttendance(app(AttendanceService::class), $settingsService);
     }
 
@@ -535,19 +585,34 @@ class AttendanceManagement extends Component
 
         $row = collect($this->payrollRows)->firstWhere('fecha', $fecha);
 
-        if (! $row) {
+        if (! $row || empty($this->employeeId)) {
+            $this->dispatch('notify', message: 'No se encontró esa jornada en el informe. Vuelve a generarlo e inténtalo de nuevo.', type: 'error');
+
             return;
         }
+
+        $settingsService = app(AttendanceSettingsService::class);
+        $settings = $settingsService->getSettings($this->employeeId, (float) $this->generalHourlyRate, (float) $this->generalBonusAmount);
+        $override = $settings['day_overrides'][$fecha] ?? [];
 
         $this->selectedDate = $fecha;
         $this->selectedDateIsWeekend = Carbon::parse($fecha)->isWeekend();
         $this->modalHourlyRate = (float) ($row['hourly_rate'] ?? $this->generalHourlyRate);
         $this->modalBonusAmount = $this->selectedDateIsWeekend
             ? 0.0
-            : (float) ($row['comida_raw'] ?? $this->generalBonusAmount);
-        $this->modalExtraBonusAmount = (float) ($row['bono_raw'] ?? 0.0);
+            // Lo individual del día y, si no hay, lo general (no el importe del renglón: en días impares sale en 0)
+            : (float) ($override['bonus_amount'] ?? $this->generalBonusAmount);
+        $this->modalExtraBonusAmount = (float) ($override['extra_bonus_amount'] ?? 0.0);
+        $this->modalDailyPayAmount = isset($override['daily_pay_amount']) ? (string) $override['daily_pay_amount'] : '';
         $this->modalMarks = array_values($row['marks'] ?? []);
         $this->originalModalMarks = $this->modalMarks;
+        $this->modalDeviceMarks = array_values($row['device_marks'] ?? []);
+        $this->dayStamp = $settingsService->stampForDay($settings, $fecha);
+        $this->selectedDayExcluded = (bool) ($row['excluded'] ?? false);
+        $this->selectedDayModified = (bool) ($row['modified_individual'] ?? false);
+        $this->selectedEmployeePhoto = (string) (User::find($this->userId)?->avatarUrl() ?? '');
+        $this->dayPanelSection = 'edit';
+        $this->prepareNewDay();
         $this->modalChangeComment = '';
         $this->resetValidation();
         $this->recalculateModalAmounts();
@@ -592,66 +657,377 @@ class AttendanceManagement extends Component
         $this->recalculateModalAmounts();
     }
 
+    public function updatedModalDailyPayAmount(): void
+    {
+        $this->recalculateModalAmounts();
+    }
+
     public function closeModal(): void
     {
         $this->showAttendanceModal = false;
         $this->reset([
             'selectedDate', 'modalMarks', 'originalModalMarks', 'modalChangeComment',
             'selectedDateIsWeekend', 'modalCalculatedBasePay', 'modalCalculatedTotal', 'modalExtraBonusAmount',
+            'modalDailyPayAmount', 'modalDeviceMarks', 'dayStamp', 'selectedDayExcluded', 'selectedDayModified',
+            'selectedEmployeePhoto', 'dayPanelSection',
+            'newDayDate', 'newDayMarks', 'newDayHourlyRate', 'newDayBonusAmount', 'newDayExtraBonusAmount',
+            'newDayDailyPayAmount', 'newDayCalculatedTotal',
         ]);
         $this->resetValidation();
     }
 
+    /**
+     * Guarda la edición del día. Lo que se cambie queda como individual de ese día (tiene prioridad); lo que quede igual
+     * a lo general se guarda como «usar lo general», así un cambio posterior de la tarifa general sí le llega.
+     */
     public function saveDayAdjustment(AttendanceSettingsService $settingsService): void
     {
         abort_unless(Gate::allows('view-time-admin'), 403);
 
-        if (empty($this->employeeId) || empty($this->selectedDate)) {
+        if (! $this->dayIsOpen()) {
+            return;
+        }
+
+        $this->modalChangeComment = trim($this->modalChangeComment);
+        $this->modalDailyPayAmount = trim((string) $this->modalDailyPayAmount);
+        $this->errorToastVersion++;
+        $this->validateDayComment([
+            'modalHourlyRate' => 'required|numeric|min:0|max:100000',
+            'modalBonusAmount' => 'required|numeric|min:0|max:100000',
+            'modalExtraBonusAmount' => 'required|numeric|min:0|max:100000',
+            'modalDailyPayAmount' => 'nullable|numeric|min:0|max:1000000',
+            'modalMarks' => ['required', 'array', 'min:1', 'max:30'],
+            'modalMarks.*' => ['required', 'date_format:H:i:s', 'distinct'],
+        ]);
+
+        $marks = collect($this->modalMarks)->sort()->values()->all();
+        $deviceMarks = collect($this->modalDeviceMarks)->sort()->values()->all();
+        $sameAsGeneral = fn ($value, $general): bool => abs((float) $value - (float) $general) < 0.005;
+        $fields = [
+            'hourly_rate' => $sameAsGeneral($this->modalHourlyRate, $this->generalHourlyRate) ? null : (float) $this->modalHourlyRate,
+            'bonus_amount' => $this->selectedDateIsWeekend
+                ? 0.0
+                : ($sameAsGeneral($this->modalBonusAmount, $this->generalBonusAmount) ? null : (float) $this->modalBonusAmount),
+            'extra_bonus_amount' => (float) $this->modalExtraBonusAmount > 0 ? (float) $this->modalExtraBonusAmount : null,
+            'daily_pay_amount' => $this->modalDailyPayAmount === '' ? null : (float) $this->modalDailyPayAmount,
+            // Si las marcas quedan iguales a las del reloj no se congelan: así una marca que llegue después sí se ve.
+            'marks' => $marks === $deviceMarks ? null : $marks,
+        ];
+
+        $saved = $this->runDayChange(fn () => $settingsService->saveDayEdit(
+            $this->employeeId,
+            $this->selectedDate,
+            $fields,
+            $this->modalChangeComment,
+            auth()->id(),
+            $this->originalModalMarks,
+            $this->dayStamp,
+        ));
+        if (! $saved) {
+            return;
+        }
+
+        $message = count($marks) % 2 === 0
+            ? 'Jornada corregida y recalculada correctamente.'
+            : 'Jornada modificada; aún requiere revisión porque conserva un número impar de marcas.';
+        $this->afterDayChange($settingsService, $message);
+    }
+
+    /** Abre el panel directo en «Agregar» (botón de la tabla), sin una jornada elegida. */
+    public function openAddDay(): void
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+
+        if (empty($this->employeeId) || ! $this->searched) {
+            $this->dispatch('notify', message: 'Primero genera el informe y elige a una persona.', type: 'error');
+
+            return;
+        }
+
+        $this->closeModal();
+        $this->selectedEmployeePhoto = (string) (User::find($this->userId)?->avatarUrl() ?? '');
+        $this->prepareNewDay();
+        $this->dayPanelSection = 'add';
+        $this->showAttendanceModal = true;
+    }
+
+    public function addNewDayMark(): void
+    {
+        $this->newDayMarks[] = '';
+        $this->recalculateNewDayTotal();
+    }
+
+    public function removeNewDayMark(int $index): void
+    {
+        if (! array_key_exists($index, $this->newDayMarks)) {
+            return;
+        }
+        unset($this->newDayMarks[$index]);
+        $this->newDayMarks = array_values($this->newDayMarks);
+        $this->resetValidation('newDayMarks.'.$index);
+        $this->recalculateNewDayTotal();
+    }
+
+    public function updated($property): void
+    {
+        if (is_string($property) && str_starts_with($property, 'newDay')) {
+            if ($property === 'newDayDate' && $this->newDayDate !== '' && Carbon::hasFormat($this->newDayDate, 'Y-m-d') && Carbon::parse($this->newDayDate)->isWeekend()) {
+                $this->newDayBonusAmount = 0.0;
+            }
+            $this->recalculateNewDayTotal();
+        }
+    }
+
+    /** Guarda una jornada nueva (todo un renglón) en un día del periodo que no tiene marcas del reloj. */
+    public function saveNewDay(AttendanceSettingsService $settingsService): void
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+
+        if (empty($this->employeeId) || ! $this->showAttendanceModal) {
+            $this->dispatch('notify', message: 'El panel ya no está abierto. Vuelve a abrirlo e inténtalo de nuevo.', type: 'error');
+
+            return;
+        }
+
+        $this->modalChangeComment = trim($this->modalChangeComment);
+        $this->newDayDailyPayAmount = trim((string) $this->newDayDailyPayAmount);
+        $this->errorToastVersion++;
+        $this->validate([
+            'newDayDate' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$this->from, 'before_or_equal:'.$this->to],
+            'newDayMarks' => ['required', 'array', 'min:1', 'max:30'],
+            'newDayMarks.*' => ['required', 'date_format:H:i:s', 'distinct'],
+            'newDayHourlyRate' => 'required|numeric|min:0|max:100000',
+            'newDayBonusAmount' => 'required|numeric|min:0|max:100000',
+            'newDayExtraBonusAmount' => 'required|numeric|min:0|max:100000',
+            'newDayDailyPayAmount' => 'nullable|numeric|min:0|max:1000000',
+            'modalChangeComment' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'newDayDate.required' => 'Elige el día de la jornada.',
+            'newDayDate.after_or_equal' => 'El día debe estar dentro del periodo del informe.',
+            'newDayDate.before_or_equal' => 'El día debe estar dentro del periodo del informe.',
+            'newDayMarks.required' => 'Agrega al menos una marca.',
+            'newDayMarks.min' => 'Agrega al menos una marca.',
+            'newDayMarks.*.required' => 'Elige la hora de esta marca o quítala.',
+            'newDayMarks.*.date_format' => 'La hora no es válida (usa horas, minutos y segundos).',
+            'newDayMarks.*.distinct' => 'Esta marca está repetida.',
+            'modalChangeComment.required' => 'Escribe el motivo del cambio; queda en el historial.',
+            'modalChangeComment.min' => 'El motivo debe tener al menos 5 caracteres.',
+        ], [
+            'newDayDate' => 'día', 'newDayHourlyRate' => 'pago por hora', 'newDayBonusAmount' => 'comida',
+            'newDayExtraBonusAmount' => 'bono del día', 'newDayDailyPayAmount' => 'pago base fijo', 'modalChangeComment' => 'motivo del cambio',
+        ]);
+
+        // Un día que ya está en el informe se corrige desde su fila (así no se pisan las marcas que ya tiene)
+        if (collect($this->payrollRows)->contains('fecha', $this->newDayDate)) {
+            $message = 'Ese día ya tiene una jornada en el informe: ábrela desde su fila para corregirla.';
+            $this->addError('newDayDate', $message);
+            $this->dispatch('notify', message: $message, type: 'error');
+
+            return;
+        }
+        $deviceMarks = app(AttendanceService::class)->fetchRecords($this->employeeId, $this->newDayDate, $this->newDayDate);
+        if ($deviceMarks->isNotEmpty()) {
+            $message = 'El reloj ya tiene marcas de ese día. Vuelve a generar el informe y corrígelo desde su fila.';
+            $this->addError('newDayDate', $message);
+            $this->dispatch('notify', message: $message, type: 'error');
+
+            return;
+        }
+
+        $settings = $settingsService->getSettings($this->employeeId, (float) $this->generalHourlyRate, (float) $this->generalBonusAmount);
+        $isWeekend = Carbon::parse($this->newDayDate)->isWeekend();
+        $sameAsGeneral = fn ($value, $general): bool => abs((float) $value - (float) $general) < 0.005;
+        $fields = [
+            'hourly_rate' => $sameAsGeneral($this->newDayHourlyRate, $this->generalHourlyRate) ? null : (float) $this->newDayHourlyRate,
+            'bonus_amount' => $isWeekend ? 0.0 : ($sameAsGeneral($this->newDayBonusAmount, $this->generalBonusAmount) ? null : (float) $this->newDayBonusAmount),
+            'extra_bonus_amount' => (float) $this->newDayExtraBonusAmount > 0 ? (float) $this->newDayExtraBonusAmount : null,
+            'daily_pay_amount' => $this->newDayDailyPayAmount === '' ? null : (float) $this->newDayDailyPayAmount,
+            'marks' => collect($this->newDayMarks)->sort()->values()->all(),
+        ];
+        $date = $this->newDayDate;
+        $marksCount = count($fields['marks']);
+
+        $saved = $this->runDayChange(fn () => $settingsService->saveDayEdit(
+            $this->employeeId,
+            $date,
+            $fields,
+            $this->modalChangeComment,
+            auth()->id(),
+            [],
+            $settingsService->stampForDay($settings, $date),
+        ));
+        if (! $saved) {
+            return;
+        }
+
+        $this->afterDayChange($settingsService, $marksCount % 2 === 0
+            ? 'Jornada agregada al informe.'
+            : 'Jornada agregada; requiere revisión porque tiene un número impar de marcas.');
+    }
+
+    private function prepareNewDay(): void
+    {
+        $this->newDayDate = '';
+        $this->newDayMarks = ['', ''];
+        $this->newDayHourlyRate = (float) $this->generalHourlyRate;
+        $this->newDayBonusAmount = (float) $this->generalBonusAmount;
+        $this->newDayExtraBonusAmount = 0.0;
+        $this->newDayDailyPayAmount = '';
+        $this->newDayCalculatedTotal = 0.0;
+    }
+
+    private function recalculateNewDayTotal(): void
+    {
+        $marks = collect($this->newDayMarks)
+            ->filter(fn ($mark) => is_string($mark) && preg_match('/^\d{2}:\d{2}:\d{2}$/', $mark))
+            ->sort()
+            ->values();
+        if ($marks->isEmpty() || $marks->count() % 2 !== 0) {
+            $this->newDayCalculatedTotal = 0.0;
+
+            return;
+        }
+        $seconds = 0;
+        for ($index = 0; $index < $marks->count(); $index += 2) {
+            $start = Carbon::createFromFormat('H:i:s', $marks[$index]);
+            $end = Carbon::createFromFormat('H:i:s', $marks[$index + 1]);
+            if ($end->greaterThan($start)) {
+                $seconds += $start->diffInSeconds($end);
+            }
+        }
+        $dailyPay = trim((string) $this->newDayDailyPayAmount);
+        $base = $dailyPay !== '' && is_numeric($dailyPay)
+            ? max(0, (float) $dailyPay)
+            : round($seconds / 3600, 2) * max(0, (float) $this->newDayHourlyRate);
+        $isWeekend = $this->newDayDate !== '' && Carbon::hasFormat($this->newDayDate, 'Y-m-d') && Carbon::parse($this->newDayDate)->isWeekend();
+        $meal = $isWeekend ? 0.0 : max(0, (float) $this->newDayBonusAmount);
+        $this->newDayCalculatedTotal = round($base + $meal + max(0, (float) $this->newDayExtraBonusAmount), 2);
+    }
+
+    /** Quita los ajustes del día: vuelve a las marcas del reloj y a lo general. Queda en el historial. */
+    public function clearDayAdjustment(AttendanceSettingsService $settingsService): void
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+        if (! $this->dayIsOpen()) {
+            return;
+        }
+        if (! $this->selectedDayModified) {
+            $this->dispatch('notify', message: 'Esta jornada no tiene ajustes individuales que quitar.', type: 'error');
+
             return;
         }
 
         $this->modalChangeComment = trim($this->modalChangeComment);
         $this->errorToastVersion++;
-        $this->validate([
-            'modalHourlyRate' => 'required|numeric|min:0',
-            'modalBonusAmount' => 'required|numeric|min:0',
-            'modalExtraBonusAmount' => 'required|numeric|min:0',
-            'modalMarks' => ['required', 'array', 'min:1'],
-            'modalMarks.*' => ['required', 'date_format:H:i:s', 'distinct'],
-            'modalChangeComment' => ['required', 'string', 'min:5', 'max:500'],
-        ], [], [
-            'modalHourlyRate' => 'pago por hora',
-            'modalBonusAmount' => 'bono de comida',
-            'modalExtraBonusAmount' => 'bono adicional',
-            'modalMarks' => 'marcas o chequeos',
-            'modalMarks.*' => 'marca o chequeo',
-            'modalChangeComment' => 'comentario del cambio',
-        ]);
+        $this->validateDayComment();
 
-        $marks = collect($this->modalMarks)->sort()->values()->all();
-        $bonusAmount = Carbon::parse($this->selectedDate)->isWeekend()
-            ? 0.0
-            : (float) $this->modalBonusAmount;
-        $settingsService->saveDayOverride(
+        $saved = $this->runDayChange(fn () => $settingsService->clearDayOverride(
             $this->employeeId,
             $this->selectedDate,
-            (float) $this->modalHourlyRate,
-            $bonusAmount,
             $this->modalChangeComment,
             auth()->id(),
             $this->originalModalMarks,
-            $marks,
-            extraBonusAmount: (float) $this->modalExtraBonusAmount,
-        );
+            $this->dayStamp,
+            $this->modalDeviceMarks,
+        ));
+        if ($saved) {
+            $this->afterDayChange($settingsService, 'Se quitaron los ajustes del día: usa las marcas del reloj y los pagos generales.');
+        }
+    }
 
+    /** Quita la jornada del informe (no se cuenta ni se paga) o la vuelve a incluir. Las marcas del reloj no se borran. */
+    public function toggleDayExcluded(AttendanceSettingsService $settingsService): void
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+        if (! $this->dayIsOpen()) {
+            return;
+        }
+
+        $this->modalChangeComment = trim($this->modalChangeComment);
+        $this->errorToastVersion++;
+        $this->validateDayComment();
+
+        $exclude = ! $this->selectedDayExcluded;
+        $saved = $this->runDayChange(fn () => $settingsService->setDayExcluded(
+            $this->employeeId,
+            $this->selectedDate,
+            $exclude,
+            $this->modalChangeComment,
+            auth()->id(),
+            $this->originalModalMarks,
+            $this->dayStamp,
+        ));
+        if ($saved) {
+            $this->afterDayChange($settingsService, $exclude
+                ? 'La jornada se quitó del informe. Puedes volver a incluirla desde la misma fila.'
+                : 'La jornada volvió a incluirse en el informe.');
+        }
+    }
+
+    private function dayIsOpen(): bool
+    {
+        if (empty($this->employeeId) || empty($this->selectedDate) || ! $this->showAttendanceModal) {
+            $this->dispatch('notify', message: 'La jornada ya no está abierta. Vuelve a abrirla e inténtalo de nuevo.', type: 'error');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** @param array<string, mixed> $rules */
+    private function validateDayComment(array $rules = []): void
+    {
+        $this->validate($rules + [
+            'modalChangeComment' => ['required', 'string', 'min:5', 'max:500'],
+        ], [
+            'modalChangeComment.required' => 'Escribe el motivo del cambio; queda en el historial.',
+            'modalChangeComment.min' => 'El motivo debe tener al menos 5 caracteres.',
+            'modalMarks.required' => 'Deja al menos una marca. Para no contar el día usa «Eliminar».',
+            'modalMarks.min' => 'Deja al menos una marca. Para no contar el día usa «Eliminar».',
+            'modalMarks.*.required' => 'Elige la hora de esta marca o quítala.',
+            'modalMarks.*.date_format' => 'La hora no es válida (usa horas, minutos y segundos).',
+            'modalMarks.*.distinct' => 'Esta marca está repetida.',
+        ], [
+            'modalHourlyRate' => 'pago por hora',
+            'modalBonusAmount' => 'comida',
+            'modalExtraBonusAmount' => 'bono del día',
+            'modalDailyPayAmount' => 'pago base fijo',
+            'modalMarks' => 'marcas',
+            'modalMarks.*' => 'marca',
+            'modalChangeComment' => 'motivo del cambio',
+        ]);
+    }
+
+    /** Ejecuta el guardado y avisa de cualquier error (nunca falla en silencio). */
+    private function runDayChange(callable $change): bool
+    {
+        try {
+            $change();
+
+            return true;
+        } catch (AttendanceDayChangedException $exception) {
+            $this->addError('modalChangeComment', $exception->getMessage());
+            $this->dispatch('notify', message: $exception->getMessage(), type: 'error');
+        } catch (\Throwable $exception) {
+            report($exception);
+            $message = 'No se pudo guardar la jornada; no se hizo ningún cambio. Inténtalo de nuevo.';
+            $this->addError('modalChangeComment', $message);
+            $this->dispatch('notify', message: $message, type: 'error');
+        }
+
+        return false;
+    }
+
+    private function afterDayChange(AttendanceSettingsService $settingsService, string $message): void
+    {
         $this->changeHistory = [];
         $this->changeHistoryLoaded = false;
         $this->changeHistoryIsExample = false;
 
         $this->closeModal();
-        session()->flash('message', count($marks) % 2 === 0
-            ? 'Jornada corregida y recalculada correctamente.'
-            : 'Jornada modificada; aún requiere revisión porque conserva un número impar de marcas.');
+        session()->flash('message', $message);
+        $this->dispatch('notify', message: $message);
         $this->searchAttendance(app(AttendanceService::class), $settingsService);
     }
 
@@ -686,7 +1062,10 @@ class AttendanceManagement extends Component
         }
 
         $decimalHours = round($seconds / 3600, 2);
-        $this->modalCalculatedBasePay = round($decimalHours * max(0, (float) $this->modalHourlyRate), 2);
+        $dailyPay = trim((string) $this->modalDailyPayAmount);
+        $this->modalCalculatedBasePay = $dailyPay !== '' && is_numeric($dailyPay)
+            ? round(max(0, (float) $dailyPay), 2)
+            : round($decimalHours * max(0, (float) $this->modalHourlyRate), 2);
         $mealBonus = $this->selectedDateIsWeekend ? 0.0 : max(0, (float) $this->modalBonusAmount);
         $extraBonus = max(0, (float) $this->modalExtraBonusAmount);
         $this->modalCalculatedTotal = round($this->modalCalculatedBasePay + $mealBonus + $extraBonus, 2);
@@ -719,6 +1098,8 @@ class AttendanceManagement extends Component
                 'is_example' => true,
                 'employee_name' => $employee ? trim($employee->name.' '.$employee->last_name) : 'Jorge Armando Puc Dzib',
                 'employee_id' => (string) ($employee?->employee_id ?? 'BT003'),
+                'employee_photo' => $employee ? $employee->avatarUrl() : '',
+                'action' => 'edit',
                 'date' => $date->format('d/m/Y'),
                 'changed_at' => $date->setTime(16 - ($index % 5), 10 + $index)->format('d/m/Y H:i'),
                 'admin_name' => 'Administrador de ejemplo',
@@ -753,7 +1134,7 @@ class AttendanceManagement extends Component
         );
 
         $records = $attendanceService->fetchRecords($this->employeeId, $this->from, $this->to);
-        $result = $attendanceService->processPayroll($records, $settings);
+        $result = $attendanceService->processPayroll($records, $settings, $this->from, $this->to);
 
         $meta = [
             'Colaborador' => $this->selectedEmployeeName,
@@ -770,7 +1151,7 @@ class AttendanceManagement extends Component
     public function render(ReferenceDataCache $references)
     {
         $reportUsers = User::query()
-            ->select('id', 'name', 'last_name', 'employee_id')
+            ->select('id', 'name', 'last_name', 'employee_id', 'profile_photo_path', 'gender')
             ->whereNotNull('employee_id')
             ->where('employee_id', '!=', '')
             ->with('activeOrganizationalProfile.physicalArea:id,name')

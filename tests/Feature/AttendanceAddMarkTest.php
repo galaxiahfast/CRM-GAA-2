@@ -67,7 +67,8 @@ class AttendanceAddMarkTest extends TestCase
         // El selector de hora se dibuja fuera del modal (teleport al body). Un clic dentro de él (en la hora, los
         // minutos o los segundos) no debe contar como "clic fuera" del modal: la regla debe ignorar ese selector.
         $this->openDay()
-            ->assertSeeHtml('@click.away="if (! $event.target.closest(\'.attendance-time-popover\')) $wire.closeModal()"')
+            ->assertSeeHtml('data-attendance-day-panel')
+            ->assertSeeHtml('@click.outside="if (pressedInside || $event.target.closest(\'.attendance-time-popover, .app-date-panel\')) return; visible = false; $wire.closeModal()"')
             ->assertSeeHtml('attendance-time-popover panel-surface panel-border fixed z-[100100]')
             ->assertSeeHtml('x-model="hour"')
             ->assertSeeHtml('x-model="minute"')
@@ -82,8 +83,8 @@ class AttendanceAddMarkTest extends TestCase
             ->call('addAttendanceMark')
             ->assertSet('showAttendanceModal', true)
             ->assertSet('modalMarks', ['09:00:00', '13:00:00', ''])
-            ->assertSee('Chequeo 3')
-            ->assertSee('Las marcas impares requieren revisión.')
+            ->assertSee('Marca 3')
+            ->assertSee('Las marcas impares requieren revisión')
             ->assertSeeHtml("timePicker(\$wire.entangle('modalMarks.2').live, 'attendance-mark-2')");
 
         // Una marca vacía no se guarda y avisa en lugar de fallar en silencio

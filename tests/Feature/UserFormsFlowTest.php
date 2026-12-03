@@ -458,7 +458,7 @@ class UserFormsFlowTest extends TestCase
         $this->assertSame(1, UserHierarchyRelation::count());
     }
 
-    public function test_the_boss_checkbox_selects_one_person_at_a_time_and_unchecks_on_second_click(): void
+    public function test_the_boss_checkboxes_allow_two_people_and_uncheck_each_one_independently(): void
     {
         ['admin' => $admin, 'member' => $member, 'boss' => $boss, 'free' => $free] = $this->hierarchyData();
 
@@ -467,10 +467,10 @@ class UserFormsFlowTest extends TestCase
             ->call('beginEditingUser')
             ->assertSet('userForm.superior_ids', [$boss->id])
             ->call('toggleSuperior', $free->id)
+            ->assertSet('userForm.superior_ids', [$boss->id, $free->id])
+            ->call('toggleSuperior', $boss->id)
             ->assertSet('userForm.superior_ids', [$free->id])
-            ->call('toggleSuperior', $boss->id)
-            ->assertSet('userForm.superior_ids', [$boss->id])
-            ->call('toggleSuperior', $boss->id)
+            ->call('toggleSuperior', $free->id)
             ->assertSet('userForm.superior_ids', []);
     }
 

@@ -47,6 +47,7 @@
         init() {
             this.$nextTick(() => window.dispatchEvent(new CustomEvent('organization-chart-shown')));
             this.$nextTick(() => {
+                if (! this.$refs.scaledMain) return;
                 this.scaleObserver = new ResizeObserver(() => this.syncScaledContentHeight());
                 this.scaleObserver.observe(this.$refs.scaledMain);
                 this.syncScaledContentHeight();
@@ -79,7 +80,8 @@
     }"
     data-panel
     data-home
-    class="administration-monochrome relative min-h-[calc(var(--app-dvh)-123px)] w-full min-w-0 overflow-hidden bg-white text-[15px] text-zinc-700"
+    @if ($fichaOnly) data-org-ficha-host @endif
+    class="administration-monochrome {{ $fichaOnly ? 'app-zoom-overlay' : 'relative min-h-[calc(var(--app-dvh)-123px)] w-full min-w-0 overflow-hidden bg-white' }} text-[15px] text-zinc-700"
 >
     {{-- Los estilos van a la cabecera de la página (una sola vez): dentro del componente se enviaban completos en cada actualización de Livewire. --}}
     @push('styles')
@@ -591,152 +593,155 @@
         /* Formularios abiertos desde el Organigrama con el diseño de Inicio: borde de 1px gris #a1a1aa con esquinas de 18px,
            título de 16px en seminegrita y subtítulo gris con 20px exactos entre ellos (cada texto mide lo que sus letras),
            campos de 50px con esquinas de 18px y botones como las etiquetas de Inicio (el principal en negro). */
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) { --panel-border: #a1a1aa; --org-muted: color-mix(in srgb, var(--panel-text) 58%, transparent); border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; box-shadow: 0 0 30px rgba(15, 23, 42, .12) !important; }
-        html.module-dark-theme :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) { --panel-border: #52525b; box-shadow: 0 0 30px rgba(0, 0, 0, .6) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) { --panel-border: #a1a1aa; --org-muted: color-mix(in srgb, var(--panel-text) 58%, transparent); border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; box-shadow: 0 0 30px rgba(15, 23, 42, .12) !important; }
+        html.module-dark-theme :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) { --panel-border: #52525b; box-shadow: 0 0 30px rgba(0, 0, 0, .6) !important; }
         /* El panel se dibuja fuera del escalado general de la aplicación: 20px en CSS son 20px visibles. */
         [data-administration-modal="user-details"] { zoom: calc(1 / var(--app-zoom, 1)); }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] > .org-user-modal.administration-form-panel { position: absolute !important; inset: 0 0 0 auto !important; width: min(var(--org-drawer-w), 100vw) !important; max-width: var(--org-drawer-w) !important; height: 100% !important; min-height: 100% !important; max-height: 100% !important; border: 1px solid var(--panel-border) !important; border-right-width: 0 !important; border-radius: 18px 0 0 18px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(header, footer, .border-t, .border-b, hr) { border-color: var(--panel-border) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > header, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > form > footer, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) > footer { padding: 20px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header :is(h1, p) { padding: 0 !important; line-height: 20px !important; overflow: hidden !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header h1 { font-size: 15px !important; font-weight: 600 !important; color: var(--panel-text) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header p { font-size: 15px !important; color: var(--org-muted) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header .flex-col { gap: 20px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-title-icon { display: none !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[aria-label="Cerrar"], :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[wire\:click="closeUserDetails"] { display: grid !important; height: 50px !important; width: 50px !important; padding: 0 !important; place-items: center; flex-shrink: 0; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; font-size: 20px !important; line-height: 20px !important; min-width: 50px; min-height: 50px; transition: background-color 150ms ease; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[aria-label="Cerrar"]:hover, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) header button[wire\:click="closeUserDetails"]:hover { background: var(--panel-hover, var(--panel-subtle)) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-section-title { margin-top: 0; font-size: 15px !important; font-weight: 600 !important; line-height: 20px !important; color: var(--panel-text) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(label, [id$="-label"]) { font-weight: 400 !important; color: var(--org-muted) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .org-detail-value, .app-date-trigger) { min-height: 50px; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; padding-left: 20px !important; padding-right: 20px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; box-shadow: none !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(input, select, textarea):disabled { color: var(--org-muted) !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] > .org-user-modal.administration-form-panel { position: absolute !important; inset: 0 0 0 auto !important; width: min(var(--org-drawer-w), 100vw) !important; max-width: var(--org-drawer-w) !important; height: 100% !important; min-height: 100% !important; max-height: 100% !important; border: 1px solid var(--panel-border) !important; border-right-width: 0 !important; border-radius: 18px 0 0 18px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) :is(header, footer, .border-t, .border-b, hr) { border-color: var(--panel-border) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) > header, :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) > form > footer, :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) > footer { padding: 20px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) header :is(h1, p) { padding: 0 !important; line-height: 20px !important; overflow: hidden !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) header h1 { font-size: 15px !important; font-weight: 600 !important; color: var(--panel-text) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) header p { font-size: 15px !important; color: var(--org-muted) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) header .flex-col { gap: 20px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .admin-title-icon { display: none !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) header button[aria-label="Cerrar"], :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) header button[wire\:click="closeUserDetails"] { display: grid !important; height: 50px !important; width: 50px !important; padding: 0 !important; place-items: center; flex-shrink: 0; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; font-size: 20px !important; line-height: 20px !important; min-width: 50px; min-height: 50px; transition: background-color 150ms ease; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) header button[aria-label="Cerrar"]:hover, :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) header button[wire\:click="closeUserDetails"]:hover { background: var(--panel-hover, var(--panel-subtle)) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .admin-section-title { margin-top: 0; font-size: 15px !important; font-weight: 600 !important; line-height: 20px !important; color: var(--panel-text) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) :is(label, [id$="-label"]) { font-weight: 400 !important; color: var(--org-muted) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .org-detail-value, .app-date-trigger) { min-height: 50px; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; padding-left: 20px !important; padding-right: 20px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; box-shadow: none !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) :is(input, select, textarea):disabled { color: var(--org-muted) !important; }
         /* Valores: si el texto ocupa varias líneas, 20px entre ellas; con una sola línea el recuadro mide 50px */
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-detail-value { display: block; margin-top: 20px; padding-top: 15px !important; padding-bottom: 15px !important; line-height: 20px !important; overflow-wrap: anywhere; cursor: default; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-btn { display: inline-flex; height: 50px !important; align-items: center; justify-content: center; gap: 20px; min-width: 0 !important; padding: 0 20px !important; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; line-height: 20px !important; transition: border-color 150ms ease, opacity 150ms ease !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-btn:hover { opacity: 1 !important; border-color: var(--panel-text) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-btn-primary { border-color: var(--panel-text) !important; background: var(--panel-text) !important; color: var(--panel-surface) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .admin-btn-primary:hover { opacity: .85 !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) button[class*="bg-red"] { padding: 15px 20px !important; border-radius: 18px !important; line-height: 1.3 !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-choice { padding: 20px !important; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-detail-value { display: block; margin-top: 20px; padding-top: 15px !important; padding-bottom: 15px !important; line-height: 20px !important; overflow-wrap: anywhere; cursor: default; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .admin-btn { display: inline-flex; height: 50px !important; align-items: center; justify-content: center; gap: 20px; min-width: 0 !important; padding: 0 20px !important; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text) !important; line-height: 20px !important; transition: border-color 150ms ease, opacity 150ms ease !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .admin-btn:hover { opacity: 1 !important; border-color: var(--panel-text) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .admin-btn-primary { border-color: var(--panel-text) !important; background: var(--panel-text) !important; color: var(--panel-surface) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .admin-btn-primary:hover { opacity: .85 !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) button[class*="bg-red"] { padding: 15px 20px !important; border-radius: 18px !important; line-height: 1.3 !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-choice { padding: 20px !important; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; }
         /* Textos de las secciones como en Inicio: miden lo que sus letras y quedan a 20px exactos de lo demás */
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p { margin: 0 !important; line-height: 20px !important; color: var(--org-muted) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p + p { margin-top: 20px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p span.text-red-700 { color: #b91c1c; font-weight: 600; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-choice + .org-choice { margin-top: 20px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p { margin: 0 !important; line-height: 20px !important; color: var(--org-muted) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p + p { margin-top: 20px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) :is(section, .org-choice) > p span.text-red-700 { color: #b91c1c; font-weight: 600; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-choice + .org-choice { margin-top: 20px !important; }
         /* Todo a 20px exactos: relleno del cuerpo, entre secciones (sin líneas), entre etiqueta y campo y entre campos. Cada
            texto mide lo que sus letras, así la distancia que se ve es exactamente la del margen. */
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) section:not(:last-child) { border-bottom: 0 !important; padding-bottom: 0 !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) section + section { margin-top: 0 !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) [x-ref="scroller"] > div.p-\[20px\] { padding: 20px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-label { display: block; margin-bottom: 0 !important; font-weight: 400 !important; line-height: 20px !important; color: var(--org-muted) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-label + :is(input, select, textarea, div, p) { margin-top: 20px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-detail-value.org-detail-value, :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-detail-value * { color: var(--panel-text) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-help { margin: 20px 0 0 !important; line-height: 20px !important; color: var(--org-muted) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) section:not(:last-child) { border-bottom: 0 !important; padding-bottom: 0 !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) section + section { margin-top: 0 !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) [x-ref="scroller"] > div.p-\[20px\] { padding: 20px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-label { display: block; margin-bottom: 0 !important; font-weight: 400 !important; line-height: 20px !important; color: var(--org-muted) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-label + :is(input, select, textarea, div, p) { margin-top: 20px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-detail-value.org-detail-value, :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-detail-value * { color: var(--panel-text) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-help { margin: 20px 0 0 !important; line-height: 20px !important; color: var(--org-muted) !important; }
         /* Listas para elegir jefe y subordinados: como «Personas sin asignar» (sin líneas, nombre en seminegrita y correo gris;
            lo elegido en el azul del encabezado) */
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-box { border: 1px solid var(--panel-border) !important; border-radius: 18px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-box { border: 1px solid var(--panel-border) !important; border-radius: 18px !important; }
         /* Una sola medida en las listas del formulario: relleno y separaciones de 20px, sin medios espacios de 10px. */
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row { border: 0 !important; padding: 20px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list > div { scroll-snap-align: start; height: 88px !important; min-height: 88px !important; padding: 0 !important; margin: 0 !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list > div > .org-pick-row { height: 88px !important; min-height: 88px !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list { height: 264px !important; min-height: 264px !important; max-height: 264px !important; border: 0 !important; overflow-y: auto !important; position: relative; overscroll-behavior: auto; scroll-snap-type: y mandatory; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:hover { background: var(--panel-subtle) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row input { accent-color: #000000; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 18px; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-text > span { display: block; line-height: 15px; white-space: nowrap; overflow: clip; overflow-clip-margin: 4px; text-overflow: ellipsis; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-name { font-weight: 600 !important; color: var(--panel-text) !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-mail { margin-top: 0 !important; color: var(--org-muted); }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-row { border: 0 !important; padding: 20px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list > div { scroll-snap-align: start; height: 88px !important; min-height: 88px !important; padding: 0 !important; margin: 0 !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list > div > .org-pick-row { height: 88px !important; min-height: 88px !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .hierarchy-selection-list { height: 264px !important; min-height: 264px !important; max-height: 264px !important; border: 0 !important; overflow-y: auto !important; position: relative; overscroll-behavior: auto; scroll-snap-type: y mandatory; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-row:hover { background: var(--panel-subtle) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-row input { accent-color: #000000; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-text { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 18px; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-text > span { display: block; line-height: 15px; white-space: nowrap; overflow: clip; overflow-clip-margin: 4px; text-overflow: ellipsis; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-name { font-weight: 600 !important; color: var(--panel-text) !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-mail { margin-top: 0 !important; color: var(--org-muted); }
         /* Texto de 15px con cajas exactas (15px de alto): 20px de aire entre nombre y correo y 20px entre una persona y la siguiente; la fila mide 20 + 15 + 18 + 15 + 20 = 88px (relleno de 20px arriba y abajo y 18px entre nombre y correo), sin márgenes ni líneas divisorias. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] label.org-pick-row { height: 88px !important; min-height: 88px !important; margin: 0 !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-pick-box { border: 1px solid var(--panel-border) !important; border-radius: 18px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] label.org-pick-row { height: 88px !important; min-height: 88px !important; margin: 0 !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-pick-box { border: 1px solid var(--panel-border) !important; border-radius: 18px !important; }
         /* En el organigrama la barra de la página no se dibuja nunca (la página sigue desplazándose igual): así los paneles laterales quedan pegados al borde derecho y, al abrirlos o cerrarlos, el contenido de atrás no se mueve. */
         html:has(#organigrama-principal) { scrollbar-width: none; }
         html:has(#organigrama-principal)::-webkit-scrollbar { display: none; width: 0; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel :is(section, div) > p.org-text20, body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel section p.org-text20 { margin-top: -10px !important; margin-bottom: -10px !important; line-height: 35px !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel section h2.org-title15 { margin-top: 0 !important; margin-bottom: 20px !important; line-height: 15px !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .administration-form-panel :is(section, div) > p.org-text20.org-after-label { margin-top: 10px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .administration-form-panel :is(section, div) > p.org-text20, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .administration-form-panel section p.org-text20 { margin-top: -10px !important; margin-bottom: -10px !important; line-height: 35px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .administration-form-panel section h2.org-title15 { margin-top: 0 !important; margin-bottom: 20px !important; line-height: 15px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .administration-form-panel :is(section, div) > p.org-text20.org-after-label { margin-top: 10px !important; }
         .org-form-avatar { display: block; height: 50px; width: 50px; flex-shrink: 0; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 9999px; object-fit: cover; background: var(--panel-header, #fff); }
         .org-empty-state { display: grid; height: 100%; min-height: 90px; place-items: center; padding: 20px; text-align: center; font-size: 15px; line-height: 20px; color: var(--org-muted, #71717a); }
         /* Encabezado de la ficha de usuario: cajas de texto de 15px y 18px entre el nombre y el subtítulo. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header .flex-col { gap: 18px !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header :is(h1, p) { line-height: 15px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header .flex-col { gap: 18px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header :is(h1, p) { line-height: 15px !important; }
         /* Ficha de usuario: líneas solo debajo de las pestañas y encima de los botones de guardar; el encabezado no lleva línea. Entre el encabezado y las pestañas hay 20px, y entre las pestañas y la línea otros 20px. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel header { border: 0 !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer { border-width: 0 !important; position: relative; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] { border-width: 0 !important; padding-top: 0 !important; position: relative; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header :is(h1, p) { padding: 0 !important; margin: 0 !important; overflow: clip !important; overflow-clip-margin: 4px; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel header { border: 0 !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer { border-width: 0 !important; position: relative; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] { border-width: 0 !important; padding-top: 0 !important; position: relative; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header :is(h1, p) { padding: 0 !important; margin: 0 !important; overflow: clip !important; overflow-clip-margin: 4px; }
         .org-module-toggle > span:first-child { overflow: clip; overflow-clip-margin: 4px; }
         /* Lista del ID del checador: las filas se detienen completas (nunca a medias) y el alto es un número exacto de filas. */
         .employee-picker-scroll { scroll-snap-type: y mandatory; }
         .employee-picker-scroll > [role="option"] { scroll-snap-align: start; }
         /* Todos los campos de la ficha miden 50px de alto (los selectores con buscador salían de 55px) y tienen el mismo borde de 1px y esquinas de 18px que «Buscar colaborador». */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, .app-date-trigger, .org-access-actions-btn) { height: 47px !important; min-height: 47px !important; padding-top: 15px !important; padding-bottom: 15px !important; padding-left: 20px !important; line-height: 15px !important; box-sizing: border-box !important; border-width: 1px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, .app-date-trigger, .org-access-actions-btn) { height: 47px !important; min-height: 47px !important; padding-top: 15px !important; padding-bottom: 15px !important; padding-left: 20px !important; line-height: 15px !important; box-sizing: border-box !important; border-width: 1px !important; }
         /* Campos: 20px a los lados y 15px arriba y abajo del texto de 15px: relleno real de 15px arriba y abajo y alto de 47px (15 + 15 + 15 + borde) para que el navegador no agrande el renglón. */
         /* Al hacer clic en un campo su borde se marca en negro (sin aro ni sombra); al solo pasar el puntero no cambia nada. El texto mide 15px en todo el apartado. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger) { transition: border-color 150ms ease; font-size: 15px !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger):is(:focus, :focus-visible, [aria-expanded="true"]) { border-color: var(--panel-text) !important; box-shadow: none !important; outline: none !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger) { transition: border-color 150ms ease; font-size: 15px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger):is(:focus, :focus-visible, [aria-expanded="true"]) { border-color: var(--panel-text) !important; box-shadow: none !important; outline: none !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; }
         /* Botones de la ficha: relleno real de 15px arriba y abajo y 20px a los lados (15 + 18 de texto + 15 + 2 de borde = 50px de alto), no un alto fijo con relleno en 0. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(.admin-btn, nav[aria-label="Secciones del formulario"] > button) { height: auto !important; min-height: 0 !important; padding: 15px 20px !important; line-height: 18px !important; box-sizing: border-box; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal :is(.admin-btn, nav[aria-label="Secciones del formulario"] > button) { height: auto !important; min-height: 0 !important; padding: 15px 20px !important; line-height: 18px !important; box-sizing: border-box; }
         /* Botones del pie: los dos miden lo mismo (160px) y van a la derecha. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-foot-btn { width: 160px !important; min-width: 160px !important; flex: 0 0 160px; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal .org-foot-btn { width: 160px !important; min-width: 160px !important; flex: 0 0 160px; }
         /* Pestañas «Información» y «Accesos»: no ocupan todo el ancho; las dos miden 160px, como los botones del pie. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"] { display: flex !important; justify-content: flex-start; gap: 0; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"] > button { width: 160px !important; min-width: 160px !important; flex: 0 0 160px; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"] { display: flex !important; justify-content: flex-start; gap: 0; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"] > button { width: 160px !important; min-width: 160px !important; flex: 0 0 160px; }
         /* En vez de líneas, el contenido se desvanece al llegar a las pestañas y al pie (20px de degradado): se nota dónde termina el área que se desplaza sin dibujar una raya. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { content: ''; position: absolute; left: 0; right: 0; height: 20px; z-index: 5; pointer-events: none; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after { top: calc(100% + 20px); background: linear-gradient(to bottom, var(--panel-surface), transparent); opacity: 0; transition: opacity 150ms ease; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { bottom: calc(100% + 20px); background: linear-gradient(to top, var(--panel-surface), transparent); opacity: 0; transition: opacity 150ms ease; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { content: ''; position: absolute; left: 0; right: 0; height: 20px; z-index: 5; pointer-events: none; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after { top: calc(100% + 20px); background: linear-gradient(to bottom, var(--panel-surface), transparent); opacity: 0; transition: opacity 150ms ease; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { bottom: calc(100% + 20px); background: linear-gradient(to top, var(--panel-surface), transparent); opacity: 0; transition: opacity 150ms ease; }
         /* El desvanecido solo aparece cuando hay contenido escondido de ese lado: al abrir la ficha (arriba del todo) no se difumina nada. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form[data-fade-top="true"] nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form[data-fade-bottom="true"] footer::before { opacity: 1; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal form[data-fade-top="true"] nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal form[data-fade-bottom="true"] footer::before { opacity: 1; }
         /* PRUEBA: sin desvanecido, el contenido se corta de golpe en el borde del área que se desplaza. Para volver al desvanecido basta con borrar esta regla. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { display: none !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal nav[aria-label="Secciones del formulario"]::after, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel footer::before { display: none !important; }
         /* El contenido es un bloque blanco con las esquinas de abajo redondeadas; dentro, el área que se desplaza deja 20px arriba y 20px abajo. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form { background-color: color-mix(in srgb, var(--panel-text) 8%, var(--panel-surface)) !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > div.relative.flex-1 { margin: 0; background: var(--panel-surface) !important; border-radius: 18px 18px 0 0; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 > [x-ref="scroller"] { top: 20px !important; bottom: 0 !important; border-radius: 0; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form { background-color: color-mix(in srgb, var(--panel-text) 8%, var(--panel-surface)) !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > div.relative.flex-1 { margin: 0; background: var(--panel-surface) !important; border-radius: 18px 18px 0 0; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 > [x-ref="scroller"] { top: 20px !important; bottom: 0 !important; border-radius: 0; }
         /* Con la primera pestaña activa, la esquina de arriba a la izquierda del bloque blanco va recta para unirse con la pestaña. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form:has(nav[aria-label="Secciones del formulario"] > button:first-child.bg-black) > div.relative.flex-1 { border-top-left-radius: 0; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form:has(nav[aria-label="Secciones del formulario"] > button:first-child.bg-black) > div.relative.flex-1 { border-top-left-radius: 0; }
         /* Con otra pestaña activa, la primera pestaña se prolonga 18px hacia abajo (detrás del bloque blanco) con su mismo color, también al pasar el puntero: así el hueco de la esquina redondeada es del color de la pestaña. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:first-child:not(.bg-black)::after { content: ''; position: absolute; left: 0; top: 100%; width: 18px; height: 18px; background: inherit; pointer-events: none; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:first-child:not(.bg-black)::after { content: ''; position: absolute; left: 0; top: 100%; width: 18px; height: 18px; background: inherit; pointer-events: none; }
         /* Desvanecido de 20px arriba y abajo del contenido, solo cuando hay más contenido por ver (no aparece de primeras). */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form { --fade-top: 0px; --fade-bottom: 0px; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form[data-fade-top="true"] { --fade-top: 20px; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form[data-fade-bottom="true"] { --fade-bottom: 20px; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > div.relative.flex-1 > [x-ref="scroller"] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%); }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 > .administration-form-thumb { margin-top: 20px; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 [x-ref="scroller"] > div { padding-top: 0 !important; padding-bottom: 0 !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form { --fade-top: 0px; --fade-bottom: 0px; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form[data-fade-top="true"] { --fade-top: 20px; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form[data-fade-bottom="true"] { --fade-bottom: 20px; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > div.relative.flex-1 > [x-ref="scroller"] { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%); }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 > .administration-form-thumb { margin-top: 20px; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal form > div.relative.flex-1 [x-ref="scroller"] > div { padding-top: 0 !important; padding-bottom: 0 !important; }
         /* DISEÑO DE CARPETA: encabezado, pestañas y pie en un gris un poco más marcado (8%) y el contenido en blanco con las esquinas de abajo redondeadas, sin líneas. La pestaña activa es blanca, de lados rectos y esquinas de arriba curvas (20px), y se apoya directo sobre el contenido. Las distancias no cambian (20px entre el título y las pestañas, entre la pestaña y el contenido, y entre el contenido y el pie). */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel :is(header, nav[aria-label="Secciones del formulario"]) { background-color: color-mix(in srgb, var(--panel-text) 8%, var(--panel-surface)) !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > footer { background-color: var(--panel-surface) !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header { box-shadow: 0 1px 0 0 color-mix(in srgb, var(--panel-text) 8%, var(--panel-surface)) !important; position: relative; z-index: 1; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] { padding: 0 20px 0 0 !important; align-items: flex-end; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button { position: relative; border: 0 !important; line-height: 20px !important; border-radius: 20px 20px 0 0 !important; background: transparent !important; color: var(--panel-text) !important; transition: background-color 150ms ease; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:not(.bg-black):hover { background: color-mix(in srgb, var(--panel-text) 6%, transparent) !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button.bg-black { z-index: 2; background: var(--panel-surface) !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel :is(header, nav[aria-label="Secciones del formulario"]) { background-color: color-mix(in srgb, var(--panel-text) 8%, var(--panel-surface)) !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > footer { background-color: var(--panel-surface) !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header { box-shadow: 0 1px 0 0 color-mix(in srgb, var(--panel-text) 8%, var(--panel-surface)) !important; position: relative; z-index: 1; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] { padding: 0 20px 0 0 !important; align-items: flex-end; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button { position: relative; border: 0 !important; line-height: 20px !important; border-radius: 20px 20px 0 0 !important; background: transparent !important; color: var(--panel-text) !important; transition: background-color 150ms ease; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:not(.bg-black):hover { background: color-mix(in srgb, var(--panel-text) 6%, transparent) !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button.bg-black { z-index: 2; background: var(--panel-surface) !important; }
         /* El texto de cada pestaña todas las pestañas miden lo mismo y miden 130px (lo que «Información» con 20px a cada lado); el primer botón va pegado al borde. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button { text-align: center !important; justify-content: center !important; width: 130px !important; min-width: 130px !important; flex: 0 0 130px !important; white-space: nowrap; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button { text-align: center !important; justify-content: center !important; width: 130px !important; min-width: 130px !important; flex: 0 0 130px !important; white-space: nowrap; }
         @keyframes org-tab-pop { from { transform: translateY(5px); } to { transform: translateY(0); } }
         @keyframes org-section-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form section[x-show]:not([style*="display: none"]) { animation: org-section-in 240ms ease; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form section[x-show]:not([style*="display: none"]) { animation: org-section-in 240ms ease; }
         /* Pestañas pegadas, una al lado de la otra, cada una con su gris sólido (de más claro a más oscuro hacia la derecha). */
-                body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(1):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 10%, var(--panel-surface)) !important; }
-                body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(2):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 13%, var(--panel-surface)) !important; }
-                body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(3):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 16%, var(--panel-surface)) !important; }
-                body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(4):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 19%, var(--panel-surface)) !important; }
-                body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(5):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 22%, var(--panel-surface)) !important; }
-                body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:not(.bg-black):hover { background: color-mix(in srgb, var(--panel-text) 20%, var(--panel-surface)) !important; }
+                body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(1):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 10%, var(--panel-surface)) !important; }
+                body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(2):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 13%, var(--panel-surface)) !important; }
+                body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(3):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 16%, var(--panel-surface)) !important; }
+                body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(4):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 19%, var(--panel-surface)) !important; }
+                body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:nth-child(5):not(.bg-black) { background: color-mix(in srgb, var(--panel-text) 22%, var(--panel-surface)) !important; }
+                body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button:not(.bg-black):hover { background: color-mix(in srgb, var(--panel-text) 20%, var(--panel-surface)) !important; }
         /* Animación al cambiar de pestaña. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button { transition: background-color 220ms ease, box-shadow 220ms ease !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button.bg-black { animation: org-tab-pop 220ms ease; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button { transition: background-color 220ms ease, box-shadow 220ms ease !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel nav[aria-label="Secciones del formulario"] > button.bg-black { animation: org-tab-pop 220ms ease; }
                                 /* En el encabezado y el pie grises, el botón «×», «Cancelar» y la foto no llevan fondo: se ve el gris de atrás (conservan su borde). */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header button[aria-label="Cerrar"], body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header button[wire\:click="closeUserDetails"], body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header .org-form-avatar, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > footer .admin-btn:not(.admin-btn-primary) { background: transparent !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header button[aria-label="Cerrar"]:hover, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header button[wire\:click="closeUserDetails"]:hover, body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > footer .admin-btn:not(.admin-btn-primary):hover { background: color-mix(in srgb, var(--panel-text) 6%, transparent) !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header button[aria-label="Cerrar"], body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header button[wire\:click="closeUserDetails"], body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header .org-form-avatar, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > footer .admin-btn:not(.admin-btn-primary) { background: transparent !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header button[aria-label="Cerrar"]:hover, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel > header button[wire\:click="closeUserDetails"]:hover, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel form > footer .admin-btn:not(.admin-btn-primary):hover { background: color-mix(in srgb, var(--panel-text) 6%, transparent) !important; }
         /* Al pasar el puntero, los bordes de los campos y de los botones claros no se marcan en negro. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger):hover:not(:focus):not([aria-expanded="true"]), body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .admin-btn:not(.admin-btn-primary):hover { border-color: var(--panel-border) !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea, .app-date-trigger):hover:not(:focus):not([aria-expanded="true"]), body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal .admin-btn:not(.admin-btn-primary):hover { border-color: var(--panel-border) !important; }
         /* Flecha abajo en el centro del contenido mientras hay más por ver: indica que se puede desplazar (al hacer clic baja un poco). */
-        .org-scroll-hint { position: absolute; left: 50%; bottom: 10px; z-index: 5; display: grid; height: 40px; width: 40px; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; background: var(--panel-surface); color: var(--panel-text); box-shadow: 0 0 20px rgba(15, 23, 42, .15); transform: translateX(-50%); animation: org-scroll-hint 1.6s ease-in-out infinite; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms ease, visibility 0s linear 200ms, background-color 150ms ease; }
+        .org-scroll-hint { position: absolute; left: 50%; bottom: 20px; z-index: 5; display: grid; height: 40px; width: 40px; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; background: var(--panel-surface); color: var(--panel-text); box-shadow: 0 0 20px rgba(15, 23, 42, .15); transform: translateX(-50%); animation: org-scroll-hint 1.6s ease-in-out infinite; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms ease, visibility 0s linear 200ms, background-color 150ms ease; }
         .org-scroll-hint.is-on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 200ms ease, visibility 0s, background-color 150ms ease; }
         .org-scroll-hint:hover { background: var(--panel-subtle); }
         @keyframes org-scroll-hint { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 5px); } }
+        /* La misma flecha arriba (apunta hacia arriba y sube un poco) cuando hay contenido por encima */
+        .org-scroll-hint.is-up { top: 20px; bottom: auto; animation-name: org-scroll-hint-up; }
+        @keyframes org-scroll-hint-up { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -5px); } }
         /* Accesos como directorio: carpetas con flecha para mostrar/ocultar, casilla para marcar todo lo de adentro y líneas guía como un árbol de archivos. */
         /* Árbol de accesos con 20px en todo: [flecha 16px] 20px [casilla] 20px [ícono] 20px [texto de 15px], 20px entre una fila y la siguiente.
            Cada nivel se mete hasta la columna de la casilla de su carpeta; la línea vertical baja del centro de la flecha de la carpeta y termina
@@ -766,8 +771,8 @@
         .org-tree .org-tree-children > label.org-tree-leaf.access-permission-row { align-items: flex-start; margin: 0 !important; padding: 20px 0 0 64px !important; cursor: pointer; }
         .org-tree .org-tree-children > .org-tree-leaf::before { content: ''; position: absolute; left: 0; top: 28px; width: 54px; border-top: 1px solid var(--panel-border); pointer-events: none; }
         /* Etiquetas de la ficha con caja de 15px (sin interlineado extra): entre la etiqueta y su campo quedan exactamente 20px. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal label.org-label { line-height: 15px !important; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal label.org-delete-label { margin-top: 20px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal label.org-label { line-height: 15px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal label.org-delete-label { margin-top: 20px !important; }
         /* Cada fila es un recuadro con solo la casilla, el texto y el contador; la flecha y las líneas van afuera.
            Las líneas horizontales llegan al centro del recuadro y quedan a 10px de la flecha o del recuadro. */
         /* Todos los recuadros del árbol miden lo mismo (47px: 15px arriba y abajo, texto de 15px y borde), con la casilla centrada.
@@ -798,26 +803,26 @@
         .org-delete-option.is-on { border-color: var(--panel-text); font-weight: 600; }
         .org-delete-option .org-delete-radio { position: relative; height: 15px; width: 15px; flex-shrink: 0; border: 1.5px solid var(--panel-text); border-radius: 9999px; }
         .org-delete-option.is-on .org-delete-radio::after { content: ''; position: absolute; inset: 2.5px; border-radius: 9999px; background: var(--panel-text); }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-delete-option span { font-weight: inherit !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal .org-delete-option span { font-weight: inherit !important; }
         /* Renglón de 20px en los textos recortados (opciones de Eliminar y filas de Accesos) para que no se corten las letras con colita (g, p, y); el recuadro sigue midiendo 47px. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal :is(.org-delete-option span, .org-tree .org-tree-label, .org-tree .org-tree-box .org-pick-name) { line-height: 20px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal :is(.org-delete-option span, .org-tree .org-tree-label, .org-tree .org-tree-box .org-pick-name) { line-height: 20px !important; }
         /* «Quitar del organigrama» en el pie mide lo que su texto. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal footer .org-foot-btn.org-foot-auto { width: auto !important; min-width: 160px !important; flex: 0 0 auto !important; white-space: nowrap; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal footer .org-foot-btn.org-foot-auto { width: auto !important; min-width: 160px !important; flex: 0 0 auto !important; white-space: nowrap; }
         /* Los desplegables «Selección» y «Vista» no suman margen propio: solo los 20px de su contenedor. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-access-actions-btn { margin: 0 !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal .org-access-actions-btn { margin: 0 !important; }
         /* Desplegable «Acciones rápidas»: el botón tiene el formato de los campos y el menú ocupa el mismo ancho. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-access-actions-btn { display: flex !important; align-items: center; gap: 20px; cursor: pointer; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal .org-access-actions-btn { display: flex !important; align-items: center; gap: 20px; cursor: pointer; }
         .org-access-actions .org-access-actions-menu { left: 0; right: 0; width: auto; }
         /* Jefe directo / Subordinados: la lista no ocupa espacio; se despliega bajo el buscador al hacer clic en él y se cierra al hacer clic fuera. */
         .org-search-filter .org-pick-drop { position: absolute !important; left: 0; right: 0; top: calc(100% + 10px); z-index: 25; margin: 0 !important; background: var(--panel-surface) !important; box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-pick-summary { margin-top: 20px; line-height: 20px; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-pick-summary { margin-top: 20px; line-height: 20px; }
         /* Buscador con filtro integrado: el botón de filtro va dentro del campo y sus opciones (Todos / Marcados / Sin marcar) solo aparecen al abrirlo, sin ocupar espacio. */
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel input.org-search-filter-input { padding-right: 65px !important; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal.administration-form-panel input.org-search-filter-input { padding-right: 65px !important; }
         .org-search-filter .org-filter-btn { position: absolute; right: 5px; top: 5px; display: grid; height: 37px; width: 37px; place-items: center; border-radius: 14px; color: var(--panel-text); transition: background-color 150ms ease; }
         .org-search-filter .org-filter-btn:hover { background: var(--panel-subtle); }
         .org-filter-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 220px; overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-filter-menu .org-filter-option { display: flex !important; width: 100%; height: auto !important; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 20px !important; border: 0 !important; border-radius: 0 !important; background: transparent; color: var(--panel-text) !important; text-align: left; font-size: 15px; line-height: 18px !important; transition: background-color 150ms ease; }
-        body:has(#organigrama-principal) [data-administration-modal="user-details"] .org-user-modal .org-filter-menu .org-filter-option:is(:hover, [aria-selected="true"]) { background: var(--panel-subtle); }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal .org-filter-menu .org-filter-option { display: flex !important; width: 100%; height: auto !important; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 20px !important; border: 0 !important; border-radius: 0 !important; background: transparent; color: var(--panel-text) !important; text-align: left; font-size: 15px; line-height: 18px !important; transition: background-color 150ms ease; }
+        body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal="user-details"] .org-user-modal .org-filter-menu .org-filter-option:is(:hover, [aria-selected="true"]) { background: var(--panel-subtle); }
         /* Casillas con las esquinas redondeadas. */
         [data-administration-modal="user-details"] input[type="checkbox"] { border-radius: 5px !important; }
         /* Casillas en negro (en blanco en el tema oscuro). */
@@ -831,12 +836,12 @@
         .org-module-toggle .org-module-chevron { height: 15px !important; width: 15px !important; }
         .org-module-chevron { transition: transform 150ms ease; }
         .org-module-chevron.is-open { transform: rotate(180deg); }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:has(input:checked) .org-pick-name { color: #000000 !important; }
-        html.module-dark-theme :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) .org-pick-row:has(input:checked) .org-pick-name { color: #ffffff !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-row:has(input:checked) .org-pick-name { color: #000000 !important; }
+        html.module-dark-theme :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) .org-pick-row:has(input:checked) .org-pick-name { color: #ffffff !important; }
         /* Los errores van en la ventana emergente de arriba al centro: dentro del formulario no se repiten */
-        .org-user-modal p.text-red-600, body:has(#organigrama-principal) [data-administration-modal] p.text-red-600 { display: none !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) footer button.org-delete-btn.org-delete-btn { border-color: #dc2626 !important; background: #dc2626 !important; color: #fff !important; }
-        :is(.org-user-modal, body:has(#organigrama-principal) [data-administration-modal] .administration-form-panel) footer button.org-delete-btn.org-delete-btn:hover { opacity: .85; }
+        .org-user-modal p.text-red-600, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] p.text-red-600 { display: none !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) footer button.org-delete-btn.org-delete-btn { border-color: #dc2626 !important; background: #dc2626 !important; color: #fff !important; }
+        :is(.org-user-modal, body:has(#organigrama-principal, [data-org-ficha-host]) [data-administration-modal] .administration-form-panel) footer button.org-delete-btn.org-delete-btn:hover { opacity: .85; }
         /* Botón de eliminar en el pie: como los demás botones, en rojo */
         .org-user-modal .org-delete-btn { padding: 15px 20px; border: 1px solid #dc2626; border-radius: 18px; background: #dc2626; color: #fff; line-height: 1.3; transition: opacity 150ms ease; }
         .org-user-modal .org-delete-btn:hover { opacity: .85; }
@@ -1024,6 +1029,7 @@
     </style>
     @endpush
 
+    @unless ($fichaOnly)
     <div class="w-full">
     <main x-ref="scaledMain" class="flex w-full min-w-0 flex-col {{ $orgChartPage ? 'gap-0 p-0' : 'gap-[20px] p-[20px] sm:gap-[30px] sm:p-[30px] xl:gap-[50px] xl:p-[50px]' }}">
     <!-- Cabecera: mismo patrón que el inicio (en el organigrama no se muestra: el título va en un panel flotante) -->
@@ -1231,8 +1237,11 @@
         @endif
     </section>
 
+    @endunless
+
     {{-- La información jerárquica solamente se entrega a administradores. --}}
     @if ($canManageOrganization)
+    @unless ($fichaOnly)
 
     @unless ($orgChartPage)
     {{-- wire:ignore: en las actualizaciones el directorio no se envía y la caja conserva su contenido; al cambiar la versión se reemplaza. --}}
@@ -1266,7 +1275,7 @@
                                     @unless ($skipOrgTreeMarkup)
                                         {{-- Líneas entre jefes y equipos: las dibuja el script según dónde está cada tarjeta, Livewire no las toca --}}
                                         <div class="org-lines" aria-hidden="true"></div>
-                                        <div class="flex flex-col items-center gap-6" style="min-width: max-content;">
+                                        <div data-org-roots class="flex items-start justify-center gap-6" style="min-width: max-content;">
                                             @foreach ($orgChartTree as $rootNode)
                                                 <x-administracion.organigrama-node :node="$rootNode" :depth="0" :order="$loop->index" />
                                             @endforeach
@@ -1918,6 +1927,8 @@
         </div>
     @endif
 
+    @endunless
+
     {{-- ============================================================ --}}
 {{-- ============================================================ --}}
 {{-- MODAL DE USUARIO --}}
@@ -2356,6 +2367,8 @@
                         </div>
                         <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                         <button type="button" :class="fadeBottom ? 'is-on' : ''" :tabindex="fadeBottom ? 0 : -1" :aria-hidden="! fadeBottom" @click="$el.parentElement.querySelector('[data-form-scroll]').scrollBy({ top: 250, behavior: 'smooth' })" class="org-scroll-hint focus:outline-none focus:ring-0" title="Hay más abajo" aria-label="Ver más abajo"><svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg></button>
+                        {{-- Flecha hacia arriba: aparece cuando hay contenido arriba (por ejemplo, al llegar hasta abajo) --}}
+                        <button type="button" :class="fadeTop ? 'is-on' : ''" :tabindex="fadeTop ? 0 : -1" :aria-hidden="! fadeTop" @click="$el.parentElement.querySelector('[data-form-scroll]').scrollBy({ top: -250, behavior: 'smooth' })" class="org-scroll-hint is-up focus:outline-none focus:ring-0" title="Hay más arriba" aria-label="Ver más arriba"><svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 15 6-6 6 6" /></svg></button>
                     </div>
 
                     {{-- Resumen de errores: siempre a la vista junto al botón, aunque el campo con el error esté más arriba en el formulario --}}
@@ -3352,10 +3365,15 @@
                 undo.push(() => child.remove());
             } else if (placement === 'before' || placement === 'after') {
                 const own = targetWrapper.parentElement;
-                const child = make('org-child org-ph-child');
-                child.append(ph);
-                own.parentElement.insertBefore(child, placement === 'before' ? own : own.nextSibling);
-                undo.push(() => child.remove());
+                if (own && own.matches('[data-org-roots]')) {
+                    own.insertBefore(ph, placement === 'before' ? targetWrapper : targetWrapper.nextSibling);
+                    undo.push(() => ph.remove());
+                } else {
+                    const child = make('org-child org-ph-child');
+                    child.append(ph);
+                    own.parentElement.insertBefore(child, placement === 'before' ? own : own.nextSibling);
+                    undo.push(() => child.remove());
+                }
             } else {
                 // Arriba: el hueco ocupa su lugar y la persona (con toda su rama) baja a su equipo
                 const parent = targetWrapper.parentElement;
@@ -3521,8 +3539,8 @@
                 const targetSuperior = superiorIdOf(card);
                 let placement = 'child';
                 if (ry < 0.3) placement = 'above';
-                else if (targetSuperior !== null && rx < 0.2) placement = 'before';
-                else if (targetSuperior !== null && rx > 0.8) placement = 'after';
+                else if (rx < 0.2) placement = 'before';
+                else if (rx > 0.8) placement = 'after';
 
                 // Lo que no cambiaría nada no muestra hueco
                 const ownChild = drag.branch && drag.branch.parentElement.classList.contains('org-child') ? drag.branch.parentElement : null;
@@ -3542,7 +3560,10 @@
                 mark(card, 'org-drop-target');
                 drag.drop = { targetId: id, placement, targetSuperior };
                 setPreview(card, placement);
-                showHint('ok', placement === 'child' && id === drag.from ? `Quedará al final del equipo de ${card.dataset.name}` : HINTS[placement](card.dataset.name));
+                const sharedLeadership = targetSuperior === null && (placement === 'before' || placement === 'after');
+                showHint('ok', sharedLeadership
+                    ? `Compartirá la jefatura y el equipo con ${card.dataset.name}`
+                    : (placement === 'child' && id === drag.from ? `Quedará al final del equipo de ${card.dataset.name}` : HINTS[placement](card.dataset.name)));
                 return;
             }
 

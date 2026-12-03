@@ -54,7 +54,7 @@ class AttendanceExportService
 
             return [
                 'user' => $user,
-                'result' => $attendanceService->processPayroll($records, $settings),
+                'result' => $attendanceService->processPayroll($records, $settings, $from, $to),
             ];
         });
 

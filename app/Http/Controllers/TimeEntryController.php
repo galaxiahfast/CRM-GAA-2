@@ -124,7 +124,7 @@ class TimeEntryController extends Controller
     }
 
     /**
-     * Guarda tarifas generales del colaborador (pisa ajustes individuales).
+     * Guarda tarifas generales del colaborador. Los ajustes individuales de cada día se conservan (tienen prioridad).
      */
     public function guardarTarifasGenerales(Request $request): JsonResponse
     {
@@ -216,7 +216,7 @@ class TimeEntryController extends Controller
 
         $records = $this->attendanceService->fetchRecords($employeeId, $from, $to);
 
-        return $this->attendanceService->processPayroll($records, $settings);
+        return $this->attendanceService->processPayroll($records, $settings, $from, $to);
     }
 
     private function resolveAttendanceUser(Request $request, string $employeeId, ?int $requestedUserId = null): ?User

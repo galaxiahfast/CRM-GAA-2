@@ -116,9 +116,8 @@ class DetalleCliente extends GestionClientes
 
         $this->totalPdfAvailable = $this->calculateTotalPdfRequired();
 
-        $this->percentage = $this->countPDFs > 0 ? round(($this->countPDFs / $this->totalPdfAvailable) * 100) : 0;
-
-        $this->percentage = $this->countPDFs > 0 ? round(($this->countPDFs / $this->totalPdfAvailable) * 100) : 0;
+        // Sin documentos requeridos (cliente sin servicios) el avance es 0: antes dividía entre cero
+        $this->percentage = $this->countPDFs > 0 && $this->totalPdfAvailable > 0 ? round(($this->countPDFs / $this->totalPdfAvailable) * 100) : 0;
     }
 
     protected function calculateTotalPdfRequired()
@@ -672,6 +671,244 @@ class DetalleCliente extends GestionClientes
             $this->getFiles($this->selectedSubServiceId);
             $this->countPDFs();
         }
+    }
+
+    /**
+     * «Declaraciones cargadas»: todo lo que se ha subido del cliente en el año elegido, mes por mes, con la ruta en el
+     * servidor. Desde ahí se ve, se reemplaza o se elimina cada PDF, y «Agregar» lleva a la subida de ese mes.
+     */
+    public $replacementPdf = null;
+
+    /** Lista del año elegido agrupada por mes (del más reciente al más antiguo). */
+    public function uploadedDeclarations(): array
+    {
+        if (! $this->customer || ! $this->selectedYear) {
+            return [];
+        }
+
+        $files = CustomerFile::query()
+            ->where('customer_id', $this->customer->id)
+            ->whereYear('upload_period', $this->selectedYear)
+            ->get();
+
+        if ($files->isEmpty()) {
+            return [];
+        }
+
+        $subServices = \App\Models\SubService::with('service')->whereIn('id', $files->pluck('sub_service_id')->filter()->unique())->get()->keyBy('id');
+        $states = \App\Models\State::whereIn('id', $files->pluck('state_id')->filter()->unique())->get()->keyBy('id');
+        $statements = \App\Models\Statement::whereIn('id', $files->pluck('statement_id')->filter()->unique())->get()->keyBy('id');
+        $users = \App\Models\User::whereIn('id', $files->pluck('user_id')->filter()->unique())->get(['id', 'name', 'last_name'])->keyBy('id');
+        $disk = Storage::disk('public');
+        $monthNames = collect($this->months)->pluck('name', 'number');
+
+        $items = $files->map(function (CustomerFile $file) use ($subServices, $states, $statements, $users, $disk) {
+            $subService = $subServices->get($file->sub_service_id);
+            $section = $file->state_id
+                ? optional($states->get($file->state_id))->name
+                : ($file->statement_id ? optional($statements->get($file->statement_id))->statement : null);
+            $path = (string) $file->file_path;
+            $exists = $path !== '' && $disk->exists($path);
+            $user = $users->get($file->user_id);
+            $period = Carbon::parse($file->upload_period);
+
+            return [
+                'id' => $file->id,
+                'month' => (int) $period->month,
+                'service' => optional(optional($subService)->service)->service,
+                'sub_service' => optional($subService)->sub_service,
+                'section' => $section,
+                'kind' => ((int) $file->file_type === 1 ? 'Acuse' : 'Comprobante').' '.((int) $file->declaration_type === 1 ? 'normal' : 'complementaria'),
+                'original_name' => $file->original_name ?: basename($path),
+                'path' => $path,
+                'server_path' => 'storage/app/public/'.$path,
+                'exists' => $exists,
+                'size' => $exists ? $disk->size($path) : null,
+                'url' => $exists ? asset('storage/'.$path) : null,
+                'uploaded_at' => optional($file->updated_at)->format('d/m/Y H:i'),
+                'user' => $user ? trim($user->name.' '.$user->last_name) : null,
+                'sort' => [(string) optional($subService)->sub_service, (string) $section, -(int) $file->declaration_type, -(int) $file->file_type],
+            ];
+        });
+
+        return $items
+            ->groupBy('month')
+            ->sortKeysDesc()
+            ->map(fn ($monthItems, $month) => [
+                'month' => (int) $month,
+                'name' => $monthNames->get((int) $month, (string) $month),
+                'missing' => $monthItems->where('exists', false)->count(),
+                'files' => $monthItems->sortBy('sort')->values()->all(),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** «Agregar»: pasa al mes elegido y baja a «Documentos del cliente», donde se suben los PDF de ese mes. */
+    public function addDeclarationInMonth(int $month): void
+    {
+        if ($month < 1 || $month > 12) {
+            return;
+        }
+
+        $this->selectedMonth = $month;
+        $this->updatedSelectedMonth();
+        $this->dispatch('cd-scroll-to-docs');
+    }
+
+    /** Si el navegador no pudo subir el PDF de reemplazo se avisa (nunca falla en silencio). */
+    public function replacementUploadFailed(): void
+    {
+        $this->replacementPdf = null;
+        $this->notify('error', 'No se pudo subir el PDF. Revisa tu conexión y que pese menos de 8 MB.');
+    }
+
+    /** Reemplaza el PDF de una declaración ya cargada: el nuevo queda en la misma carpeta y el anterior se borra. */
+    public function replaceDeclaration(int $id): void
+    {
+        $file = $this->customer ? CustomerFile::where('customer_id', $this->customer->id)->find($id) : null;
+
+        if (! $file) {
+            $this->discardReplacement();
+            $this->notify('error', 'Ese archivo ya no existe. Se actualizó la lista.');
+            $this->refreshDeclarations();
+
+            return;
+        }
+
+        $validator = Validator::make(
+            ['pdf' => $this->replacementPdf],
+            ['pdf' => 'required|file|mimes:pdf|max:8000'],
+            ['pdf.required' => 'Elige un archivo PDF', 'pdf.file' => 'Elige un archivo PDF', 'pdf.mimes' => 'El archivo debe ser un PDF', 'pdf.max' => 'El archivo no debe superar los 8 MB'],
+        );
+
+        if ($validator->fails()) {
+            $this->discardReplacement();
+            $this->notify('alert', $validator->errors()->first('pdf'));
+
+            return;
+        }
+
+        $disk = Storage::disk('public');
+        $newPath = null;
+
+        try {
+            $folder = $file->file_path ? dirname($file->file_path) : '';
+            if ($folder === '' || $folder === '.') {
+                $subService = \App\Models\SubService::with('service')->find($file->sub_service_id);
+                $folder = 'pdfs/'.Carbon::parse($file->upload_period)->year.'/'.$this->customer->rfc.'/'.str_replace(' ', '', (string) optional(optional($subService)->service)->service);
+            }
+
+            $newPath = $this->replacementPdf->store($folder, 'public');
+            if (! $newPath) {
+                throw new \RuntimeException('No se pudo guardar el PDF en el servidor.');
+            }
+
+            $oldPath = $file->file_path;
+            $file->update([
+                'file_path' => $newPath,
+                'original_name' => $this->replacementPdf->getClientOriginalName(),
+                'user_id' => auth()->id(),
+            ]);
+
+            if ($oldPath && $oldPath !== $newPath && $disk->exists($oldPath)) {
+                $disk->delete($oldPath);
+            }
+
+            $this->notify('success', 'PDF reemplazado');
+        } catch (\Throwable $e) {
+            report($e);
+            if ($newPath && $file->fresh()?->file_path !== $newPath) {
+                $disk->delete($newPath);
+            }
+            $this->notify('error', 'No se pudo reemplazar el PDF. El archivo anterior sigue igual.');
+        } finally {
+            $this->discardReplacement();
+            $this->refreshDeclarations((int) Carbon::parse($file->upload_period)->month);
+        }
+    }
+
+    /** Elimina una declaración de cualquier mes (mismas reglas que en la tarjeta: la complementaria va en orden). */
+    public function deleteDeclaration(int $id): void
+    {
+        $file = $this->customer ? CustomerFile::where('customer_id', $this->customer->id)->find($id) : null;
+
+        if (! $file) {
+            $this->notify('error', 'Ese archivo ya no existe. Se actualizó la lista.');
+            $this->refreshDeclarations();
+
+            return;
+        }
+
+        $period = Carbon::parse($file->upload_period);
+
+        // El acuse complementario no se borra mientras exista su comprobante complementario del mismo mes
+        if ((int) $file->declaration_type === 0 && (int) $file->file_type === 1) {
+            $hasComprobante = CustomerFile::query()
+                ->where('customer_id', $file->customer_id)
+                ->where('sub_service_id', $file->sub_service_id)
+                ->where('state_id', $file->state_id)
+                ->where('statement_id', $file->statement_id)
+                ->where('declaration_type', 0)
+                ->where('file_type', 0)
+                ->whereYear('upload_period', $period->year)
+                ->whereMonth('upload_period', $period->month)
+                ->exists();
+
+            if ($hasComprobante) {
+                $this->notify('alert', 'Elimina primero el comprobante complementario de ese mes');
+
+                return;
+            }
+        }
+
+        try {
+            $disk = Storage::disk('public');
+            if ($file->file_path && $disk->exists($file->file_path) && ! $disk->delete($file->file_path)) {
+                throw new \RuntimeException('No se pudo borrar el PDF del servidor.');
+            }
+
+            $file->delete();
+            $this->notify('success', 'PDF eliminado');
+        } catch (\Throwable $e) {
+            report($e);
+            $this->notify('error', 'No se pudo eliminar el PDF. Intenta de nuevo.');
+        } finally {
+            $this->refreshDeclarations((int) $period->month);
+        }
+    }
+
+    private function discardReplacement(): void
+    {
+        try {
+            if ($this->replacementPdf && method_exists($this->replacementPdf, 'delete')) {
+                $this->replacementPdf->delete();
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $this->replacementPdf = null;
+    }
+
+    private function notify(string $type, string $message): void
+    {
+        $this->typeMessage = $type;
+        $this->iconSVG = $type === 'success' ? 'feathericon-check-circle' : 'feathericon-alert-circle';
+        $this->successMessage = $message;
+    }
+
+    /** Vuelve a leer las tarjetas del mes, el avance y la columna «Avance del año» tras un cambio. */
+    private function refreshDeclarations(?int $changedMonth = null): void
+    {
+        $this->getFiles($this->selectedSubServiceId);
+        $this->countPDFs();
+
+        if ($changedMonth !== null && $changedMonth === (int) $this->selectedMonth) {
+            $this->customer->update(['percentage_period' => $this->percentage]);
+        }
+
+        $this->dispatch('customer-files-changed');
     }
 
     /** Formulario de contadores del cliente (solo administradores con permiso de organización). */

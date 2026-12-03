@@ -607,29 +607,36 @@ class OrganizationChartService
         $subordinateId = (int) $attributes['subordinate_id'];
         $superiorId = (int) $attributes['superior_id'];
 
-        // La tabla sigue siendo relacional para facilitar una futura vuelta a
-        // muchos-a-muchos. Por ahora cada subordinado solo reporta a un jefe.
-        if (UserHierarchyRelation::query()
-            ->where('subordinate_id', $subordinateId)
-            ->where('superior_id', '<>', $superiorId)
-            ->exists()) {
-            throw ValidationException::withMessages([
-                'superior_id' => 'El subordinado ya tiene un jefe directo asignado.',
-            ]);
-        }
+        return DB::transaction(function () use ($attributes, $subordinateId, $superiorId): UserHierarchyRelation {
+            $relations = UserHierarchyRelation::query()
+                ->where('subordinate_id', $subordinateId)
+                ->lockForUpdate()
+                ->get();
 
-        if ($this->wouldCreateCycle($subordinateId, $superiorId)) {
-            throw ValidationException::withMessages([
-                'superior_id' => 'La relación jerárquica generaría un ciclo infinito.',
-            ]);
-        }
+            if ($existing = $relations->firstWhere('superior_id', $superiorId)) {
+                return $existing;
+            }
 
-        return UserHierarchyRelation::create([
-            'subordinate_id' => $subordinateId,
-            'superior_id' => $superiorId,
-            'job_position_id' => $attributes['job_position_id'] ?? null,
-            'physical_area_id' => $attributes['physical_area_id'] ?? null,
-        ]);
+            if ($relations->pluck('superior_id')->unique()->count() >= 2) {
+                throw ValidationException::withMessages([
+                    'superior_id' => 'Cada persona puede tener como máximo dos jefes directos.',
+                ]);
+            }
+
+            if ($this->wouldCreateCycle($subordinateId, $superiorId)) {
+                throw ValidationException::withMessages([
+                    'superior_id' => 'La relación jerárquica generaría un ciclo infinito.',
+                ]);
+            }
+
+            return UserHierarchyRelation::create([
+                'subordinate_id' => $subordinateId,
+                'superior_id' => $superiorId,
+                'job_position_id' => $attributes['job_position_id'] ?? null,
+                'physical_area_id' => $attributes['physical_area_id'] ?? null,
+                'position' => $attributes['position'] ?? null,
+            ]);
+        });
     }
 
     public function detachSubordinatesFromSuperior(int $superiorId): int
@@ -696,9 +703,10 @@ class OrganizationChartService
 
         return DB::transaction(function () use ($userId, $newSuperiorId, $expectedSuperiorId, $checkExpected): bool {
             $relations = UserHierarchyRelation::query()->lockForUpdate()->get(['id', 'subordinate_id', 'superior_id']);
-            $currentSuperiorId = $this->currentSuperiorId($relations, $userId);
+            $currentSuperiorIds = $this->superiorIds($relations, $userId);
+            $currentSuperiorId = $this->currentSuperiorId($relations, $userId, $expectedSuperiorId);
 
-            if ($checkExpected && $currentSuperiorId !== $expectedSuperiorId) {
+            if ($checkExpected && ! $this->matchesExpectedSuperior($currentSuperiorIds, $expectedSuperiorId)) {
                 throw new OrganizationChartConflict('El jefe de la persona cambió desde que se dibujó el organigrama.');
             }
 
@@ -719,13 +727,16 @@ class OrganizationChartService
                 throw ValidationException::withMessages(['move' => 'No puedes poner a una persona debajo de alguien de su propio equipo.']);
             }
 
-            UserHierarchyRelation::query()->where('subordinate_id', $userId)->delete();
-            UserHierarchyRelation::create([
-                'subordinate_id' => $userId,
-                'superior_id' => $newSuperiorId,
-                'job_position_id' => null,
-                'physical_area_id' => null,
-            ]);
+            if ($currentSuperiorId !== null) {
+                UserHierarchyRelation::query()
+                    ->where('subordinate_id', $userId)
+                    ->where('superior_id', $currentSuperiorId)
+                    ->delete();
+            }
+            UserHierarchyRelation::query()->firstOrCreate(
+                ['subordinate_id' => $userId, 'superior_id' => $newSuperiorId],
+                ['job_position_id' => null, 'physical_area_id' => null]
+            );
 
             return true;
         });
@@ -740,7 +751,7 @@ class OrganizationChartService
      * Las dos personas deben seguir con el jefe que la pantalla mostraba ($expectedSuperiorId y
      * $expectedTargetSuperiorId); si alguien más cambió el organigrama se lanza OrganizationChartConflict sin tocar nada.
      *
-     * @return array{changed: bool, superior_id: ?int, previous_superior_id: ?int}
+     * @return array{changed: bool, superior_id: ?int, previous_superior_id: ?int, shared_leadership?: bool}
      */
     public function placeUser(int $userId, int $targetId, string $placement, ?int $expectedSuperiorId, ?int $expectedTargetSuperiorId): array
     {
@@ -754,10 +765,13 @@ class OrganizationChartService
 
         return DB::transaction(function () use ($userId, $targetId, $placement, $expectedSuperiorId, $expectedTargetSuperiorId): array {
             $relations = UserHierarchyRelation::query()->lockForUpdate()->get(['id', 'subordinate_id', 'superior_id', 'position']);
-            $userSuperiorId = $this->currentSuperiorId($relations, $userId);
-            $targetSuperiorId = $this->currentSuperiorId($relations, $targetId);
+            $userSuperiorIds = $this->superiorIds($relations, $userId);
+            $targetSuperiorIds = $this->superiorIds($relations, $targetId);
+            $userSuperiorId = $this->currentSuperiorId($relations, $userId, $expectedSuperiorId);
+            $targetSuperiorId = $this->currentSuperiorId($relations, $targetId, $expectedTargetSuperiorId);
 
-            if ($userSuperiorId !== $expectedSuperiorId || $targetSuperiorId !== $expectedTargetSuperiorId) {
+            if (! $this->matchesExpectedSuperior($userSuperiorIds, $expectedSuperiorId)
+                || ! $this->matchesExpectedSuperior($targetSuperiorIds, $expectedTargetSuperiorId)) {
                 throw new OrganizationChartConflict('El organigrama cambió desde que se dibujó.');
             }
 
@@ -778,7 +792,7 @@ class OrganizationChartService
             $unchanged = ['changed' => false, 'superior_id' => $userSuperiorId, 'previous_superior_id' => $userSuperiorId];
 
             if (in_array($placement, ['before', 'after'], true) && $targetSuperiorId === null) {
-                throw ValidationException::withMessages(['move' => 'Quien encabeza el organigrama no tiene jefe: suéltala arriba de esa persona para ponerla a su cargo.']);
+                return $this->shareRootLeadership($relations, $userId, $targetId, $userSuperiorIds);
             }
 
             $newSuperiorId = $placement === 'child' ? $targetId : $targetSuperiorId;
@@ -807,14 +821,30 @@ class OrganizationChartService
             }
 
             if ($userSuperiorId !== $newSuperiorId) {
-                UserHierarchyRelation::query()->where('subordinate_id', $userId)->delete();
+                if ($userSuperiorId !== null) {
+                    UserHierarchyRelation::query()
+                        ->where('subordinate_id', $userId)
+                        ->where('superior_id', $userSuperiorId)
+                        ->delete();
+                }
                 if ($newSuperiorId !== null) {
-                    UserHierarchyRelation::create(['subordinate_id' => $userId, 'superior_id' => $newSuperiorId, 'job_position_id' => null, 'physical_area_id' => null]);
+                    UserHierarchyRelation::query()->firstOrCreate(
+                        ['subordinate_id' => $userId, 'superior_id' => $newSuperiorId],
+                        ['job_position_id' => null, 'physical_area_id' => null]
+                    );
                 }
             }
             if ($placement === 'above') {
-                UserHierarchyRelation::query()->where('subordinate_id', $targetId)->delete();
-                UserHierarchyRelation::create(['subordinate_id' => $targetId, 'superior_id' => $userId, 'job_position_id' => null, 'physical_area_id' => null]);
+                if ($targetSuperiorId !== null) {
+                    UserHierarchyRelation::query()
+                        ->where('subordinate_id', $targetId)
+                        ->where('superior_id', $targetSuperiorId)
+                        ->delete();
+                }
+                UserHierarchyRelation::query()->firstOrCreate(
+                    ['subordinate_id' => $targetId, 'superior_id' => $userId],
+                    ['job_position_id' => null, 'physical_area_id' => null]
+                );
             }
             foreach ($order as $superiorId => $childIds) {
                 $this->writeOrder((int) $superiorId, $childIds);
@@ -828,16 +858,28 @@ class OrganizationChartService
      * Saca a una persona del organigrama sin borrarla: su equipo directo pasa a reportar a su jefe, en el mismo lugar que
      * ocupaba ella (si no tenía jefe, cada subordinado queda como cabeza de su propia rama) y ella queda en «Sin asignar».
      *
-     * @return array{superior_id: ?int, moved: int}
+     * @return array{superior_id: ?int, moved: int, still_assigned?: bool}
      */
     public function removeFromChart(int $userId, ?int $expectedSuperiorId = null, bool $checkExpected = false): array
     {
         return DB::transaction(function () use ($userId, $expectedSuperiorId, $checkExpected): array {
             $relations = UserHierarchyRelation::query()->lockForUpdate()->get(['id', 'subordinate_id', 'superior_id', 'position']);
-            $superiorId = $this->currentSuperiorId($relations, $userId);
+            $superiorIds = $this->superiorIds($relations, $userId);
+            $superiorId = $this->currentSuperiorId($relations, $userId, $expectedSuperiorId);
 
-            if ($checkExpected && $superiorId !== $expectedSuperiorId) {
+            if ($checkExpected && ! $this->matchesExpectedSuperior($superiorIds, $expectedSuperiorId)) {
                 throw new OrganizationChartConflict('El jefe de la persona cambió desde que se dibujó el organigrama.');
+            }
+
+            // Al arrastrar una de las dos copias de una persona compartida se
+            // quita únicamente ese vínculo; la otra jefatura y su equipo no se tocan.
+            if ($checkExpected && $expectedSuperiorId !== null && count($superiorIds) > 1) {
+                UserHierarchyRelation::query()
+                    ->where('subordinate_id', $userId)
+                    ->where('superior_id', $expectedSuperiorId)
+                    ->delete();
+
+                return ['superior_id' => $expectedSuperiorId, 'moved' => 0, 'still_assigned' => true];
             }
 
             $subordinateIds = $this->orderedChildren($relations, $userId);
@@ -865,8 +907,83 @@ class OrganizationChartService
                 $this->writeOrder($superiorId, array_values(array_unique($team)));
             }
 
-            return ['superior_id' => $superiorId, 'moved' => count($subordinateIds)];
+            return ['superior_id' => $superiorId, 'moved' => count($subordinateIds), 'still_assigned' => false];
         });
+    }
+
+    /**
+     * Coloca dos cabezas al mismo nivel y hace que ambas compartan la unión de
+     * sus equipos directos. Solo una persona que ya es raíz o está sin asignar
+     * puede convertirse en cojefe; así no se rompe silenciosamente otra rama.
+     *
+     * @param  Collection<int, UserHierarchyRelation>  $relations
+     * @param  array<int, int>  $userSuperiorIds
+     * @return array{changed: bool, superior_id: null, previous_superior_id: null, shared_leadership: true}
+     */
+    private function shareRootLeadership(Collection $relations, int $userId, int $targetId, array $userSuperiorIds): array
+    {
+        if ($userSuperiorIds !== []) {
+            throw ValidationException::withMessages([
+                'move' => 'Para compartir la jefatura, arrastra una persona sin jefe o que ya encabece otra rama.',
+            ]);
+        }
+
+        $targetChildren = array_values(array_diff($this->orderedChildren($relations, $targetId), [$userId, $targetId]));
+        $userChildren = array_values(array_diff($this->orderedChildren($relations, $userId), [$userId, $targetId]));
+        $sharedChildren = array_values(array_unique([...$targetChildren, ...$userChildren]));
+
+        if ($sharedChildren === []) {
+            throw ValidationException::withMessages([
+                'move' => 'La jefatura debe tener al menos una persona en su equipo para poder compartirla.',
+            ]);
+        }
+
+        $superiorsBySubordinate = [];
+        foreach ($relations as $relation) {
+            $superiorsBySubordinate[(int) $relation->subordinate_id][] = (int) $relation->superior_id;
+        }
+
+        $changed = false;
+        foreach ($sharedChildren as $position => $subordinateId) {
+            foreach ([$targetId, $userId] as $superiorId) {
+                $currentSuperiors = array_values(array_unique($superiorsBySubordinate[$subordinateId] ?? []));
+                if (in_array($superiorId, $currentSuperiors, true)) {
+                    continue;
+                }
+
+                if (count($currentSuperiors) >= 2) {
+                    throw ValidationException::withMessages([
+                        'move' => 'Una persona del equipo ya tiene dos jefes directos; no se creó una tercera jefatura.',
+                    ]);
+                }
+
+                if ($this->wouldCreateCycle($subordinateId, $superiorId)) {
+                    throw ValidationException::withMessages([
+                        'move' => 'La jefatura compartida generaría un ciclo en el organigrama.',
+                    ]);
+                }
+
+                UserHierarchyRelation::create([
+                    'subordinate_id' => $subordinateId,
+                    'superior_id' => $superiorId,
+                    'job_position_id' => null,
+                    'physical_area_id' => null,
+                    'position' => $position,
+                ]);
+                $superiorsBySubordinate[$subordinateId][] = $superiorId;
+                $changed = true;
+            }
+        }
+
+        $this->writeOrder($targetId, $sharedChildren);
+        $this->writeOrder($userId, $sharedChildren);
+
+        return [
+            'changed' => $changed,
+            'superior_id' => null,
+            'previous_superior_id' => null,
+            'shared_leadership' => true,
+        ];
     }
 
     /**
@@ -894,9 +1011,38 @@ class OrganizationChartService
         }
     }
 
-    /** @param  Collection<int, UserHierarchyRelation>  $relations */
-    private function currentSuperiorId(Collection $relations, int $userId): ?int
+    /**
+     * @param  Collection<int, UserHierarchyRelation>  $relations
+     * @return array<int, int>
+     */
+    private function superiorIds(Collection $relations, int $userId): array
     {
+        return $relations
+            ->where('subordinate_id', $userId)
+            ->pluck('superior_id')
+            ->map(fn ($superiorId): int => (int) $superiorId)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** @param  array<int, int>  $superiorIds */
+    private function matchesExpectedSuperior(array $superiorIds, ?int $expectedSuperiorId): bool
+    {
+        return $expectedSuperiorId === null
+            ? $superiorIds === []
+            : in_array($expectedSuperiorId, $superiorIds, true);
+    }
+
+    /** @param  Collection<int, UserHierarchyRelation>  $relations */
+    private function currentSuperiorId(Collection $relations, int $userId, ?int $preferredSuperiorId = null): ?int
+    {
+        if ($preferredSuperiorId !== null
+            && $relations->contains(fn (UserHierarchyRelation $relation): bool => (int) $relation->subordinate_id === $userId
+                && (int) $relation->superior_id === $preferredSuperiorId)) {
+            return $preferredSuperiorId;
+        }
+
         $superiorId = $relations->firstWhere('subordinate_id', $userId)?->superior_id;
 
         return $superiorId === null ? null : (int) $superiorId;

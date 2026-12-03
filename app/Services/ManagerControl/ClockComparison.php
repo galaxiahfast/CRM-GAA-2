@@ -47,7 +47,7 @@ class ClockComparison
             $profile ? (float) $profile->hourly_rate : null,
             $profile ? (float) $profile->food_allowance : null,
         );
-        $result = $this->attendance->processPayroll($this->attendance->fetchRecords($clockId, $from, $to), $settings);
+        $result = $this->attendance->processPayroll($this->attendance->fetchRecords($clockId, $from, $to), $settings, $from, $to);
 
         $days = [];
         foreach ($result['resumen'] as $row) {

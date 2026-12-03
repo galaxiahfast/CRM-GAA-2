@@ -44,6 +44,10 @@ class PanelAdministracion extends Component
     /** true cuando el componente se muestra como el apartado «Organigrama» (y no como Administración). */
     public bool $orgChartPage = false;
 
+    /** Solo la ficha de usuario (sin organigrama ni panel), para abrirla desde otras pantallas como el reloj checador. */
+    #[Locked]
+    public bool $fichaOnly = false;
+
     /** Sello del directorio que ya tiene la pantalla: el directorio (~180 KB) solo se reenvía cuando cambia. */
     public string $directoryStamp = '';
 
@@ -391,8 +395,16 @@ class PanelAdministracion extends Component
         // El render siguiente obtiene el directorio recién invalidado: su sello cambia y se vuelve a enviar.
     }
 
-    public function mount(OrganizationChartService $chartService): void
+    public function mount(OrganizationChartService $chartService, bool $fichaOnly = false): void
     {
+        if ($fichaOnly) {
+            // Se comporta como el organigrama (sin las tarjetas del panel) y no carga el árbol: solo espera a que le pidan una ficha.
+            $this->fichaOnly = true;
+            $this->orgChartPage = true;
+
+            return;
+        }
+
         $this->totalUsers = User::count();
         $this->totalRoles = Role::count();
         $this->showPermissionsModal = request()->routeIs('administracion.permissions');
@@ -820,6 +832,13 @@ class PanelAdministracion extends Component
 
     private function loadOrgChart(OrganizationChartService $chartService): void
     {
+        if ($this->fichaOnly) {
+            // Fuera del organigrama no hay árbol que redibujar: se avisa a la pantalla que abrió la ficha para que se actualice.
+            $this->dispatch('user-ficha-saved');
+
+            return;
+        }
+
         $this->orgChartLoaded = true;
         $this->orgChartSignature = $chartService->chartSignature();
 
@@ -952,6 +971,7 @@ class PanelAdministracion extends Component
         $name = static fn (?int $personId): string => $personId && isset($people[$personId]) ? trim($people[$personId]->name.' '.$people[$personId]->last_name) : '';
 
         $this->notify(match (true) {
+            ! empty($result['shared_leadership']) => $name($userId).' ahora comparte la jefatura y el equipo con '.$name($targetId).'.',
             $placement === 'child' => $name($userId).' ahora reporta a '.$name($targetId).'.',
             $placement === 'above' => $name($userId).' ahora está a cargo de '.$name($targetId).($result['superior_id'] ? ' y reporta a '.$name($result['superior_id']).'.' : ' y encabeza su rama.'),
             $result['previous_superior_id'] === $result['superior_id'] => 'Se reacomodó el equipo de '.$name($result['superior_id']).'.',
@@ -994,6 +1014,15 @@ class PanelAdministracion extends Component
         $this->refreshChartAfterChange($chartService);
         $user = User::query()->find($userId, ['id', 'name', 'last_name']);
         $name = trim(($user->name ?? '').' '.($user->last_name ?? ''));
+
+        if (! empty($result['still_assigned'])) {
+            $boss = User::query()->find($result['superior_id'], ['id', 'name', 'last_name']);
+            $bossName = trim(($boss->name ?? '').' '.($boss->last_name ?? ''));
+            $this->notify($name.' dejó de reportar a '.$bossName.' y conserva su otra jefatura.');
+
+            return;
+        }
+
         $this->notify($name.' salió del organigrama y quedó en «Sin asignar».'.$this->teamMovedMessage($result));
     }
 
@@ -1200,6 +1229,25 @@ class PanelAdministracion extends Component
         $this->userFormSection = 'delete';
     }
 
+    /**
+     * Abre la ficha de una persona directo en un apartado (por ejemplo «clock» desde el reloj checador). Es la misma ficha del
+     * organigrama: así lo que se edita en un lado y en otro vive en un solo lugar.
+     */
+    #[On('open-user-ficha')]
+    public function openUserFicha(int $userId, string $section = 'data'): void
+    {
+        if (! app(PermissionAccessService::class)->allows(auth()->user(), 'administration.users.manage')) {
+            $this->notify('No tienes permiso para editar la ficha de esta persona.', 'error');
+
+            return;
+        }
+
+        $this->openUserManagement('editar', $userId);
+        if (in_array($section, ['data', 'clock', 'access', 'delete'], true)) {
+            $this->userFormSection = $section;
+        }
+    }
+
     /** Compatibilidad con los nodos ya renderizados en caché. */
     public function showUserDetails(int $userId): void
     {
@@ -1280,7 +1328,7 @@ class PanelAdministracion extends Component
     public function updatedUserFormSuperiorIds($superiorIds): void
     {
         $normalizedSuperiorIds = $this->normalizeHierarchyUserIds($superiorIds);
-        $normalizedSuperiorIds = array_slice($normalizedSuperiorIds, -1);
+        $normalizedSuperiorIds = array_slice($normalizedSuperiorIds, 0, 2);
         $excludedSubordinateIds = $this->superiorLineageIds($normalizedSuperiorIds);
 
         $this->userForm['superior_ids'] = $normalizedSuperiorIds;
@@ -1292,7 +1340,14 @@ class PanelAdministracion extends Component
 
     public function selectSuperior(int $superiorId): void
     {
-        $this->updatedUserFormSuperiorIds([$superiorId]);
+        $currentSuperiorIds = $this->normalizeHierarchyUserIds($this->userForm['superior_ids'] ?? []);
+        if (count($currentSuperiorIds) >= 2 && ! in_array($superiorId, $currentSuperiorIds, true)) {
+            $this->notify('Cada persona puede tener como máximo dos jefes directos.', 'error');
+
+            return;
+        }
+
+        $this->updatedUserFormSuperiorIds([...$currentSuperiorIds, $superiorId]);
     }
 
     public function clearSuperiorSelection(): void
@@ -1300,11 +1355,13 @@ class PanelAdministracion extends Component
         $this->updatedUserFormSuperiorIds([]);
     }
 
-    /** Casilla del jefe directo: marcar elige a esa persona (y desmarca a la anterior); volver a marcarla quita al jefe. */
+    /** Casilla de jefe directo: permite hasta dos; volver a marcar una persona quita únicamente esa relación. */
     public function toggleSuperior(int $superiorId): void
     {
-        if (in_array($superiorId, $this->normalizeHierarchyUserIds($this->userForm['superior_ids'] ?? []), true)) {
-            $this->clearSuperiorSelection();
+        $currentSuperiorIds = $this->normalizeHierarchyUserIds($this->userForm['superior_ids'] ?? []);
+
+        if (in_array($superiorId, $currentSuperiorIds, true)) {
+            $this->updatedUserFormSuperiorIds(array_values(array_diff($currentSuperiorIds, [$superiorId])));
 
             return;
         }
@@ -1377,7 +1434,7 @@ class PanelAdministracion extends Component
             'userForm.is_hourly_position' => ['boolean'],
             // Al crear, la contraseña es obligatoria; al editar, solo si se quiere cambiar. Sin largo mínimo ni máximo.
             'userForm.password' => [$creating ? 'required' : 'nullable', 'string', 'confirmed'],
-            'userForm.superior_ids' => ['nullable', 'array', 'max:1'],
+            'userForm.superior_ids' => ['nullable', 'array', 'max:2'],
             'userForm.superior_ids.*' => [
                 'integer',
                 'exists:users,id',
@@ -1396,8 +1453,9 @@ class PanelAdministracion extends Component
                     if (UserHierarchyRelation::query()
                         ->where('subordinate_id', (int) $value)
                         ->where('superior_id', '<>', $userId)
-                        ->exists()) {
-                        $fail('El subordinado ya tiene un jefe directo asignado.');
+                        ->distinct()
+                        ->count('superior_id') >= 2) {
+                        $fail('El subordinado ya tiene dos jefes directos asignados.');
                     }
                 },
             ],
@@ -1730,8 +1788,11 @@ class PanelAdministracion extends Component
             ? User::query()
                 ->whereKeyNot($this->selectedUserId ?: 0)
                 ->when($excludedSubordinateIds !== [], fn ($query) => $query->whereNotIn('id', $excludedSubordinateIds))
-                ->whereDoesntHave('hierarchyRelationsAsSubordinate', function ($query): void {
-                    $query->where('superior_id', '<>', $this->selectedUserId ?: 0);
+                ->where(function ($query): void {
+                    $query->has('hierarchyRelationsAsSubordinate', '<', 2)
+                        ->orWhereHas('hierarchyRelationsAsSubordinate', function ($query): void {
+                            $query->where('superior_id', $this->selectedUserId ?: 0);
+                        });
                 })
             : null;
         $superiorCandidateTotal = $superiorQuery ? (clone $superiorQuery)->count() : 0;
@@ -1773,7 +1834,8 @@ class PanelAdministracion extends Component
             'basePermissionProfiles' => $administrationReferences['basePermissionProfiles'],
             // Se precarga con la página para que abrir el formulario no tenga
             // que esperar la agregación del reloj checador.
-            'employeeIdSuggestions' => $references->employeeSuggestions(),
+            // En modo «solo ficha» (reloj checador) la lista de IDs solo se consulta cuando la ficha está abierta.
+            'employeeIdSuggestions' => ($this->fichaOnly && $this->selectedUserDetails === null) ? collect() : $references->employeeSuggestions(),
             // Personas para «Elegir usuario» (editar o eliminar sin una persona elegida)
             'pickerUsers' => $this->userPickerAction ? User::query()->orderBy('name')->orderBy('last_name')->get(['id', 'name', 'last_name', 'email', 'profile_photo_path', 'gender']) : collect(),
             // Un jefe debe pertenecer ya al organigrama (tener alguna relación).
@@ -1908,9 +1970,9 @@ class PanelAdministracion extends Component
         $superiorIds = array_values(array_unique(array_map('intval', $superiorIds)));
         $subordinateIds = array_values(array_unique(array_map('intval', $subordinateIds)));
 
-        if (count($superiorIds) > 1) {
+        if (count($superiorIds) > 2) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'userForm.superior_ids' => 'Cada subordinado solo puede tener un jefe directo.',
+                'userForm.superior_ids' => 'Cada persona puede tener como máximo dos jefes directos.',
             ]);
         }
 

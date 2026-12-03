@@ -3,6 +3,7 @@
 namespace App\Livewire\Customer;
 
 use App\Livewire\CustomerReport;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Reactive;
 
 /**
@@ -25,6 +26,15 @@ class AnnualColumn extends CustomerReport
     public function pickMonth(int $month): void
     {
         $this->dispatch('annual-month-picked', month: $month);
+    }
+
+    /** Al subir, reemplazar o eliminar un PDF en el detalle se recalcula el avance de cada mes. */
+    #[On('customer-files-changed')]
+    public function refreshAfterFilesChanged(): void
+    {
+        if ($this->customer) {
+            $this->calculatePercentageAnnual();
+        }
     }
 
     public function render()

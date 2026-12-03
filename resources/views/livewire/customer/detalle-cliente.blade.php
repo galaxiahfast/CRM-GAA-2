@@ -369,6 +369,24 @@
         .cd-assign-btn.is-primary:hover { opacity: .85; }
         @media (prefers-reduced-motion: reduce) { .cd-assign-x, .cd-pick-row, .cd-assign-btn { transition: none; } }
 
+
+        /* Declaraciones cargadas: un recuadro por mes (sin cambiar de fondo) y, adentro, una fila por PDF con sus datos, la ruta en
+           el servidor y las acciones; todo a 20px */
+        [data-customer-detail] .cd-decl-month:hover { background: var(--panel-surface); }
+        [data-customer-detail] .cd-decl-month-head { display: flex; align-items: center; gap: 20px; }
+        [data-customer-detail] .cd-decl-icon { display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; border-radius: 9999px; background: var(--cd-soft); }
+        [data-customer-detail] .cd-decl-list { display: flex; flex-direction: column; gap: 20px; padding-top: 20px; }
+        [data-customer-detail] .cd-decl-list > .cd-decl-row:first-child { margin-top: 0; }
+        [data-customer-detail] .cd-decl-row { display: flex; align-items: center; gap: 20px; padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); transition: background-color 150ms ease; }
+        [data-customer-detail] .cd-decl-row:hover { background: var(--panel-hover); }
+        [data-customer-detail] .cd-decl-path { overflow-wrap: anywhere; }
+        [data-customer-detail] .cd-decl-actions { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 20px; }
+        [data-customer-detail] .cd-chip-danger { color: #dc2626; }
+        [data-customer-detail] .cd-chip-danger:not(:disabled):hover { border-color: #dc2626 !important; }
+        [data-customer-detail] .cd-chip-danger.is-strong { border-color: #dc2626; background: #dc2626; color: #fff; }
+        html.module-dark-theme [data-customer-detail] .cd-chip-danger:not(.is-strong) { color: #f87171; }
+        [data-customer-detail] .cd-chip:disabled { cursor: not-allowed; opacity: .5; }
+        @media (max-width: 1023px) { [data-customer-detail] .cd-decl-row { flex-direction: column; align-items: stretch; } [data-customer-detail] .cd-decl-actions { justify-content: flex-start; } }
     </style>
     @endpush
 
@@ -584,7 +602,8 @@
                     </section>
 
                     <!-- Documentos del cliente: dos tarjetas iguales, una para elegir el servicio y otra para el apartado -->
-                    <section id="cd-docs" aria-label="Documentos del cliente" class="cd-rise scroll-mt-[50px]" style="--i: 2">
+                    <section id="cd-docs" aria-label="Documentos del cliente" class="cd-rise scroll-mt-[50px]" style="--i: 2"
+                             x-data x-on:cd-scroll-to-docs.window="$nextTick(() => $el.scrollIntoView({ behavior: 'smooth', block: 'start' }))">
                         <div class="cd-head">
                             <div class="min-w-0">
                                 <h2 class="cd-h2">Documentos del cliente</h2>
@@ -832,6 +851,120 @@
                             </div>
                         </section>
                     @endif
+
+                    {{-- Declaraciones cargadas: todo lo subido del cliente en el año elegido, mes por mes (el mes elegido arriba se abre
+                         solo), con la ruta donde está guardado cada PDF en el servidor. Cada archivo se puede ver, reemplazar o eliminar;
+                         «Agregar» pasa a ese mes y baja a «Documentos del cliente» para subirlo. Los errores siempre se avisan. --}}
+                    @php
+                        $declarationMonths = $this->uploadedDeclarations();
+                        $declarationTotal = collect($declarationMonths)->sum(fn ($group) => count($group['files']));
+                        $declarationMonthList = collect($declarationMonths)->pluck('month');
+                        $declarationOpenMonth = $declarationMonthList->contains((int) $selectedMonth) ? (int) $selectedMonth : $declarationMonthList->first();
+                        $selectedMonthName = optional(collect($months)->firstWhere('number', (int) $selectedMonth))['name'] ?? '';
+                    @endphp
+                    <section id="cd-uploaded" aria-label="Declaraciones cargadas" class="cd-rise scroll-mt-[50px]" style="--i: 4"
+                             x-data="{
+                                openMonth: @js($declarationOpenMonth),
+                                busy: null,
+                                confirming: null,
+                                replaceFile(event, id) {
+                                    const file = event.target.files[0];
+                                    event.target.value = '';
+                                    if (! file) return;
+                                    this.busy = id;
+                                    this.$wire.upload('replacementPdf', file,
+                                        () => this.$wire.replaceDeclaration(id).finally(() => this.busy = null),
+                                        () => { this.busy = null; this.$wire.replacementUploadFailed(); });
+                                },
+                             }">
+                        <div class="cd-head">
+                            <div class="min-w-0">
+                                <h2 class="cd-h2">Declaraciones cargadas</h2>
+                                <p class="cd-muted">Lo que se ha subido en {{ $selectedYear }}, mes por mes, y dónde está guardado en el servidor.</p>
+                            </div>
+                            <div class="cd-meta">
+                                <span class="cd-chip tabular-nums">{{ $declarationTotal }} {{ $declarationTotal === 1 ? 'archivo' : 'archivos' }}</span>
+                            </div>
+                        </div>
+
+                        @if (empty($declarationMonths))
+                            <div class="cd-card cd-decl-month flex flex-wrap items-center justify-between gap-[20px]">
+                                <span class="cd-muted">Aún no hay PDF cargados en {{ $selectedYear }}.</span>
+                                @if ($selectedMonth)
+                                    <button type="button" wire:click="addDeclarationInMonth({{ (int) $selectedMonth }})" class="cd-chip focus:outline-none focus:ring-0"><svg class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14M5 12h14"/></svg> Agregar en {{ $selectedMonthName }}</button>
+                                @endif
+                            </div>
+                        @else
+                            <div class="flex flex-col gap-[20px]">
+                                @foreach ($declarationMonths as $declarationMonth)
+                                    <div wire:key="cd-decl-month-{{ $selectedYear }}-{{ $declarationMonth['month'] }}" class="cd-card cd-decl-month">
+                                        <div class="cd-decl-month-head">
+                                            <button type="button" @click="openMonth = openMonth === {{ $declarationMonth['month'] }} ? null : {{ $declarationMonth['month'] }}"
+                                                    :aria-expanded="openMonth === {{ $declarationMonth['month'] }}"
+                                                    class="flex min-w-0 flex-1 items-center gap-[20px] text-left focus:outline-none focus:ring-0">
+                                                <span class="cd-decl-icon"><svg class="h-[20px] w-[20px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6" /></svg></span>
+                                                <span class="flex min-w-0 flex-1 flex-col">
+                                                    <span class="cd-t cd-card-title truncate">{{ $declarationMonth['name'] }} {{ $selectedYear }}</span>
+                                                    <span class="cd-t cd-card-text truncate">
+                                                        {{ count($declarationMonth['files']) }} {{ count($declarationMonth['files']) === 1 ? 'archivo' : 'archivos' }}@if ($declarationMonth['missing'] > 0) · <span class="cd-danger">{{ $declarationMonth['missing'] }} no {{ $declarationMonth['missing'] === 1 ? 'está' : 'están' }} en el servidor</span>@endif
+                                                    </span>
+                                                </span>
+                                                <svg class="h-[15px] w-[15px] shrink-0 transition-transform duration-300" :class="openMonth === {{ $declarationMonth['month'] }} ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
+                                            </button>
+                                            <button type="button" wire:click="addDeclarationInMonth({{ $declarationMonth['month'] }})" class="cd-chip shrink-0 focus:outline-none focus:ring-0" title="Subir un PDF en {{ $declarationMonth['name'] }}"><svg class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14M5 12h14"/></svg> Agregar</button>
+                                        </div>
+
+                                        <ul x-show="openMonth === {{ $declarationMonth['month'] }}" x-collapse.duration.300ms class="cd-decl-list" @if ($declarationOpenMonth !== $declarationMonth['month']) style="display: none" @endif>
+                                            @foreach ($declarationMonth['files'] as $declaration)
+                                                <li wire:key="cd-decl-file-{{ $declaration['id'] }}" class="cd-decl-row">
+                                                    <div class="flex min-w-0 flex-1 flex-col">
+                                                        <span class="cd-t cd-card-title truncate" title="{{ $declaration['section'] ? $declaration['section'].' · ' : '' }}{{ $declaration['kind'] }}">
+                                                            @if ($declaration['section']){{ $declaration['section'] }} · @endif{{ ucfirst($declaration['kind']) }}
+                                                        </span>
+                                                        <span class="cd-t cd-card-text truncate" title="{{ $declaration['original_name'] }}">
+                                                            {{ $declaration['sub_service'] ?? $declaration['service'] ?? 'Sin apartado' }} · {{ $declaration['original_name'] }}
+                                                        </span>
+                                                        <span class="cd-t cd-card-text truncate tabular-nums">
+                                                            Subido el {{ $declaration['uploaded_at'] }}@if ($declaration['user']) por {{ $declaration['user'] }}@endif @if ($declaration['size'] !== null)· {{ $declaration['size'] >= 1048576 ? number_format($declaration['size'] / 1048576, 1).' MB' : max(1, (int) ceil($declaration['size'] / 1024)).' KB' }}@endif
+                                                        </span>
+                                                        <span class="cd-t cd-card-text cd-decl-path" title="{{ $declaration['server_path'] }}">
+                                                            @if ($declaration['exists'])
+                                                                {{ $declaration['server_path'] }}
+                                                            @else
+                                                                <span class="cd-danger">No está en el servidor:</span> {{ $declaration['server_path'] }}
+                                                            @endif
+                                                        </span>
+                                                    </div>
+
+                                                    <div class="cd-decl-actions">
+                                                        <template x-if="confirming !== {{ $declaration['id'] }}">
+                                                            <div class="contents">
+                                                                @if ($declaration['url'])
+                                                                    <a href="{{ $declaration['url'] }}" target="_blank" rel="noopener" class="cd-chip focus:outline-none focus:ring-0">Ver</a>
+                                                                @endif
+                                                                <label class="cd-chip cursor-pointer" :class="busy === {{ $declaration['id'] }} ? 'pointer-events-none opacity-60' : ''" title="Subir un PDF que reemplace a este">
+                                                                    <span x-text="busy === {{ $declaration['id'] }} ? 'Subiendo…' : 'Reemplazar'">Reemplazar</span>
+                                                                    <input type="file" accept="application/pdf,.pdf" class="sr-only" :disabled="busy !== null" @change="replaceFile($event, {{ $declaration['id'] }})">
+                                                                </label>
+                                                                <button type="button" @click="confirming = {{ $declaration['id'] }}" :disabled="busy !== null" class="cd-chip cd-chip-danger focus:outline-none focus:ring-0">Eliminar</button>
+                                                            </div>
+                                                        </template>
+                                                        <template x-if="confirming === {{ $declaration['id'] }}">
+                                                            <div class="contents">
+                                                                <span class="cd-muted">¿Eliminar este PDF?</span>
+                                                                <button type="button" @click="confirming = null" class="cd-chip focus:outline-none focus:ring-0">Cancelar</button>
+                                                                <button type="button" wire:click="deleteDeclaration({{ $declaration['id'] }})" @click="confirming = null" wire:loading.attr="disabled" class="cd-chip cd-chip-danger is-strong focus:outline-none focus:ring-0">Sí, eliminar</button>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </section>
                     </div>
 
                     <div class="cd-rise min-w-0" style="--i: 2">

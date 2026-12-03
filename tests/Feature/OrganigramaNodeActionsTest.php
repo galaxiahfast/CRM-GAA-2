@@ -286,6 +286,54 @@ class OrganigramaNodeActionsTest extends TestCase
         $this->assertSame([], $this->teamOf($ana));
     }
 
+    public function test_dropping_an_unassigned_person_beside_the_head_creates_two_bosses_with_the_same_team(): void
+    {
+        ['boss' => $boss, 'ana' => $ana, 'luis' => $luis, 'nuevo' => $nuevo] = $this->biggerChart();
+
+        $this->place($boss, $nuevo, $boss, 'after', null, null)
+            ->assertDispatched('org-node-moved', id: $nuevo->id)
+            ->assertDispatched('notify');
+
+        $this->assertNull($this->superiorOf($nuevo), 'El segundo jefe también queda en la raíz.');
+        $this->assertSame([$ana->id, $luis->id], $this->teamOf($boss));
+        $this->assertSame([$ana->id, $luis->id], $this->teamOf($nuevo));
+
+        foreach ([$ana, $luis] as $subordinate) {
+            $this->assertSame(2, \App\Models\UserHierarchyRelation::query()
+                ->where('subordinate_id', $subordinate->id)
+                ->whereIn('superior_id', [$boss->id, $nuevo->id])
+                ->count());
+        }
+
+        $this->place($boss, $nuevo, $boss, 'after', null, null)
+            ->assertNotDispatched('org-node-moved');
+
+        $this->assertSame(5, \App\Models\UserHierarchyRelation::query()->count(), 'Repetir el gesto no duplica relaciones.');
+    }
+
+    public function test_removing_one_copy_of_a_shared_subordinate_keeps_the_other_boss_and_her_team(): void
+    {
+        ['boss' => $boss, 'ana' => $ana, 'luis' => $luis, 'eva' => $eva, 'nuevo' => $nuevo] = $this->biggerChart();
+        $this->place($boss, $nuevo, $boss, 'after', null, null);
+
+        Livewire::actingAs($boss)->test(PanelAdministracion::class)
+            ->set('orgChartPage', true)
+            ->call('removeUserFromChart', $ana->id, $boss->id)
+            ->assertDispatched('notify');
+
+        $this->assertDatabaseMissing('user_hierarchy_relations', [
+            'subordinate_id' => $ana->id,
+            'superior_id' => $boss->id,
+        ]);
+        $this->assertDatabaseHas('user_hierarchy_relations', [
+            'subordinate_id' => $ana->id,
+            'superior_id' => $nuevo->id,
+        ]);
+        $this->assertSame([$eva->id], $this->teamOf($ana), 'Ana conserva a su equipo bajo el otro jefe.');
+        $this->assertSame([$luis->id], $this->teamOf($boss));
+        $this->assertSame([$ana->id, $luis->id], $this->teamOf($nuevo));
+    }
+
     public function test_dropping_a_person_on_her_own_boss_keeps_her_in_the_team_at_the_end(): void
     {
         ['boss' => $boss, 'ana' => $ana, 'luis' => $luis] = $this->biggerChart();
@@ -309,12 +357,11 @@ class OrganigramaNodeActionsTest extends TestCase
         $this->assertSame([$eva->id, $luis->id], $this->teamOf($boss));
     }
 
-    public function test_a_person_cannot_be_placed_inside_her_own_team_or_beside_the_head(): void
+    public function test_a_person_cannot_be_placed_inside_her_own_team(): void
     {
         ['boss' => $boss, 'ana' => $ana, 'luis' => $luis, 'eva' => $eva] = $this->biggerChart();
 
         $this->place($boss, $ana, $eva, 'above', $boss, $ana)->assertDispatched('notify', type: 'error');
-        $this->place($boss, $luis, $boss, 'before', $boss, null)->assertDispatched('notify', type: 'error');
 
         $this->assertSame($boss->id, $this->superiorOf($ana));
         $this->assertSame($ana->id, $this->superiorOf($eva));
