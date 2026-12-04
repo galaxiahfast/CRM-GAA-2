@@ -12,7 +12,7 @@
     data-panel
     data-customer-detail
     x-data="{
-        viewScale: 90,
+        viewScale: 100,
         go: false,
         isCompact: window.innerWidth / window.appAutoScale() < 1024,
         back: null,
@@ -94,7 +94,7 @@
             if (this.$refs.scaled) this.scaledHeight = Math.ceil(this.$refs.scaled.offsetHeight * (this.viewScale / 100));
         },
         setScale(value) {
-            this.viewScale = Math.min(100, Math.max(70, Number(value) || 90));
+            this.viewScale = Math.min(100, Math.max(70, Number(value) || 100));
             try { localStorage.setItem('customer-detail-view-scale', String(this.viewScale)); } catch (error) {}
             this.$nextTick(() => this.syncHeight());
         },

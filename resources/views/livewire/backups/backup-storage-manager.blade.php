@@ -17,7 +17,7 @@
 
 <div data-panel class="backup-storage-monochrome relative isolate min-h-[calc(var(--app-dvh)-123px)] w-full overflow-hidden text-[15px]"
     x-data="{
-        viewScale: Number(null || 90),
+        viewScale: 100,
         isFullscreen: false,
         saveScale() { localStorage.setItem('backup-storage-view-scale-v3', String(this.viewScale)) },
         zoomOut() { this.viewScale = Math.max(70, this.viewScale - 5); this.saveScale() },

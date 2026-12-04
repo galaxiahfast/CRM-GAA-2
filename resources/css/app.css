@@ -688,12 +688,13 @@ html.module-dark-theme::-webkit-scrollbar-thumb {
     transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
-/* Zoom automático del contenido de las vistas: --app-zoom lo calcula auto-scale.blade.php según el tamaño de la ventana.
-   --app-dvh es la altura de la ventana expresada en las unidades escaladas del contenido (las alturas mínimas de las páginas
-   usan calc(var(--app-dvh) - 123px) para seguir llenando la pantalla aunque el contenido esté reducido). */
+/* El contenido de todas las pantallas se ve a tamaño real (--app-zoom: 1). Solo el menú lateral y el encabezado se reducen
+   según la ventana; ese factor es --app-frame (lo calcula auto-scale.blade.php).
+   --app-dvh permite que las páginas sigan usando calc(var(--app-dvh) - 123px): el encabezado mide 123px por ese factor. */
 :root {
     --app-zoom: 1;
-    --app-dvh: calc(100dvh / var(--app-zoom));
+    --app-frame: 1;
+    --app-dvh: calc(100dvh + 123px * (1 - var(--app-frame)));
 }
 
 #app-zoom {

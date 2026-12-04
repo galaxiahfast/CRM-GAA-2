@@ -9,7 +9,7 @@
         data-panel
         class="relative isolate w-full min-w-0 overflow-hidden text-[15px]"
         x-data="{
-            viewScale: 90,
+            viewScale: 100,
             isFullscreen: false,
             isCompact: window.innerWidth / window.appAutoScale() < 1024,
             init() {
@@ -19,7 +19,7 @@
                 } catch (error) {}
             },
             setScale(value) {
-                this.viewScale = Math.min(100, Math.max(70, Number(value) || 90));
+                this.viewScale = Math.min(100, Math.max(70, Number(value) || 100));
                 try { localStorage.setItem('bank-reconciliation-view-scale', String(this.viewScale)); } catch (error) {}
             },
             async toggleFullscreen(container) {

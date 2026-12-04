@@ -10,9 +10,10 @@
         return width < 640 ? 1 : Math.min(1, Math.max(0.85, Math.min(width / 1800, height / 950)));
     };
 
-    // El contenido de las vistas (dentro de #app-zoom) se escala con este mismo factor mediante la variable CSS --app-zoom.
+    // El contenido de las vistas se ve siempre a tamaño real; este factor es solo el del marco (menú lateral y encabezado),
+    // que las páginas necesitan en CSS (--app-frame) para calcular cuánto alto les queda debajo del encabezado.
     window.appApplyZoom = function () {
-        document.documentElement.style.setProperty('--app-zoom', String(window.appAutoScale() * (window.appContentBase || 1)));
+        document.documentElement.style.setProperty('--app-frame', String(window.appAutoScale() * (window.appFrameBase || 1)));
     };
     window.appApplyZoom();
     window.addEventListener('resize', window.appApplyZoom, { passive: true });

@@ -62,7 +62,7 @@
 <div
     data-clock-particle-network
     class="support-monochrome relative isolate min-h-[calc(var(--app-dvh)-90px)] w-full overflow-hidden bg-[#F3F3F3] text-[15px] text-zinc-700"
-    x-data="{ viewScale: 90, isFullscreen: false, init() { const saved = Number(null); if (saved >= 70 && saved <= 100) this.viewScale = saved; }, saveScale() { localStorage.setItem('delivery-notes-view-scale', String(this.viewScale)); }, async toggleFullscreen(container) { if (document.fullscreenElement === container) return document.exitFullscreen(); if (document.fullscreenElement) await document.exitFullscreen(); await container.requestFullscreen(); } }"
+    x-data="{ viewScale: 100, isFullscreen: false, init() { const saved = Number(null); if (saved >= 70 && saved <= 100) this.viewScale = saved; }, saveScale() { localStorage.setItem('delivery-notes-view-scale', String(this.viewScale)); }, async toggleFullscreen(container) { if (document.fullscreenElement === container) return document.exitFullscreen(); if (document.fullscreenElement) await document.exitFullscreen(); await container.requestFullscreen(); } }"
     @fullscreenchange.window="isFullscreen = document.fullscreenElement === $root"
 >
     <canvas wire:ignore data-clock-network-canvas class="pointer-events-none absolute inset-0 z-0 h-full w-full opacity-[0.55]" aria-hidden="true"></canvas>

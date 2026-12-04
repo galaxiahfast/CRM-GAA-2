@@ -157,14 +157,14 @@
         data-panel
         class="support-report-page relative isolate min-h-[calc(var(--app-dvh)-123px)] w-full min-w-0 overflow-hidden text-[15px]"
         x-data="{
-            viewScale: 90,
+            viewScale: 100,
             isFullscreen: false,
             isCompact: window.innerWidth / window.appAutoScale() < 1024,
             scaledHeight: null,
             listFit: null,
             observer: null,
             get effScale() {
-                return (this.isCompact ? 100 : this.viewScale) * (window.appAutoScale ? window.appAutoScale() : 1);
+                return this.isCompact ? 100 : this.viewScale;
             },
             init() {
                 try {
@@ -201,7 +201,7 @@
                 if (fit !== this.listFit) this.listFit = fit;
             },
             setScale(value) {
-                this.viewScale = Math.min(100, Math.max(70, Number(value) || 90));
+                this.viewScale = Math.min(100, Math.max(70, Number(value) || 100));
                 try { localStorage.setItem('support-reports-view-scale', String(this.viewScale)); } catch (error) {}
                 this.$nextTick(() => this.refresh());
             },
