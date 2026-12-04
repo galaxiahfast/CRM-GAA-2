@@ -5,6 +5,7 @@ namespace App\Livewire\TimeControl\Admin;
 use App\Models\User;
 use App\Services\ReferenceDataCache;
 use App\Services\Reports\ReportExportManager;
+use App\Services\TimeControl\MissingMarkPredictor;
 use App\Services\TimeControl\AttendanceDayChangedException;
 use App\Services\TimeControl\AttendanceExportService;
 use App\Services\TimeControl\AttendanceService;
@@ -97,6 +98,9 @@ class AttendanceManagement extends Component
     /** @var list<string> */
     public array $modalMarks = [];
 
+    /** Jornadas completas anteriores de la persona consultada: con ellas se estima el chequeo que falta en un día impar. */
+    public array $markHistory = [];
+
     /** @var list<string> */
     public array $originalModalMarks = [];
 
@@ -148,22 +152,15 @@ class AttendanceManagement extends Component
         $this->from = Carbon::now()->subDays(15)->toDateString();
         $this->to = Carbon::now()->toDateString();
         $this->lastReportGeneratedAt = Carbon::now()->subDay()->format('d/m/Y H:i');
-        $defaultReportUserId = User::query()
-            ->select('users.id')
-            ->leftJoin('roles', 'roles.id', '=', 'users.role_id')
-            ->whereNotNull('users.employee_id')
-            ->where('users.employee_id', '!=', '')
-            ->whereIn(DB::raw('LOWER(roles.role)'), ['auxiliar', 'becario'])
-            ->orderByRaw(
-                "CASE WHEN LOWER(COALESCE(users.name, '')) LIKE ? OR LOWER(COALESCE(users.last_name, '')) LIKE ? THEN 0 ELSE 1 END",
-                ['%armando%', '%armando%']
-            )
-            ->inRandomOrder()
-            ->value('users.id');
 
-        if ($defaultReportUserId !== null) {
-            $this->selectedReportUserIds = [(int) $defaultReportUserId];
-        }
+        // Entra marcada la primera persona de la lista (el mismo orden por nombre con el que se pintan); se puede quitar
+        $firstReportUserId = User::query()
+            ->whereNotNull('employee_id')
+            ->where('employee_id', '!=', '')
+            ->orderBy('name')
+            ->orderBy('last_name')
+            ->value('id');
+        $this->selectedReportUserIds = $firstReportUserId !== null ? [(int) $firstReportUserId] : [];
     }
 
     public function clearCollaborator(): void
@@ -459,16 +456,49 @@ class AttendanceManagement extends Component
         $this->searchAttendance($attendanceService, $settingsService);
     }
 
-    public function exportChangeHistory(AttendanceExportService $attendanceExportService): StreamedResponse
+    /** Descarga el historial completo o, si se indica una persona, solo sus cambios. */
+    public function exportChangeHistory(AttendanceExportService $attendanceExportService, ?string $person = null): StreamedResponse
     {
         abort_unless(Gate::allows('view-time-admin'), 403);
         abort_unless($this->changeHistoryLoaded && $this->changeHistory !== [], 422);
+
+        $changes = $person === null
+            ? $this->changeHistory
+            : array_values(array_filter($this->changeHistory, fn (array $change): bool => self::historyPersonKey($change) === $person));
+
+        abort_unless($changes !== [], 422);
         $this->skipRender();
 
         return $attendanceExportService->downloadChangeHistory(
-            $this->changeHistory,
+            $changes,
             $this->changeHistoryIsExample,
         );
+    }
+
+    /** Descarga solo los cambios que la tabla muestra con la persona, el filtro y la búsqueda actuales (por su posición). */
+    public function exportFilteredChangeHistory(AttendanceExportService $attendanceExportService, array $indexes = []): StreamedResponse
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+        abort_unless($this->changeHistoryLoaded && $this->changeHistory !== [], 422);
+
+        $changes = array_values(array_intersect_key(
+            $this->changeHistory,
+            array_flip(array_filter($indexes, 'is_int')),
+        ));
+
+        abort_unless($changes !== [], 422);
+        $this->skipRender();
+
+        return $attendanceExportService->downloadChangeHistory(
+            $changes,
+            $this->changeHistoryIsExample,
+        );
+    }
+
+    /** Identifica a la persona de un cambio (ID y nombre, porque dos personas pueden compartir el ID del checador). */
+    public static function historyPersonKey(array $change): string
+    {
+        return md5(($change['employee_id'] ?? '').'|'.($change['employee_name'] ?? ''));
     }
 
     public function exportSelectionReport(
@@ -607,6 +637,7 @@ class AttendanceManagement extends Component
         $this->modalMarks = array_values($row['marks'] ?? []);
         $this->originalModalMarks = $this->modalMarks;
         $this->modalDeviceMarks = array_values($row['device_marks'] ?? []);
+        $this->markHistory = $this->completeDaysAround($fecha, $settings);
         $this->dayStamp = $settingsService->stampForDay($settings, $fecha);
         $this->selectedDayExcluded = (bool) ($row['excluded'] ?? false);
         $this->selectedDayModified = (bool) ($row['modified_individual'] ?? false);
@@ -617,6 +648,48 @@ class AttendanceManagement extends Component
         $this->resetValidation();
         $this->recalculateModalAmounts();
         $this->showAttendanceModal = true;
+    }
+
+    /** @return array<int, array{weekend: bool, marks: array<int, string>}> jornadas completas de los 120 días anteriores y posteriores cercanos */
+    private function completeDaysAround(string $date, array $settings): array
+    {
+        $from = Carbon::parse($date)->subDays(120)->toDateString();
+        $to = Carbon::parse($date)->addDays(30)->toDateString();
+        $service = app(AttendanceService::class);
+        $rows = $service->processPayroll($service->fetchRecords($this->employeeId, $from, $to), $settings, $from, $to)['resumen'];
+
+        return collect($rows)
+            ->filter(fn (array $row): bool => $row['fecha'] !== $date && ! $row['requiere_revision'] && count($row['marks']) >= 2)
+            ->map(fn (array $row): array => ['weekend' => (bool) $row['is_weekend'], 'marks' => array_values($row['marks'])])
+            ->values()
+            ->all();
+    }
+
+    /** Qué chequeo parece faltar (o sobrar) en la jornada abierta, según sus marcas actuales. */
+    public function missingMarkSuggestion(): ?array
+    {
+        return $this->selectedDate === '' ? null : app(MissingMarkPredictor::class)->predict($this->modalMarks, $this->markHistory, $this->selectedDateIsWeekend);
+    }
+
+    /** Pone la marca estimada (o quita la repetida). No guarda: queda para revisarla, ajustarla y guardar con su motivo. */
+    public function applyMarkSuggestion(): void
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+
+        $suggestion = $this->missingMarkSuggestion();
+        if ($suggestion === null) {
+            $this->dispatch('notify', message: 'Ya no hay un chequeo por sugerir en esta jornada.', type: 'error');
+
+            return;
+        }
+        $marks = $suggestion['marks'];
+        if ($suggestion['type'] === 'double') {
+            array_splice($marks, $suggestion['position'], 1);
+        }
+        $this->modalMarks = array_values($marks);
+        $this->resetValidation();
+        $this->recalculateModalAmounts();
+        $this->dispatch('notify', message: $suggestion['type'] === 'double' ? 'Se quitó la marca repetida. Revisa y guarda.' : 'Se agregó la marca estimada. Ajústala si hace falta y guarda.', type: 'success');
     }
 
     public function addAttendanceMark(): void
@@ -666,7 +739,7 @@ class AttendanceManagement extends Component
     {
         $this->showAttendanceModal = false;
         $this->reset([
-            'selectedDate', 'modalMarks', 'originalModalMarks', 'modalChangeComment',
+            'selectedDate', 'modalMarks', 'markHistory', 'originalModalMarks', 'modalChangeComment',
             'selectedDateIsWeekend', 'modalCalculatedBasePay', 'modalCalculatedTotal', 'modalExtraBonusAmount',
             'modalDailyPayAmount', 'modalDeviceMarks', 'dayStamp', 'selectedDayExcluded', 'selectedDayModified',
             'selectedEmployeePhoto', 'dayPanelSection',

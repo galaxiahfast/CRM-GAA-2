@@ -94,7 +94,7 @@ class AttendanceManagementTest extends TestCase
         $this->assertCount(0, $cachedOpenQueries);
     }
 
-    public function test_attendance_management_preselects_an_intern_and_starts_in_preparation(): void
+    public function test_attendance_management_starts_in_preparation_with_the_first_person_selected(): void
     {
         Storage::fake('local');
         $adminRole = Role::create(['role' => 'Administrador']);
@@ -107,7 +107,7 @@ class AttendanceManagementTest extends TestCase
             'name' => 'Jorge Armando', 'last_name' => 'Puc Dzib', 'email' => 'armando@test.mx',
             'password' => Hash::make('secret'), 'role_id' => $auxRole->id, 'employee_id' => 'EMP-DEFAULT',
         ]);
-        User::create([
+        $first = User::create([
             'name' => 'Beatriz', 'last_name' => 'Becaria', 'email' => 'beatriz@test.mx',
             'password' => Hash::make('secret'), 'role_id' => $auxRole->id, 'employee_id' => 'EMP-SECONDARY',
         ]);
@@ -117,7 +117,7 @@ class AttendanceManagementTest extends TestCase
             ->assertSet('userId', null)
             ->assertSet('from', now()->subDays(15)->toDateString())
             ->assertSet('to', now()->toDateString())
-            ->assertSet('selectedReportUserIds', [$collaborator->id])
+            ->assertSet('selectedReportUserIds', [$first->id])
             ->assertSet('activeReportUserId', null)
             ->assertSet('reportSection', 'prepare')
             ->assertSet('searched', false)
@@ -132,6 +132,12 @@ class AttendanceManagementTest extends TestCase
             ->assertSee('JORGE ARMANDO PUC DZIB')
             ->assertSeeHtml('class="attn-area-row"')
             ->assertSeeHtml('class="dash-title">Reloj Checador</h1>')
+            ->set('selectedReportUserIds', [])
+            ->call('showResultsSection')
+            ->assertHasErrors('selectedReportUserIds')
+            ->assertSee('Selecciona al menos un colaborador para generar el informe.')
+            ->assertSet('reportSection', 'prepare')
+            ->set('selectedReportUserIds', [$collaborator->id])
             ->call('showResultsSection')
             ->assertSet('selectionReportIsCurrent', true)
             ->assertSet('reportSection', 'results')
@@ -139,8 +145,9 @@ class AttendanceManagementTest extends TestCase
             ->assertSee('Reporte individual')
             ->assertSeeHtml('class="attn-people"')
             ->assertSeeHtml('attn-person-card is-empty')
-            ->assertSeeHtml('attendance-export-bar grid grid-cols-1 gap-[20px] sm:grid-cols-3')
-            ->assertSeeHtml('dash-card is-link flex min-w-0 items-center gap-[20px]')
+            ->assertSeeHtml('attn-downloads grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-[20px]')
+            ->assertSeeHtml('dash-card attn-download')
+            ->assertSeeHtml('img/home/proteccion-cuenta.mp4')
             ->call('showHistorySection')
             ->assertSet('reportSection', 'history')
             ->assertSet('changeHistoryIsExample', true)
@@ -148,13 +155,84 @@ class AttendanceManagementTest extends TestCase
             ->assertSee('Vista de ejemplo')
             ->assertDontSeeHtml('>Ejemplo</span>')
             ->assertSeeHtml('wire:click="exportChangeHistory"')
-            ->assertSeeHtml('flex min-w-0 flex-col gap-[20px] text-left')
+            ->assertSeeHtml('attn-results-table attn-history-table')
             ->assertDontSeeHtml('sm:items-center sm:text-center')
             ->assertDontSeeHtml('max-h-[560px]')
             ->assertSeeHtml('attn-history-card')
             ->assertSee('Buscar por persona, ID, motivo o quién lo cambió')
+            ->assertSeeHtmlInOrder(['Descargar historial', 'Historial individual', 'Historial general', 'Personas del historial', 'class="attn-people"', 'class="attn-results-table attn-history-table"'])
+            ->assertSeeHtml('x-on:click="$wire.exportChangeHistory(person)"')
+            ->assertSee('Historial filtrado')
+            ->assertSeeHtml('x-on:click="person = null"')
+            ->assertSee('Ver todos')
+            ->assertSeeHtml('aria-label="Páginas de cambios"')
+            ->assertSeeHtml('x-show="onPage(0)"')
+            ->assertSeeHtml('perPage: 4')
+            ->assertSee('Modificado por:')
+            ->assertDontSeeHtml('attn-history-detail')
+            ->assertSeeHtml('aria-label="Filtrar los cambios"')
+            ->assertSee('Todos los cambios')
+            ->tap(function ($component) {
+                $person = \App\Livewire\TimeControl\Admin\AttendanceManagement::historyPersonKey($component->get('changeHistory')[0]);
+                $component->call('exportChangeHistory', $person)
+                    ->assertFileDownloaded('reloj-checador-historial_'.now()->format('Y-m-d').'.pdf');
+            })
             ->call('exportChangeHistory')
+            ->assertFileDownloaded('reloj-checador-historial_'.now()->format('Y-m-d').'.pdf')
+            ->call('exportFilteredChangeHistory', [0, 2])
             ->assertFileDownloaded('reloj-checador-historial_'.now()->format('Y-m-d').'.pdf');
+    }
+
+    public function test_an_odd_day_proposes_the_missing_mark_and_only_saves_when_asked(): void
+    {
+        Storage::fake('local');
+
+        $admin = User::create([
+            'name' => 'Admin', 'email' => 'admin-suggest@test.mx', 'password' => Hash::make('secret'),
+            'role_id' => Role::create(['role' => 'Administrador'])->id,
+        ]);
+        $aux = User::create([
+            'name' => 'Aux', 'last_name' => 'Dos', 'email' => 'aux-suggest@test.mx', 'password' => Hash::make('secret'),
+            'role_id' => Role::create(['role' => 'Auxiliar'])->id, 'employee_id' => 'EMP-200',
+        ]);
+        $days = [
+            '2026-08-05' => ['09:02:10', '14:01:00', '15:03:00', '18:05:00'],
+            '2026-08-06' => ['09:04:00', '14:03:00', '15:05:00', '18:07:00'],
+            '2026-08-07' => ['09:03:00', '14:00:30', '18:06:00'],
+        ];
+        foreach ($days as $date => $times) {
+            foreach ($times as $index => $time) {
+                DB::table('control_de_horas')->insert([
+                    'employeeID' => 'EMP-200', 'personName' => 'Aux Dos', 'authDateTime' => $date.' '.$time,
+                    'authDate' => $date, 'authTime' => $time, 'direction' => $index % 2 === 0 ? 'IN' : 'OUT', 'deviceName' => 'Prueba',
+                ]);
+            }
+        }
+
+        $component = Livewire::actingAs($admin)->test(AttendanceManagement::class)
+            ->set('userId', $aux->id)
+            ->set('from', '2026-08-07')
+            ->set('to', '2026-08-07')
+            ->call('searchAttendance')
+            ->call('editRow', '2026-08-07')
+            ->assertSee('Falta: regreso de comer (marca 3)')
+            ->assertSee('Estimado con 2 jornadas completas de esta persona.')
+            ->assertSee('Agregar esta marca')
+            ->call('applyMarkSuggestion')
+            ->assertDispatched('notify', type: 'success')
+            ->assertDontSee('Agregar esta marca')
+            ->assertSee('Tiempo trabajado con estas marcas:');
+
+        $marks = $component->get('modalMarks');
+        $this->assertCount(4, $marks);
+        $this->assertSame(['09:03:00', '14:00:30'], [$marks[0], $marks[1]]);
+        $this->assertSame('18:06:00', $marks[3]);
+        $this->assertTrue($marks[2] > '14:00:30' && $marks[2] < '18:06:00');
+
+        // Solo es una propuesta: nada se guarda hasta que quien administra lo pida
+        Storage::disk('local')->assertMissing('checador_settings/EMP-200.json');
+
+        $component->call('applyMarkSuggestion')->assertDispatched('notify', type: 'error');
     }
 
     public function test_admin_can_correct_daily_marks_pay_and_bonus_with_comment(): void
@@ -379,12 +457,14 @@ class AttendanceManagementTest extends TestCase
             ->assertSet('selectionReportIsCurrent', true)
             ->assertSet('reportSection', 'results')
             ->assertSet('activeReportUserId', $ana->id)
+            ->assertSee('Jornadas del viernes 7 de agosto de 2026.')
+            ->assertDontSee('marcas, tiempo y pago de cada día')
             ->assertSet('employeeId', 'EMP-R01')
             ->assertSet('selectedEmployeeName', 'ANA UNO')
             ->assertSet('payrollRows.0.neto', '09h 00m 00s')
             ->assertSeeHtml('<span class="attn-dg">1</span><span class="attn-dg">5</span>:<span class="attn-dg">0</span><span class="attn-dg">0</span>:<span class="attn-dg">0</span><span class="attn-dg">1</span>')
-            ->assertSeeHtml('Marca 6 (Salida)</span>')
-            ->assertSeeHtml('6 marcas en la jornada')
+            ->assertSeeHtml('Marca 6<span class="sr-only"> (Salida)</span>')
+            ->assertDontSeeHtml('Haz clic para editarla o eliminarla.')
             ->assertSeeHtml('class="attn-mark-more"')
             ->assertSee('Reporte individual')
             ->assertDontSee('Elige las fechas y genera los resultados.')
@@ -408,6 +488,8 @@ class AttendanceManagementTest extends TestCase
             ->assertSeeHtml('x-ref="attendanceTableBody"')
             ->assertDontSeeHtml('h-[480px]')
             ->assertSeeHtml('class="attn-results-table"')
+            ->assertSeeHtml('x-show="page === 0"')
+            ->assertDontSeeHtml('aria-label="Páginas de jornadas"')
             ->assertDontSeeHtml('class="attn-row-actions"')
             ->assertSeeHtml('class="attn-mark-list"')
             ->assertDontSeeHtml('<th scope="col">Estado</th>')
@@ -419,7 +501,11 @@ class AttendanceManagementTest extends TestCase
             ->assertSeeHtml('<th scope="col" class="">Marcas / Chequeos</th>')
             ->assertSeeHtml('wire:key="report-person-'.$ana->id.'"')
             ->assertSeeHtml('wire:key="report-person-'.$beto->id.'"')
-            ->assertSeeInOrder(['Ajuste individual', 'Descargas', 'Reporte individual', 'Reporte grupal', 'Reporte general'])
+            ->assertDontSeeHtml('attn-pages-total')
+            ->assertSeeHtml('aria-label="Páginas de personas"')
+            ->assertDontSeeHtml('scaledHeight')
+            ->assertDontSeeHtml('class="attn-legend')
+            ->assertSeeHtmlInOrder(['Descargar informe', 'Reporte individual', 'Reporte grupal', 'Reporte general', 'Personas del informe', 'class="attn-people"', 'Informe de asistencia', 'class="attn-results-table"'])
             ->call('selectReportUser', $beto->id)
             ->assertSet('activeReportUserId', $beto->id)
             ->assertSet('employeeId', 'EMP-R02')

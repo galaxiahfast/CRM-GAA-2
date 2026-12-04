@@ -9,8 +9,6 @@
         viewScale: 100,
         isFullscreen: false,
         isCompact: window.innerWidth / window.appAutoScale() < 1024,
-        scaledHeight: null,
-        observer: null,
         onFullscreen: null,
         reportSearch: '',
         reportFilter: 'all',
@@ -107,7 +105,11 @@
                 second: '00',
                 period: 'a. m.',
                 popoverStyle: '',
-                init() { this.syncFromValue(); },
+                init() {
+                    this.syncFromValue();
+                    // La hora también puede cambiar desde el servidor (marca sugerida o quitada): el texto la sigue
+                    this.$watch('value', () => this.syncFromValue());
+                },
                 syncFromValue() {
                     const parts = String(this.value || '00:00:00').split(':').map(Number);
                     const hour24 = Number.isFinite(parts[0]) ? parts[0] : 0;
@@ -156,23 +158,9 @@
             } catch (error) {}
             this.onFullscreen = () => { this.isFullscreen = document.fullscreenElement === this.$root; };
             document.addEventListener('fullscreenchange', this.onFullscreen);
-            this.$nextTick(() => {
-                this.observer = new ResizeObserver(() => this.syncHeight());
-                this.observer.observe(this.$refs.scaled);
-                this.syncHeight();
-            });
         },
         destroy() {
-            this.observer?.disconnect();
             document.removeEventListener('fullscreenchange', this.onFullscreen);
-        },
-        syncHeight() {
-            if (this.$refs.scaled) this.scaledHeight = Math.ceil(this.$refs.scaled.offsetHeight * (this.viewScale / 100));
-        },
-        setScale(value) {
-            this.viewScale = Math.min(100, Math.max(70, Number(value) || 100));
-            try { localStorage.setItem('admin-attendance-view-scale', String(this.viewScale)); } catch (error) {}
-            this.$nextTick(() => this.syncHeight());
         },
         async toggleFullscreen() {
             if (document.fullscreenElement === this.$root) return document.exitFullscreen();
@@ -201,470 +189,15 @@
             recognition.start();
         }
      }"
-    @resize.window.debounce.150ms="isCompact = window.innerWidth / window.appAutoScale() < 1024; syncHeight()"
+    @resize.window.debounce.150ms="isCompact = window.innerWidth / window.appAutoScale() < 1024"
 >
     <x-panel-styles />
+    @include('partials.loop-video-assets')
 
-    <style>
-        /* Desplazamiento fino con el color de acento del panel */
-        .attendance-scrollbar,
-        .attendance-results-body-scroll {
-            scrollbar-width: thin;
-            scrollbar-color: var(--panel-accent) transparent;
-            overscroll-behavior: contain;
-        }
-        .attendance-scrollbar::-webkit-scrollbar,
-        .attendance-results-body-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-        .attendance-scrollbar::-webkit-scrollbar-track,
-        .attendance-results-body-scroll::-webkit-scrollbar-track { background: transparent; }
-        .attendance-scrollbar::-webkit-scrollbar-thumb,
-        .attendance-results-body-scroll::-webkit-scrollbar-thumb { background: var(--panel-accent); border-radius: 9999px; }
+    @include('livewire.time-control.admin.partials.dash-styles')
 
-        /* Tabla de jornadas: columnas fijas con desplazamiento horizontal sincronizado */
-        .attendance-results-row {
-            display: grid;
-            width: 1740px;
-            grid-template-columns: 130px 150px 340px 190px 160px 150px 130px 130px 160px 200px;
-        }
-        .attendance-results-cell {
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 0;
-            padding: 0 15px;
-            text-align: center;
-            font-size: 17px;
-            line-height: 1.3;
-        }
-        .attendance-table-head .attendance-results-cell { font-size: 16px; }
-        .attendance-results-cell:not(:last-child)::after {
-            content: '';
-            position: absolute;
-            right: 0;
-            top: 50%;
-            width: 1px;
-            height: 20px;
-            background: var(--panel-border);
-            transform: translateY(-50%);
-        }
-        .attendance-row:hover { background-color: var(--panel-subtle); }
-        .attendance-row-modified,
-        .attendance-row-modified:hover {
-            background-color: color-mix(in srgb, var(--panel-accent) 8%, transparent);
-            box-shadow: inset 4px 0 0 var(--panel-accent);
-        }
-        .attendance-row-review,
-        .attendance-row-review:hover {
-            background-color: var(--panel-danger-soft);
-            box-shadow: inset 4px 0 0 var(--panel-danger);
-        }
-        .attendance-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
-            border-radius: 9999px;
-            padding: 3px 12px;
-            white-space: nowrap;
-        }
-        .attendance-dot {
-            display: inline-block;
-            height: 10px;
-            width: 10px;
-            flex-shrink: 0;
-            border-radius: 9999px;
-            background-color: currentColor;
-        }
-        /* Casillas: la palomita la dibuja el icono de cada tarjeta; el plugin de formularios no debe rellenar el cuadro */
-        [data-attendance-admin] input[type="checkbox"].panel-field:checked {
-            background-color: var(--panel-surface);
-            background-image: none;
-            border-color: var(--panel-border);
-        }
-        #attendance-edit-modal input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
-        #attendance-edit-modal input[type="number"]::-webkit-inner-spin-button,
-        #attendance-edit-modal input[type="number"]::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
-
-        /* Respuesta al pasar el cursor y al seleccionar */
-        [data-panel] button.panel-field { cursor: pointer; transition: background-color 150ms ease; }
-        [data-panel] button.panel-field:hover { background-color: var(--panel-hover); }
-        .attendance-pick { transition: background-color 150ms ease; }
-        .attendance-pick:hover { background-color: var(--panel-hover); }
-        .attendance-pick:has(input:checked) { background-color: color-mix(in srgb, var(--panel-accent) 8%, transparent); }
-        .attendance-pick:has(input:checked):hover { background-color: color-mix(in srgb, var(--panel-accent) 14%, transparent); }
-
-        /* Botón principal: en tema oscuro usa el azul de marca en lugar de blanco */
-        html.module-dark-theme [data-panel] .panel-button { background-color: #1A3A6B; color: #ffffff; }
-        html.module-dark-theme [data-panel] .panel-button:hover { background-color: #234b88; }
-        [data-panel] .panel-button:disabled { cursor: not-allowed; opacity: .6; }
-
-        /* Celular y tablet: cada jornada se muestra como una tarjeta, sin desplazamiento horizontal */
-        @media (max-width: 1023px) {
-            .attendance-table-head,
-            .attendance-table-hscroll { display: none !important; }
-            .attendance-table-body { height: auto !important; overflow: visible !important; }
-            .attendance-table-inner { width: auto !important; min-height: 0 !important; }
-            .attendance-table-empty { height: auto !important; padding-top: 30px; padding-bottom: 30px; }
-            .attendance-results-row {
-                width: auto;
-                height: auto !important;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 15px 20px;
-                padding: 20px;
-            }
-            .attendance-results-cell { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 0; text-align: left; }
-            .attendance-results-cell::after { display: none; }
-            .attendance-results-cell:empty { display: none; }
-            .attendance-results-cell[data-label]::before { content: attr(data-label); display: block; margin-bottom: 5px; color: var(--panel-muted); }
-            .attendance-results-row > :nth-child(1) { order: 10; grid-column: 1 / -1; }
-            .attendance-results-row > :nth-child(1)::before { display: none !important; }
-            .attendance-results-row > :nth-child(2) { order: 1; }
-            .attendance-results-row > :nth-child(10) { order: 2; }
-            .attendance-results-row > :nth-child(3) { order: 3; grid-column: 1 / -1; }
-            .attendance-results-row > :nth-child(4) { order: 4; }
-            .attendance-results-row > :nth-child(5) { order: 5; }
-            .attendance-results-row > :nth-child(6) { order: 6; }
-            .attendance-results-row > :nth-child(7) { order: 7; }
-            .attendance-results-row > :nth-child(8) { order: 8; }
-            .attendance-results-row > :nth-child(9) { order: 9; }
-            .attendance-cell-marks > div { flex-wrap: wrap !important; justify-content: flex-start !important; gap: 5px 10px !important; }
-            .attendance-table-total .attendance-cell-total-title { grid-column: 1 / -1; }
-            .attendance-results-cell .panel-icon-button { height: 40px; width: 40px; }
-        }
-        @media (max-width: 639px) {
-            .attendance-export-bar > button { justify-content: flex-start; }
-            .attendance-pick label { gap: 10px; padding-left: 15px; padding-right: 0; }
-            .attendance-pick .truncate,
-            [data-attendance-admin] .panel-header .truncate { overflow: visible; text-overflow: clip; white-space: normal; }
-        }
-        /* Mismo formato que Cronómetro, Chat de soporte y Gestión de Respaldos: botones con 20px de relleno, iconos de 15px
-           y verde para lo principal. */
-        [data-attendance-admin] { --attn-green: #15803d; }
-        html.module-dark-theme [data-attendance-admin] { --attn-green: #4ade80; }
-        [data-attendance-admin] .admin-attn-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 20px; border: 1px solid var(--panel-border); border-radius: 12px; background: var(--panel-surface); color: var(--panel-text); line-height: 1; white-space: nowrap; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
-        [data-attendance-admin] .admin-attn-btn:hover { background: var(--panel-subtle); }
-        [data-attendance-admin] .admin-attn-btn[aria-selected="true"] { border-color: var(--attn-green); background: color-mix(in srgb, var(--attn-green) 12%, var(--panel-surface)); color: var(--attn-green); }
-        [data-attendance-admin] .admin-attn-btn-danger { color: var(--panel-danger); }
-        [data-attendance-admin] .admin-attn-btn:focus { outline: none; box-shadow: none; }
-        [data-attendance-admin] .panel-button:not(.admin-attn-btn) { border: 1px solid var(--attn-green); background: color-mix(in srgb, var(--attn-green) 12%, var(--panel-surface)); color: var(--attn-green); }
-        [data-attendance-admin] .panel-button:not(.admin-attn-btn):hover:not(:disabled) { background: color-mix(in srgb, var(--attn-green) 20%, var(--panel-surface)); }
-        /* La tarjeta «Preparar informe» mide lo que queda de pantalla (sin hueco abajo); el enlace de la guía en verde */
-        [data-attendance-admin] .attn-link { color: var(--attn-green); transition: opacity 150ms ease; }
-        [data-attendance-admin] .attn-link:hover { opacity: .75; }
-        @media (min-width: 1024px) { [data-attendance-admin] .attn-prepare-card { min-height: 600px; } }
-
-        /* ===== Diseño de Inicio / Organigrama / Panel General ===== */
-        [data-attendance-admin] { zoom: calc(1 / var(--app-zoom, 1)); --panel-border: #a1a1aa; --panel-hover: #f1f1f4; --dash-green: #15803d; --dash-muted: #6b6b6b; --dash-soft: color-mix(in srgb, var(--panel-accent) 6%, var(--panel-surface)); color: var(--panel-text); }
-        html.module-dark-theme [data-attendance-admin] { --panel-page: #09090b; --panel-surface: #09090b; --panel-header: #0f0f12; --panel-subtle: #0c0c0f; --panel-hover: #131316; --panel-border: #52525b; --panel-text: #ffffff; --dash-green: #4ade80; --dash-muted: #949494; --dash-soft: #111116; background-color: var(--panel-page); }
-        [data-attendance-admin] :is(h1, h2, h3, p, .dash-t) { margin: 0; text-box: trim-both cap alphabetic; }
-        [data-attendance-admin] .dash-title { font-size: 30px; font-weight: 600; line-height: calc(.7em + 20px); letter-spacing: -.02em; }
-        [data-attendance-admin] .dash-sub { margin-top: 20px; font-size: 15px; line-height: calc(.7em + 20px); color: var(--dash-muted); }
-        [data-attendance-admin] .dash-h2 { font-size: 18px; font-weight: 600; line-height: calc(.7em + 20px); letter-spacing: -.01em; }
-        [data-attendance-admin] .dash-muted { font-size: 15px; line-height: calc(.7em + 20px); color: var(--dash-muted); }
-        [data-attendance-admin] p.dash-muted { margin-top: 20px; }
-        [data-attendance-admin] .dash-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 20px; margin-bottom: 20px; }
-        [data-attendance-admin] .dash-head > .dash-meta { margin-top: -50px; }
-        @media (max-width: 767px) { [data-attendance-admin] .dash-head { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; } [data-attendance-admin] .dash-head > .dash-meta { margin-top: 0; } }
-        [data-attendance-admin] .dash-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
-        [data-attendance-admin] .dash-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
-        [data-attendance-admin] .dash-chip { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1; color: var(--panel-text); white-space: nowrap; transition: border-color 150ms ease, background-color 150ms ease; }
-        [data-attendance-admin] button.dash-chip:hover:not(:disabled) { border-color: var(--panel-text); }
-        [data-attendance-admin] .dash-chip.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
-        [data-attendance-admin] .dash-chip:disabled { opacity: .4; cursor: default; }
-        [data-attendance-admin] .dash-link { color: var(--dash-green); font-weight: 500; }
-        [data-attendance-admin] .dash-card { border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); padding: 20px; transition: background-color 150ms ease; }
-        [data-attendance-admin] .dash-card.is-link { cursor: pointer; }
-        [data-attendance-admin] .dash-card.is-link:hover:not(:disabled) { background: var(--panel-hover); }
-        [data-attendance-admin] .dash-card-title { display: block; font-size: 15px; font-weight: 600; line-height: calc(.7em + 20px); }
-        [data-attendance-admin] .dash-card-text { display: block; margin-top: 20px; font-size: 15px; line-height: calc(.7em + 20px); color: var(--dash-muted); }
-        [data-attendance-admin] .dash-label { font-size: 15px; line-height: 15px; color: var(--dash-muted); }
-        [data-attendance-admin] .truncate { overflow: clip; overflow-clip-margin: 10px; }
-        [data-attendance-admin] .dash-avatar { display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; overflow: hidden; border: 1px solid var(--panel-border); border-radius: 9999px; background: var(--dash-soft); font-size: 15px; font-weight: 600; }
-        [data-attendance-admin] .dash-icon-btn { display: grid; height: 36px; width: 36px; place-items: center; border-radius: 12px; color: var(--dash-muted); transition: color 150ms ease, background-color 150ms ease; }
-        [data-attendance-admin] .dash-icon-btn:hover { color: var(--panel-text); background: var(--panel-hover); }
-        /* Campos de 50px con esquinas de 18px; al pasar el puntero solo el contorno en negro */
-        [data-attendance-admin] .dash-field { min-height: 50px; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text); box-shadow: none !important; transition: border-color 150ms ease; }
-        [data-attendance-admin] .dash-field:hover { border-color: var(--panel-text) !important; }
-        [data-attendance-admin] .dash-field:focus { outline: none !important; box-shadow: none !important; }
-        [data-attendance-admin] .dash-field::placeholder { color: var(--dash-muted); }
-        /* Botón principal en negro (blanco en oscuro), 50px y esquinas de 18px, como «Guardar» del organigrama */
-        [data-attendance-admin] .dash-primary { display: inline-flex; min-height: 50px; width: 100%; align-items: center; justify-content: center; gap: 10px; padding: 0 20px; border: 1px solid var(--panel-text); border-radius: 18px; background: var(--panel-text); color: var(--panel-surface); font-size: 15px; line-height: 1; transition: opacity 150ms ease; }
-        [data-attendance-admin] .dash-primary:hover:not(:disabled) { opacity: .85; }
-        [data-attendance-admin] .dash-primary:disabled { opacity: .5; cursor: wait; }
-        /* Calendario flotante como las listas de Inicio */
-        [data-attendance-admin] .dash-popover { border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
-        [data-attendance-admin] .dash-day { border-color: transparent; transition: background-color 150ms ease; }
-        [data-attendance-admin] .dash-day:hover { background: var(--panel-hover); }
-        [data-attendance-admin] .dash-day.is-today { border-color: var(--panel-border); }
-        [data-attendance-admin] .dash-day.is-out { color: var(--dash-muted); opacity: .6; }
-        [data-attendance-admin] .dash-day.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
-        /* Casillas negras con esquinas redondeadas, como en el organigrama */
-        [data-attendance-admin] .dash-check { display: inline-grid; height: 16px; width: 16px; flex-shrink: 0; place-items: center; border: 1.5px solid var(--panel-text); border-radius: 5px; background: var(--panel-surface); color: var(--panel-surface); }
-        [data-attendance-admin] .dash-check.is-on { background: var(--panel-text); }
-        [data-attendance-admin] input.dash-check-input { border: 1.5px solid var(--panel-text) !important; border-radius: 5px !important; background: var(--panel-surface) !important; }
-        [data-attendance-admin] input.dash-check-input:checked { background: var(--panel-text) !important; }
-        /* Tarjetas de personas: al pasar el puntero solo el fondo gris claro; la elegida con el contorno en negro */
-        [data-attendance-admin] .attendance-pick { transition: background-color 150ms ease, border-color 150ms ease; }
-        [data-attendance-admin] .attendance-pick:hover { background: var(--panel-hover); }
-        [data-attendance-admin] .attendance-pick:has(input:checked) { border-color: var(--panel-text); background: var(--panel-surface); }
-        [data-attendance-admin] .attendance-pick:has(input:checked):hover { background: var(--panel-hover); }
-        /* Lista de personas del informe y renglones del historial como «En línea ahora» de Inicio */
-        [data-attendance-admin] .dash-feed { overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); }
-        [data-attendance-admin] .dash-feed-row { display: flex; align-items: center; gap: 20px; padding: 20px; transition: background-color 150ms ease; }
-        [data-attendance-admin] .dash-feed-row:hover, [data-attendance-admin] .dash-feed-row.is-on { background: var(--panel-hover); }
-        [data-attendance-admin] .dash-history-row + .dash-history-row { border-top: 1px solid var(--panel-border); }
-        /* Tabla: encabezado en blanco con letra seminegrita, renglones con línea fina y fondo gris claro al pasar el puntero */
-        [data-attendance-admin] .attendance-results-cell { font-size: 15px; }
-        [data-attendance-admin] .attendance-table-head .attendance-results-cell { font-size: 15px; }
-        [data-attendance-admin] .attendance-row:hover { background-color: var(--panel-hover); }
-        [data-attendance-admin] .attendance-row-modified, [data-attendance-admin] .attendance-row-modified:hover { background-color: color-mix(in srgb, #1A3A6B 7%, transparent); box-shadow: inset 4px 0 0 #1A3A6B; }
-        [data-attendance-admin] .attendance-row-review, [data-attendance-admin] .attendance-row-review:hover { background-color: color-mix(in srgb, #dc2626 7%, transparent); box-shadow: inset 4px 0 0 #dc2626; }
-        [data-attendance-admin] .attendance-pill { gap: 10px; min-height: 36px; padding: 0 15px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); }
-        [data-attendance-admin] .attendance-pill::before { content: ''; height: 8px; width: 8px; border-radius: 9999px; background: currentColor; }
-        [data-attendance-admin] .attendance-pill.is-ok::before, [data-attendance-admin] .attendance-dot.is-ok { background: #15803d; }
-        [data-attendance-admin] .attendance-pill.is-review::before, [data-attendance-admin] .attendance-dot.is-review { background: #dc2626; }
-        [data-attendance-admin] .attendance-pill.is-fixed::before, [data-attendance-admin] .attendance-dot.is-fixed { background: #1A3A6B; }
-        [data-attendance-admin] .attendance-dot { height: 8px; width: 8px; }
-        /* Barras de desplazamiento finas en negro (blanco en oscuro), como en Panel General */
-        [data-attendance-admin] :is(.attendance-scrollbar, .attendance-results-body-scroll) { scrollbar-color: var(--panel-text) transparent; }
-        [data-attendance-admin] :is(.attendance-scrollbar, .attendance-results-body-scroll)::-webkit-scrollbar-thumb { background: var(--panel-text); }
-        /* Generar informe: lista de personas como «En línea ahora» (foto de 50px, nombre e ID, casilla a la derecha) */
-        [data-attendance-admin] .dash-feed-avatar { height: 50px; width: 50px; flex: none; border-radius: 9999px; object-fit: cover; }
-        [data-attendance-admin] .attn-area-row { display: flex; align-items: center; gap: 20px; padding: 20px; border-bottom: 1px solid var(--panel-border); }
-        [data-attendance-admin] .attendance-pick:has(input:checked) { background: var(--panel-hover); }
-        /* El lápiz para cambiar el ID solo aparece al pasar el puntero por la persona */
-        [data-attendance-admin] .dash-head.dash-head-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
-        [data-attendance-admin] .dash-head.dash-head-stack > .dash-meta { margin-top: 0; }
-        /* Resumen del costado: tres renglones con la etiqueta en gris y el valor a la derecha, separados por líneas finas */
-        [data-attendance-admin] .attn-summary { border-top: 1px solid var(--panel-border); }
-        [data-attendance-admin] .attn-summary-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 0; border-bottom: 1px solid var(--panel-border); font-size: 15px; line-height: 15px; }
-        [data-attendance-admin] .attn-summary-row > span { color: var(--dash-muted); }
-        [data-attendance-admin] .attn-summary-row > strong { font-weight: 600; text-align: right; }
-        /* Filtro dentro del buscador (como el del organigrama): botón de 40px y menú con «Mostrar» y «Seleccionar» */
-        [data-attendance-admin] .attn-filter-btn { position: absolute; right: 5px; top: 5px; display: grid; height: 37px; width: 37px; place-items: center; border-radius: 14px; color: var(--panel-text); transition: background-color 150ms ease; }
-        [data-attendance-admin] .attn-filter-btn:hover, [data-attendance-admin] .attn-filter-btn.is-active { background: var(--panel-hover); }
-        [data-attendance-admin] .attn-filter-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 30; width: 240px; overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
-        [data-attendance-admin] .attn-filter-label { display: block; padding: 20px 20px 5px; font-size: 13px; line-height: 13px; color: var(--dash-muted); }
-        [data-attendance-admin] .attn-filter-option { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 20px; text-align: left; font-size: 15px; line-height: 18px; transition: background-color 150ms ease; }
-        [data-attendance-admin] .attn-filter-option:hover, [data-attendance-admin] .attn-filter-option[aria-selected="true"] { background: var(--panel-hover); }
-        /* El nombre va en un solo renglón y, si no cabe, termina en «…» (así todos los recuadros miden lo mismo); la foto mide 40px */
-        [data-attendance-admin] .attn-person-name { overflow: clip; overflow-clip-margin: 6px; text-overflow: ellipsis; white-space: nowrap; } /* el recorte deja 6px de margen para que no se corten acentos ni la parte baja de las letras */
-        [data-attendance-admin] .attn-person-avatar { height: 40px; width: 40px; }
-        /* El lápiz para cambiar el ID va pegado al ID (pequeño) y no le quita ancho al nombre */
-        [data-attendance-admin] .attn-person-id { text-box: trim-both cap alphabetic; }
-        /* El check tiene su propia zona (36px) para marcar sin abrir la ventana; el resto del recuadro abre la configuración del checador */
-        [data-attendance-admin] .attendance-pick .attn-pick-check { height: 36px; width: 36px; margin: -10px -10px -10px 0; }
-        [data-attendance-admin] .attendance-pick:focus-visible { outline: 2px solid var(--panel-text); outline-offset: 2px; }
-        /* Personas en pares (dos columnas por área) */
-        [data-attendance-admin] .attn-pair-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); }
-        @media (min-width: 768px) { [data-attendance-admin] .attn-pair-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (min-width: 1280px) { [data-attendance-admin] .attn-pair-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-        /* Cada persona en su propio recuadro (borde gris, 18px) con 20px entre ellos; la foto con borde */
-        [data-attendance-admin] .attn-pair-grid { gap: 20px; padding: 20px; }
-        [data-attendance-admin] .attn-pair-grid > .attendance-pick { min-width: 0; border: 1px solid var(--panel-border); border-radius: 18px; }
-        [data-attendance-admin] .attn-person-avatar { border: 1px solid var(--panel-border); }
-        /* Atajos de periodo: etiquetas pequeñas (40px) */
-        [data-attendance-admin] .attn-preset { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 10px; white-space: nowrap; border: 1px solid var(--panel-border); border-radius: 14px; background: var(--panel-surface); font-size: 15px; line-height: 1; transition: border-color 150ms ease; }
-        [data-attendance-admin] .attn-preset:hover { border-color: var(--panel-text); }
-        /* Lista de marcadas en el costado */
-        [data-attendance-admin] .attn-selected-row { display: flex; align-items: center; gap: 15px; font-size: 15px; line-height: 18px; }
-        /* Cuadros del resumen: etiqueta gris arriba y el valor grande sin negritas; entran subiendo en cascada como en Panel General */
-        [data-attendance-admin] .attn-tile { animation: dash-rise 450ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--d, 0) * 1ms); }
-        [data-attendance-admin] .dash-card.attn-tile { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
-        [data-attendance-admin] .attn-tile-label { font-size: 15px; line-height: 15px; color: var(--panel-text); }
-        [data-attendance-admin] .attn-tile-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dash-muted); font-size: 15px; font-weight: 400; line-height: 15px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-        [data-panel][data-attendance-admin] .attn-tile .attn-tile-value > span { display: inline-block; font-size: 15px; line-height: 15px; }
-        [data-panel][data-attendance-admin] .attn-tile .attn-tile-value > span.attn-tile-of { margin-left: 5px; font-size: 15px; line-height: 15px; color: inherit; }
-        [data-attendance-admin] .dash-feed .attn-selected-row { gap: 15px; padding: 15px 20px; font-size: 15px; line-height: 18px; }
-        @keyframes dash-rise { from { opacity: 0; translate: 0 16px; } to { opacity: 1; translate: 0 0; } }
-        @media (prefers-reduced-motion: reduce) { [data-attendance-admin] .attn-tile { animation: none; } }
-        /* Calendario de la app dentro del reloj checador: el campo con el formato de los demás (50px, borde gris, 18px) */
-        [data-attendance-admin] .app-date-trigger { font-size: 15px; line-height: 15px; color: var(--panel-text); transition: border-color 150ms ease; }
-        [data-attendance-admin] .app-date-trigger:hover { border-color: var(--panel-text); }
-        /* Mismo formato que los campos del organigrama: 15px arriba y abajo del texto de 15px, 20px a los lados y 47px de alto
-           (relleno real, se ve en el inspector). Aplica a campos, calendarios, atajos, etiquetas y botones de esta pantalla. */
-        [data-panel][data-attendance-admin] :is(.dash-field, .app-date-trigger, .attn-preset, .dash-chip, .dash-primary) { box-sizing: border-box !important; height: 47px !important; min-height: 47px !important; padding-top: 15px !important; padding-bottom: 15px !important; font-size: 15px !important; line-height: 15px !important; }
-        [data-panel][data-attendance-admin] :is(.app-date-trigger, .attn-preset, .dash-chip, .dash-primary) { padding-left: 20px !important; padding-right: 20px !important; }
-        [data-panel][data-attendance-admin] .attn-preset { border-radius: 18px; }
-        [data-panel][data-attendance-admin] input.dash-field { padding-left: 50px !important; }
-        /* Atajos de periodo como cuadros (2 × 2): ícono, nombre y qué fechas toma; al pasar el puntero el fondo gris claro y el elegido con borde negro */
-        [data-attendance-admin] .attn-range { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 20px; padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); text-align: left; transition: background-color 150ms ease, border-color 150ms ease; }
-        [data-attendance-admin] .attn-range > svg { margin-bottom: auto; color: var(--dash-muted); transition: color 150ms ease; }
-        [data-attendance-admin] .attn-range:hover { background: var(--panel-hover); }
-        [data-attendance-admin] .attn-range.is-on { border-color: var(--panel-text); }
-        [data-attendance-admin] .attn-range.is-on > svg { color: var(--panel-text); }
-        [data-panel][data-attendance-admin] .attn-range .attn-range-title { font-size: 15px; line-height: 15px; }
-        [data-panel][data-attendance-admin] .attn-range .attn-range-note { font-size: 15px; line-height: 15px; color: var(--dash-muted); }
-        /* Animaciones que se repiten (suaves) para que el costado no se vea estático */
-        [data-attendance-admin] .attn-range { position: relative; }
-        /* Cuadros del resumen: el fondo gris claro pasa de uno al siguiente (1.5 s cada uno) y vuelve a empezar */
-        [data-attendance-admin] .dash-card.attn-vcard { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
-        [data-attendance-admin] .attn-turn { position: relative; isolation: isolate; }
-        [data-attendance-admin] .attn-turn::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--panel-hover); opacity: 0; pointer-events: none; animation: attn-turn 12s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 1.5s); }
-        @keyframes attn-turn { 0%, 100% { opacity: 0; } 3%, 10% { opacity: 1; } 12.5% { opacity: 0; } }
-        @media (prefers-reduced-motion: reduce) { [data-attendance-admin] .attn-turn::before { animation: none; } }
-        /* «Ver resultados» con el formato de Panel General: tabla sin negritas ni líneas divisorias, personas en recuadros con foto y descargas al costado */
-        [data-attendance-admin] .attendance-results-cell { font-weight: 400; }
-        [data-attendance-admin] .attendance-results-cell::after { display: none; }
-        [data-attendance-admin] .attendance-table-head .attendance-results-cell { color: var(--dash-muted); }
-        [data-attendance-admin] .attendance-row:hover { background: var(--panel-hover); }
-        [data-attendance-admin] .attendance-row-modified, [data-attendance-admin] .attendance-row-modified:hover,
-        [data-attendance-admin] .attendance-row-review, [data-attendance-admin] .attendance-row-review:hover { box-shadow: none; }
-        [data-attendance-admin] .attn-legend { font-size: 15px; line-height: 15px; color: var(--dash-muted); }
-        [data-attendance-admin] .attn-result-person { display: flex; min-width: 0; flex-shrink: 0; align-items: center; gap: 20px; padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); transition: background-color 150ms ease, border-color 150ms ease; }
-        [data-attendance-admin] .attn-result-person:hover { background: var(--panel-hover); }
-        [data-attendance-admin] .attn-result-person.is-on { border-color: var(--panel-text); }
-        [data-attendance-admin] .attendance-export-bar .dash-card.is-link { transition: background-color 150ms ease; }
-        /* Tabla de jornadas (estructura de la de becarios, formato de Panel General): crece con las jornadas, sin scroll vertical */
-        [data-attendance-admin] .attn-results-card { overflow: hidden; }
-        [data-attendance-admin] .attn-results-table { width: 100%; min-width: 960px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 15px; line-height: 15px; }
-        [data-attendance-admin] .attn-results-table :is(th, td) { padding: 20px 10px; font-weight: 400; text-align: center; vertical-align: middle; white-space: nowrap; }
-        [data-attendance-admin] .attn-results-table :is(th, td):first-child { padding-left: 20px; }
-        [data-attendance-admin] .attn-results-table :is(th, td):last-child { padding-right: 20px; }
-        [data-attendance-admin] .attn-results-table thead th { color: var(--dash-muted); white-space: nowrap; }
-        [data-attendance-admin] .attn-results-table tbody tr { transition: background-color 150ms ease; }
-        [data-attendance-admin] .attn-results-table tbody tr.attendance-row:hover { background: var(--panel-hover); }
-        [data-attendance-admin] .attn-results-table tfoot td { white-space: nowrap; }
-        [data-attendance-admin] .attn-results-table .attn-results-empty { padding: 50px 20px; color: var(--dash-muted); }
-        /* Acciones una encima de otra (no ocupan ancho) */
-        [data-attendance-admin] .attn-row-actions { display: flex; flex-direction: column; align-items: center; gap: 5px; }
-        /* Marcas una debajo de otra (máximo 4); si hay más, «…» y un globo con todas al pasar el puntero */
-        [data-attendance-admin] .attn-mark-list { display: inline-flex; flex-direction: column; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; outline: none; }
-        [data-attendance-admin] .attn-mark-list[x-data] { cursor: help; }
-        [data-attendance-admin] .attn-mark-more { line-height: 10px; color: var(--dash-muted); }
-        .attn-marks-balloon { position: fixed; z-index: 200001; display: flex; flex-direction: column; gap: 20px; max-height: calc(100dvh - 120px); overflow-y: auto; padding: 20px; border: 1px solid #a1a1aa; border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #000); font-family: Poppins, ui-sans-serif, system-ui, sans-serif; font-size: 15px; line-height: 15px; box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
-        html.module-dark-theme .attn-marks-balloon { border-color: #52525b; box-shadow: 0 0 30px rgba(0, 0, 0, .6); }
-        .attn-marks-balloon-muted { color: color-mix(in srgb, var(--panel-text, #000) 58%, transparent); }
-        .attn-marks-balloon-list { display: flex; flex-direction: column; gap: 20px; }
-        .attn-marks-balloon-list > span { display: flex; justify-content: space-between; gap: 20px; }
-        /* Filas de jornadas: toda la fila abre el panel; las quitadas del informe se ven en gris */
-        [data-attendance-admin] .attn-results-table tbody tr.attendance-row { cursor: pointer; }
-        [data-attendance-admin] .attn-results-table tbody tr.attendance-row:focus-visible { outline: 2px solid var(--panel-text); outline-offset: -2px; }
-        [data-attendance-admin] .attendance-row-excluded td { color: var(--dash-muted); text-decoration: line-through; }
-        [data-attendance-admin] .attendance-dot.is-excluded { color: #a1a1aa; }
-        /* Panel de la jornada: usa los estilos de la ficha del organigrama; aquí solo lo propio (hora, quitar marca, total) */
-        [data-attendance-day-panel] .attn-day-muted { color: color-mix(in srgb, var(--panel-text, #000) 58%, transparent); }
-        #attendance-edit-modal .attn-time-btn { height: 50px; min-height: 50px; padding: 0 20px !important; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #000); font-size: 15px; line-height: 20px; transition: border-color 150ms ease; }
-        #attendance-edit-modal .attn-time-btn:hover { border-color: var(--panel-text, #000); }
-        #attendance-edit-modal .attn-day-icon { display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #000); transition: background-color 150ms ease; }
-        #attendance-edit-modal .attn-day-icon:hover { background: var(--panel-hover, #f4f4f5); }
-        #attendance-edit-modal .attn-day-add { width: auto; }
-        #attendance-edit-modal .attn-day-total { display: flex; min-height: 50px; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 20px; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 18px; line-height: 20px; }
-        #attendance-edit-modal textarea.attn-day-textarea { height: auto !important; min-height: 110px; padding-top: 15px !important; padding-bottom: 15px !important; }
-        /* Panel de la jornada: formato exacto del CRM. Botones y campos con 15px de relleno arriba y abajo y 20px a los lados
-           (alto 47px con el borde); los botones de solo ícono son cuadrados con 15px por lado. Los textos se recortan al alto
-           de la letra y sus renglones quedan a 20px, así entre un texto y lo que sigue hay 20px aunque ocupe varias líneas. */
-        #attendance-edit-modal#attendance-edit-modal :is(input:not([type="checkbox"]):not([type="radio"]), select, .app-date-trigger, .attn-time-btn, .admin-btn, .org-delete-btn, nav[aria-label="Secciones del formulario"] > button) { height: auto !important; min-height: 0 !important; padding: 15px 20px !important; font-size: 15px !important; line-height: 15px !important; }
-        /* Los campos de texto del navegador toman el alto de la letra (más de 15px): se fija en 47px para que el relleno sea 15/20 */
-        #attendance-edit-modal#attendance-edit-modal :is(input:not([type="checkbox"]):not([type="radio"]), select, .app-date-trigger) { height: 47px !important; }
-        #attendance-edit-modal#attendance-edit-modal .app-date-trigger { margin-top: 0 !important; }
-        #attendance-edit-modal#attendance-edit-modal .attn-day-warning { color: #b91c1c !important; }
-        #attendance-edit-modal#attendance-edit-modal textarea { height: auto !important; min-height: 0 !important; padding: 15px 20px !important; font-size: 15px !important; line-height: 20px !important; }
-        #attendance-edit-modal#attendance-edit-modal :is(.attn-day-icon, header button[aria-label="Cerrar"]) { height: 47px !important; width: 47px !important; min-height: 0 !important; min-width: 0 !important; padding: 15px !important; line-height: 15px !important; }
-        #attendance-edit-modal#attendance-edit-modal .attn-time-btn > span, #attendance-edit-modal#attendance-edit-modal .app-date-trigger > span { line-height: 15px; }
-        #attendance-edit-modal#attendance-edit-modal :is(h1, h2, p, label, .org-help, .org-text20, .attn-day-total > span, li) { line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; }
-        #attendance-edit-modal#attendance-edit-modal header .flex-col { gap: 20px !important; }
-        #attendance-edit-modal#attendance-edit-modal section p.org-text20 { margin: 0 !important; }
-        /* El área con scroll ya empieza 20px abajo del borde blanco (regla de la ficha): el contenido no lleva otro relleno arriba */
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] { top: 14px !important; }
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] > div { padding-top: 6px !important; padding-bottom: 20px !important; }
-        #attendance-edit-modal#attendance-edit-modal .org-delete-option { height: 47px !important; padding: 0 20px !important; }
-        #attendance-edit-modal#attendance-edit-modal .attn-day-total { min-height: 0; padding: 15px 20px; }
-        #attendance-edit-modal#attendance-edit-modal .attn-day-total > span { line-height: 15px !important; text-box: none; }
-        /* Orden de los apartados del panel: cada apartado y cada campo son columnas con 20px exactos entre sus partes
-           (título, texto, etiqueta, campo, botón y avisos); así nada queda pegado ni con espacio de más. */
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] section { display: flex; flex-direction: column; gap: 20px; }
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] section[style*="display: none"] { display: none !important; }
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] section > *,
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] section .min-w-0 > *,
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] section .min-w-0 > .flex > * { margin-top: 0 !important; margin-bottom: 0 !important; }
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] section .min-w-0 { display: flex; flex-direction: column; gap: 20px; }
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] section .attn-day-add { align-self: flex-start; }
-        /* Marcas: en pares (Entrada | Salida) y el botón para quitar dentro del campo, a la derecha (37px, como el filtro del buscador) */
-        #attendance-edit-modal#attendance-edit-modal .attn-mark-field { position: relative; }
-        /* Dentro del campo también 20px: el texto, 20px, el ícono de quitar (15px) y 20px hasta el borde */
-        #attendance-edit-modal#attendance-edit-modal .attn-mark-field .attn-time-btn.attn-time-btn { padding-right: 55px !important; }
-        #attendance-edit-modal#attendance-edit-modal .attn-mark-remove { position: absolute; top: 0; right: 0; z-index: 1; display: grid; height: 47px; width: 55px; place-items: center; padding: 0 20px; border-radius: 0 18px 18px 0; color: var(--org-muted, #71717a); transition: color 150ms ease; }
-        #attendance-edit-modal#attendance-edit-modal .attn-mark-remove:hover { color: #b91c1c; }
-        /* Espacio para agregar una marca: mismo tamaño que un campo, borde punteado, ícono y texto a 20px */
-        #attendance-edit-modal#attendance-edit-modal .attn-mark-add { display: flex; width: 100%; height: 47px; align-items: center; gap: 20px; padding: 15px 20px; border: 1px dashed var(--panel-border, #a1a1aa); border-radius: 18px; background: transparent; color: var(--org-muted, #71717a); font-size: 15px; line-height: 15px; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
-        #attendance-edit-modal#attendance-edit-modal .attn-mark-add:hover { border-color: var(--panel-text, #000); background: var(--panel-surface, #fff); color: var(--panel-text, #000); }
-        /* Dato fijo (periodo): con forma de campo, sin poder editarse */
-        #attendance-edit-modal#attendance-edit-modal .attn-day-readonly { display: flex; height: 47px; align-items: center; padding: 15px 20px; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 18px; background: color-mix(in srgb, var(--panel-text, #000) 4%, var(--panel-surface, #fff)); color: var(--org-muted, #71717a); line-height: 15px !important; text-box: none; }
-        /* Motivo: dentro del campo los renglones también van a 20px (renglón de 30.5px = letra + 20px); el relleno se ajusta para
-           que el texto quede a 15px del borde de arriba y de abajo y a 20px de los lados */
-        #attendance-edit-modal#attendance-edit-modal textarea { line-height: calc(.7em + 20px) !important; padding: 5px 20px !important; min-height: 102px !important; }
-        /* Entre lo último del formulario y los botones de abajo: 20px (los da el pie), sin relleno extra */
-        #attendance-edit-modal#attendance-edit-modal [data-form-scroll] > div { padding-bottom: 0 !important; }
-        /* Historial de cambios: tarjetas con borde gris de 18px, datos en recuadros (etiqueta gris y valor), 20px entre todo */
-        [data-attendance-admin] .attn-history-comment { font-size: 15px; line-height: calc(.7em + 20px); text-align: justify; }
-        [data-attendance-admin] .attn-history-item { display: flex; min-width: 0; flex-direction: column; gap: 20px; padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; }
-        [data-attendance-admin] .attn-history-label { color: var(--dash-muted); font-size: 15px; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
-        [data-attendance-admin] .attn-history-value { font-size: 15px; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-        /* Flechas del formulario a 20px de su borde: la de arriba del borde blanco, la de abajo del final del área */
-        #attendance-edit-modal#attendance-edit-modal .org-scroll-hint.is-up { top: 20px; }
-        #attendance-edit-modal#attendance-edit-modal .org-scroll-hint:not(.is-up) { bottom: 20px; }
-        /* Textos largos del panel justificados para que se vean ordenados */
-        #attendance-edit-modal#attendance-edit-modal :is(.org-help, .org-text20) { text-align: justify; }
-        /* Tabla de jornadas con las mismas líneas que las tarjetas de «Preparar informe» (encabezado del área y sus filas):
-           una línea gris debajo del encabezado, entre cada fila y arriba del pie de totales; sin fondos de color */
-        [data-attendance-admin] .attn-results-table thead th { box-shadow: inset 0 -1px 0 var(--panel-border); }
-        [data-attendance-admin] .attn-results-table tbody tr + tr td { box-shadow: inset 0 1px 0 var(--panel-border); }
-        [data-attendance-admin] .attn-results-table tfoot td { box-shadow: inset 0 1px 0 var(--panel-border); }
-        /* Encabezado, jornadas y pie del mismo alto (90px): 20px arriba y abajo y dos renglones de 15px con 20px entre ellos.
-           Las marcas van de dos en dos; las líneas se dibujan por dentro para no sumar alto. */
-        [data-attendance-admin] .attn-results-table :is(thead, tbody, tfoot) tr { height: 95px; }
-        /* Encabezado, filas y pie: 40px arriba y abajo (95px de alto con el renglón de 15px) */
-        [data-attendance-admin] .attn-results-table :is(th, td) { padding-top: 40px; padding-bottom: 40px; line-height: 15px; }
-        [data-attendance-admin] .attn-results-table .attn-mark-list { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
-        [data-attendance-admin] .attn-results-table .attn-mark-line { display: flex; align-items: center; justify-content: center; gap: 20px; white-space: nowrap; line-height: 15px; }
-        [data-attendance-admin] .attn-results-table .attn-mark-line { position: relative; }
-        [data-attendance-admin] .attn-results-table .attn-mark-more { position: absolute; left: calc(100% + 20px); line-height: 15px; }
-        /* Cifras alineadas: cada dígito ocupa el mismo ancho */
-        [data-attendance-admin] .attn-dg { display: inline-block; width: 0.64em; text-align: center; }
-        /* Una línea por jornada (55px: 20px + 15px + 20px). Cifras alineadas a la derecha en tiempo e importes */
-        /* Cifras centradas pero alineadas: cada valor va en un bloque del mismo ancho (centrado en su columna) y alineado a
-           la derecha dentro de él, así pesos, centavos, horas y minutos quedan uno debajo del otro */
-        [data-attendance-admin] .attn-results-table :is(th, td).attn-num { text-align: center; white-space: nowrap; }
-        [data-attendance-admin] .attn-results-table .attn-hours { color: var(--dash-muted); }
-        [data-attendance-admin] .attn-results-table .attn-mark-list { display: inline-flex; flex-direction: row; }
-        .attn-marks-balloon .attn-dg { display: inline-block; width: 0.64em; text-align: center; }
-        /* Barra de la persona consultada: anterior | persona (con su lista) | siguiente; todo de 20px y campos de 47px */
-        [data-attendance-admin] .attn-person-bar { position: relative; display: flex; align-items: stretch; gap: 20px; }
-        [data-attendance-admin] .attn-person-step { display: grid; width: 47px; flex-shrink: 0; place-items: center; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); transition: background-color 150ms ease, opacity 150ms ease; }
-        [data-attendance-admin] .attn-person-step:not(:disabled):hover { background: var(--panel-hover); }
-        [data-attendance-admin] .attn-person-step:disabled { cursor: not-allowed; opacity: .4; }
-        [data-attendance-admin] .attn-person-current { display: flex; min-width: 0; flex: 1; align-items: center; gap: 20px; padding: 20px; border: 1px solid var(--panel-text); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); transition: background-color 150ms ease; }
-        [data-attendance-admin] .attn-person-current:hover { background: var(--panel-hover); }
-        [data-attendance-admin] .attn-person-current-name { font-size: 15px; line-height: 15px; font-weight: 600; }
-        [data-attendance-admin] .attn-person-current-id { font-size: 15px; line-height: 15px; color: var(--dash-muted); }
-        [data-attendance-admin] .attn-person-menu { position: absolute; top: calc(100% + 10px); left: 0; right: 0; z-index: 60; display: flex; flex-direction: column; gap: 20px; padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); box-shadow: 0 14px 35px rgba(0, 0, 0, .12); }
-        /* Tres personas: flechas de 47px a los lados y tres tarjetas iguales; la de en medio con borde negro */
-        [data-attendance-admin] .attn-person-bar { display: grid; grid-template-columns: 47px repeat(3, minmax(0, 1fr)) 47px; }
-        [data-attendance-admin] .attn-person-card { display: flex; min-width: 0; align-items: center; gap: 20px; padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); text-align: left; transition: background-color 150ms ease, border-color 150ms ease; }
-        [data-attendance-admin] button.attn-person-card:hover { background: var(--panel-hover); }
-        [data-attendance-admin] .attn-person-card.is-on { border-color: var(--panel-text); }
-        [data-attendance-admin] .attn-person-card.is-empty { visibility: hidden; }
-        @media (max-width: 767px) { [data-attendance-admin] .attn-person-bar { grid-template-columns: 47px minmax(0, 1fr) 47px; } [data-attendance-admin] .attn-person-card:not(.is-on) { display: none; } }
-        /* Una persona: su tarjeta a todo el ancho. Dos: lado a lado. Tres o más: flechas y tres tarjetas */
-        [data-attendance-admin] .attn-person-bar.is-single { grid-template-columns: minmax(0, 1fr); }
-        [data-attendance-admin] .attn-person-bar.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        @media (max-width: 767px) { [data-attendance-admin] .attn-person-bar.is-pair { grid-template-columns: minmax(0, 1fr); } [data-attendance-admin] .attn-person-bar.is-pair .attn-person-card { display: flex; } }
-        /* Personas en páginas: 3 tarjetas iguales (o lugares vacíos del mismo tamaño) y el menú de páginas abajo, a 20px */
-        [data-attendance-admin] .attn-people { display: flex; flex-direction: column; gap: 20px; }
-        [data-attendance-admin] .attn-people-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-        [data-attendance-admin] .attn-people-grid .attn-person-card.is-empty { visibility: visible; min-height: 82px; border-style: dashed; background: transparent; }
-        [data-attendance-admin] .attn-pages { display: flex; max-width: 100%; align-items: center; justify-content: center; gap: 10px; overflow-x: auto; }
-        [data-attendance-admin] .attn-pages .dash-chip.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
-        [data-attendance-admin] .attn-page-btn { display: grid; height: 47px; min-width: 47px; place-items: center; padding: 15px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); font-size: 15px; line-height: 15px; font-variant-numeric: tabular-nums; transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease; }
-        [data-attendance-admin] .attn-page-btn:not(:disabled):hover { background: var(--panel-hover); }
-        [data-attendance-admin] .attn-page-btn.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
-        [data-attendance-admin] .attn-page-btn:disabled { cursor: not-allowed; opacity: .4; }
-        @media (max-width: 767px) { [data-attendance-admin] .attn-people-grid { grid-template-columns: minmax(0, 1fr); } [data-attendance-admin] .attn-people-grid .attn-person-card.is-empty { display: none !important; } }
-    </style>
-
-    <div class="w-full" :style="(!isCompact && scaledHeight) ? 'height:' + scaledHeight + 'px' : null">
+    {{-- Sin alto fijado por JavaScript: se quedaba con la medida de antes de ocultar las demás páginas de personas y dejaba un hueco al final --}}
+    <div class="w-full">
         <div x-ref="scaled" class="origin-top-left" :style="isCompact ? 'width:100%;transform:none' : 'width:' + (10000 / viewScale) + '%;transform:scale(' + (viewScale / 100) + ')'">
             <div class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
 
@@ -737,7 +270,7 @@
                             <div class="dash-head">
                                 <div class="min-w-0">
                                     <h2 class="dash-h2">Personas</h2>
-                                    <p class="dash-muted">Marca a las personas que quieres incluir en el informe. Puedes buscarlas por nombre, ID o área, o usar el filtro para marcar a todos.</p>
+                                    <p class="dash-muted">Marca a quién quieres incluir buscando por su nombre, ID o área, o usando el filtro.</p>
                                 </div>
                             </div>
 
@@ -874,12 +407,18 @@
                                     <span class="dash-t dash-card-text !mt-0 text-center" x-show="selectedIds.length === 0">Marca al menos a una persona.</span>
                                 </div>
 
-                                {{-- Resumen dentro de su propio recuadro (como el de las fechas): cuatro cuadros; el fondo gris recorre los atajos y luego estos --}}
+                                {{-- Resumen dentro de su propio recuadro (como el de las fechas): personas y días, y abajo el último reporte a todo lo ancho; el fondo gris recorre los atajos y luego estos --}}
+                                @php
+                                    $lastReportDate = preg_match('/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/', (string) $lastReportGeneratedAt)
+                                        ? \Carbon\Carbon::createFromFormat('d/m/Y H:i', $lastReportGeneratedAt) : null;
+                                    $lastReportLong = $lastReportDate
+                                        ? \Illuminate\Support\Str::ucfirst($lastReportDate->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY, HH:mm'))
+                                        : ($lastReportGeneratedAt ?? 'Aún no generado');
+                                @endphp
                                 <div class="dash-card attn-tile" style="--d: 60">
                                 <div class="grid grid-cols-2 gap-[20px]" x-data="{
                                     parse(value) { const [y, m, d] = String(value || '').split('-').map(Number); return y ? new Date(y, m - 1, d) : null; },
                                     get days() { const from = this.parse($wire.from), to = this.parse($wire.to); return from && to && to >= from ? Math.round((to - from) / 86400000) + 1 : 0; },
-                                    get areas() { return new Set(selectedPeople.map(person => person.area)).size; },
                                     fmt(value) { const date = this.parse(value); return date ? String(date.getDate()).padStart(2, '0') + '/' + String(date.getMonth() + 1).padStart(2, '0') + '/' + date.getFullYear() : '—'; },
                                 }">
                                     <div class="dash-card attn-vcard attn-turn" style="--i: 4">
@@ -887,16 +426,12 @@
                                         <span class="attn-tile-value"><span x-text="selectedIds.length" x-effect="selectedIds.length; $el.animate([{ opacity: .2, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.16, 1, .3, 1)' })">{{ count($selectedReportUserIds) }}</span><span class="attn-tile-of"> de {{ $reportUsers->count() }}</span></span>
                                     </div>
                                     <div class="dash-card attn-vcard attn-turn" style="--i: 5">
-                                        <span class="attn-tile-label">Áreas</span>
-                                        <span class="attn-tile-value" x-text="areas" x-effect="areas; $el.animate([{ opacity: .2, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.16, 1, .3, 1)' })">{{ $selectedAreaCount }}</span>
-                                    </div>
-                                    <div class="dash-card attn-vcard attn-turn" style="--i: 6">
                                         <span class="attn-tile-label">Días</span>
                                         <span class="attn-tile-value" x-text="days" x-effect="days; $el.animate([{ opacity: .2, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.16, 1, .3, 1)' })"></span>
                                     </div>
-                                    <div class="dash-card attn-vcard attn-turn" style="--i: 7">
+                                    <div class="dash-card attn-vcard attn-turn col-span-2" style="--i: 6">
                                         <span class="attn-tile-label">Último reporte</span>
-                                        <span class="attn-tile-value">{{ $lastReportGeneratedAt ?? 'Aún no generado' }}</span>
+                                        <span class="attn-tile-value">{{ $lastReportLong }}</span>
                                     </div>
                                     </div>
                                 </div>
@@ -909,17 +444,19 @@
                 @if ($selectionReportIsCurrent && $reportSection === 'results')
                     @php
                         $attendanceReportActions = [
-                            'individual' => ['label' => 'Reporte individual', 'description' => 'Información de una persona', 'enabled' => count($reportedUserIds) === 1],
-                            'group' => ['label' => 'Reporte grupal', 'description' => 'Información de los seleccionados', 'enabled' => count($reportedUserIds) > 1],
-                            'general' => ['label' => 'Reporte general', 'description' => 'Consolidado del periodo', 'enabled' => count($reportedUserIds) > 1],
+                            'individual' => ['label' => 'Reporte individual', 'description' => 'Información de una persona.', 'video' => 'proteccion-cuenta', 'enabled' => count($reportedUserIds) === 1],
+                            'group' => ['label' => 'Reporte grupal', 'description' => 'Información de los seleccionados.', 'video' => 'compartir-archivo', 'enabled' => count($reportedUserIds) > 1],
+                            'general' => ['label' => 'Reporte general', 'description' => 'Consolidado del periodo.', 'video' => 'panel-movil', 'mirror' => true, 'enabled' => count($reportedUserIds) > 1],
                         ];
                     @endphp
                     @php
                         $activeReportUser = $reportedUsers->firstWhere('id', $activeReportUserId);
+                        $peoplePagerList = view('livewire.time-control.admin.partials.people-page-list')->render();
                         // Cada cifra en una caja del mismo ancho (en Poppins un «1» mide menos que un «0»): así horas e importes
                         // quedan alineados de una fila a otra, igual que en la tabla de becarios.
                         $digits = fn ($value) => preg_replace('/\d/', '<span class="attn-dg">$0</span>', e((string) $value));
-                        $resultPeriod = \Carbon\Carbon::parse($from)->format('d/m/Y').' — '.\Carbon\Carbon::parse($to)->format('d/m/Y');
+                        $longPeriodDate = fn ($date) => \Carbon\Carbon::parse($date)->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY');
+                        $resultPeriod = $from === $to ? 'del '.$longPeriodDate($from) : 'del '.$longPeriodDate($from).' al '.$longPeriodDate($to);
                     @endphp
                     @php
                         $reportedIdList = $reportedUsers->pluck('id')->map(fn ($id) => (int) $id)->values();
@@ -931,11 +468,79 @@
                         $nextReportUser = $nextReportUserId ? $reportedUsers->firstWhere('id', $nextReportUserId) : null;
                     @endphp
                     <div class="attn-prepare-card grid items-start gap-[50px]">
+                    {{-- Arriba: las descargas y, a su lado, las personas del informe (si no caben, bajan a su propio renglón) --}}
+                    <div class="attn-top">
+                    <section aria-label="Descargar informe" class="attn-top-downloads">
+                        <div class="dash-head">
+                            <div class="min-w-0">
+                                <h2 class="dash-h2">Descargar informe</h2>
+                                <p class="dash-muted">Descarga en PDF el informe individual, de las seleccionadas o de todo el periodo.</p>
+                            </div>
+                        </div>
+                        {{-- Descargas con el diseño de las tarjetas de Inicio: animación arriba, título, nota y la acción en verde al pie, a 20px --}}
+                        <div class="attn-downloads grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-[20px]">
+                            @foreach ($attendanceReportActions as $mode => $action)
+                                <button type="button" wire:key="attendance-download-{{ $mode }}" wire:click="exportSelectionReport('{{ $mode }}')"
+                                        @disabled(! $action['enabled'])
+                                        class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: {{ 80 + $loop->index * 60 }}">
+                                    <x-loop-video :name="$action['video']" class="attn-download-visual {{ ($action['mirror'] ?? false) ? 'is-mirrored' : '' }}" />
+                                    <span class="dash-t dash-card-title truncate">{{ $action['label'] }}</span>
+                                    <span class="dash-t dash-card-text attn-download-text">{{ $action['description'] }}</span>
+                                    <span class="attn-download-foot"><span>Descargar</span></span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </section>
+
+                    <section aria-label="Personas del informe" class="attn-top-people">
+                        <div class="dash-head">
+                            <div class="min-w-0">
+                                <h2 class="dash-h2">Personas del informe</h2>
+                                <p class="dash-muted">Elige de quién quieres ver las jornadas.</p>
+                            </div>
+                        </div>
+                            {{-- Personas del informe en páginas de 6 tarjetas del mismo tamaño (dos columnas de tres) (si faltan, lugares vacíos del mismo tamaño) y,
+                                 abajo, el menú de páginas para saltar directo sin pasar una por una. La consultada lleva borde negro. --}}
+                            @php
+                                $peoplePages = $reportedUsers->values()->chunk(6)->values();
+                                $peoplePageCount = max(1, $peoplePages->count());
+                                $activePeoplePage = $activeReportIndex !== false ? intdiv((int) $activeReportIndex, 6) : 0;
+                            @endphp
+                            <div class="attn-people" wire:key="report-people-{{ md5($reportedIdList->implode(',')) }}" x-data="{
+                                page: {{ $activePeoplePage }},
+                                pages: {{ $peoplePageCount }},
+                                {{ $peoplePagerList }}
+                            }">
+                                <div class="attn-people-grid">
+                                    @foreach ($peoplePages as $pageIndex => $pagePeople)
+                                        @foreach ($pagePeople as $barUser)
+                                            <button type="button" x-show="page === {{ $pageIndex }}" wire:click="selectReportUser({{ $barUser->id }})" wire:key="report-person-{{ $barUser->id }}"
+                                                    class="attn-person-card attn-turn {{ $activeReportUserId === $barUser->id ? 'is-on' : '' }} focus:outline-none focus:ring-0"
+                                                    @if ($activeReportUserId === $barUser->id) aria-current="true" @endif
+                                                    title="{{ trim($barUser->name.' '.$barUser->last_name) }}">
+                                                <img src="{{ $barUser->avatarUrl() }}" alt="" class="dash-feed-avatar attn-person-avatar" loading="lazy">
+                                                <span class="flex min-w-0 flex-1 flex-col gap-[20px] text-left">
+                                                    <span class="attn-person-current-name truncate">{{ trim($barUser->name.' '.$barUser->last_name) }}</span>
+                                                    <span class="attn-person-current-id">ID {{ $barUser->employee_id }}</span>
+                                                </span>
+                                            </button>
+                                        @endforeach
+                                        @for ($emptySlot = $pagePeople->count(); $emptySlot < 6; $emptySlot++)
+                                            <span x-show="page === {{ $pageIndex }}" class="attn-person-card is-empty" aria-hidden="true"></span>
+                                        @endfor
+                                    @endforeach
+                                </div>
+                                @include('livewire.time-control.admin.partials.people-pager')
+                            </div>
+                    </section>
+                    </div>
+
+                    {{-- Debajo: el informe con su tabla --}}
                     <section aria-label="Informe de asistencia" class="min-w-0">
                         <div class="dash-head">
                             <div class="min-w-0">
                                 <h2 class="dash-h2">Informe de asistencia</h2>
-                                <p class="dash-muted">Jornadas del {{ $resultPeriod }}: marcas, tiempo y pago de cada día.</p>
+                                <p class="dash-muted">Jornadas {{ $resultPeriod }}.</p>
                             </div>
                             <div class="dash-meta">
                                 <button type="button" wire:click="openAddDay" wire:loading.attr="disabled" wire:target="openAddDay" class="dash-chip inline-flex items-center gap-[10px] focus:outline-none focus:ring-0" title="Agregar un día que el reloj no registró">
@@ -945,68 +550,17 @@
                             </div>
                         </div>
 
-                        {{-- Personas del informe en páginas de 3 tarjetas del mismo tamaño (si faltan, lugares vacíos del mismo tamaño) y,
-                             abajo, el menú de páginas para saltar directo sin pasar una por una. La consultada lleva borde negro. --}}
-                        @php
-                            $peoplePages = $reportedUsers->values()->chunk(3)->values();
-                            $peoplePageCount = max(1, $peoplePages->count());
-                            $activePeoplePage = $activeReportIndex !== false ? intdiv((int) $activeReportIndex, 3) : 0;
-                        @endphp
-                        <div class="attn-people" x-data="{
-                            page: {{ $activePeoplePage }},
-                            pages: {{ $peoplePageCount }},
-                            get pageList() {
-                                const keep = new Set([0, this.pages - 1, this.page - 1, this.page, this.page + 1]);
-                                if (this.page <= 2) [0, 1, 2].forEach(i => keep.add(i));
-                                if (this.page >= this.pages - 3) [this.pages - 3, this.pages - 2, this.pages - 1].forEach(i => keep.add(i));
-                                const shown = [...keep].filter(i => i >= 0 && i < this.pages).sort((x, y) => x - y);
-                                const list = [];
-                                shown.forEach((i, k) => { if (k > 0 && i > shown[k - 1] + 1) list.push(-1 - k); list.push(i); });
-                                return list;
-                            },
-                        }">
-                            <div class="attn-people-grid">
-                                @foreach ($peoplePages as $pageIndex => $pagePeople)
-                                    @foreach ($pagePeople as $barUser)
-                                        <button type="button" x-show="page === {{ $pageIndex }}" wire:click="selectReportUser({{ $barUser->id }})" wire:key="report-person-{{ $barUser->id }}"
-                                                class="attn-person-card {{ $activeReportUserId === $barUser->id ? 'is-on' : '' }} focus:outline-none focus:ring-0"
-                                                @if ($activeReportUserId === $barUser->id) aria-current="true" @endif
-                                                title="{{ trim($barUser->name.' '.$barUser->last_name) }}">
-                                            <img src="{{ $barUser->avatarUrl() }}" alt="" class="dash-feed-avatar attn-person-avatar" loading="lazy">
-                                            <span class="flex min-w-0 flex-1 flex-col gap-[20px] text-left">
-                                                <span class="attn-person-current-name truncate">{{ trim($barUser->name.' '.$barUser->last_name) }}</span>
-                                                <span class="attn-person-current-id">ID {{ $barUser->employee_id }}</span>
-                                            </span>
-                                        </button>
-                                    @endforeach
-                                    @for ($emptySlot = $pagePeople->count(); $emptySlot < 3; $emptySlot++)
-                                        <span x-show="page === {{ $pageIndex }}" class="attn-person-card is-empty" aria-hidden="true"></span>
-                                    @endfor
-                                @endforeach
-                            </div>
-                            {{-- Paginador como el de Panel General: Anterior, números (primera, última y las cercanas, con «…» entre ellas) y
-                                 Siguiente. Se muestra siempre, aunque haya una sola página. --}}
-                            <nav class="attn-pages" aria-label="Páginas de personas">
-                                <button type="button" @click="page = Math.max(0, page - 1)" :disabled="page === 0" class="dash-chip shrink-0 focus:outline-none focus:ring-0" aria-label="Página anterior">Anterior</button>
-                                <template x-for="item in pageList" :key="item">
-                                    <span class="contents">
-                                        <span x-show="item < 0" class="px-[5px] text-[var(--dash-muted)]" aria-hidden="true">…</span>
-                                        <button type="button" x-show="item >= 0" @click="page = item" :class="page === item ? 'is-on' : ''" :aria-current="page === item ? 'page' : null"
-                                                class="dash-chip min-w-[50px] shrink-0 tabular-nums focus:outline-none focus:ring-0" :aria-label="'Página ' + (item + 1)" x-text="item + 1"></button>
-                                    </span>
-                                </template>
-                                <button type="button" @click="page = Math.min(pages - 1, page + 1)" :disabled="page === pages - 1" class="dash-chip shrink-0 focus:outline-none focus:ring-0" aria-label="Página siguiente">Siguiente</button>
-                            </nav>
-                        </div>
-
-                    </section>
-
-                    {{-- Jornadas a todo el ancho (debajo del resumen y de Personas) y, al final, las descargas en fila --}}
-                    <section aria-label="Jornadas del periodo" class="min-w-0">
                             {{-- Tabla de jornadas con la estructura de la de becarios (tabla real con columnas fijas y pie de totales): crece con
                                  las jornadas, sin scroll vertical. Al hacer clic en una fila se abre el panel de la jornada (Editar / Eliminar). --}}
+                            {{-- Las jornadas van de cuatro en cuatro, con el menú de páginas centrado abajo (solo si hay más de cuatro); el pie sigue sumando todas.
+                                 Al cambiar de persona, de fechas o de número de jornadas se vuelve a la primera página --}}
+                            <div class="flex flex-col gap-[20px]" wire:key="attendance-days-{{ $activeReportUserId }}-{{ $from }}-{{ $to }}-{{ count($payrollRows) }}"
+                                 x-data="{ page: 0, pages: {{ max(1, (int) ceil(count($payrollRows) / 4)) }}, {{ view('livewire.time-control.admin.partials.people-page-list')->render() }} }">
                             <div class="dash-card attn-results-card min-w-0 !p-0">
                                 <div x-ref="attendanceTableBody" class="attendance-scrollbar attn-results-scroll overflow-x-auto">
+                                    @php
+                                        $rowBalloon = view('livewire.time-control.admin.partials.row-balloon-state')->render();
+                                    @endphp
                                     <table class="attn-results-table">
                                         <colgroup>
                                             {{-- En porcentaje, así se reparten igual en cualquier pantalla: Marcas la más ancha, Tiempo después y las otras cuatro iguales --}}
@@ -1039,19 +593,16 @@
                                                     $longDate = \Illuminate\Support\Str::ucfirst(\Carbon\Carbon::parse($row['fecha'])->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY'));
                                                 @endphp
                                                 <tr class="attendance-row {{ $rowClass }}" wire:key="attendance-day-{{ $row['fecha'] }}"
-                                                    wire:click="editRow('{{ $row['fecha'] }}')" @keydown.enter.prevent="$wire.editRow('{{ $row['fecha'] }}')"
-                                                    tabindex="0" role="button" aria-label="Abrir la jornada del {{ $longDate }}"
-                                                    title="{{ ($row['excluded'] ?? false) ? 'Quitada del informe: haz clic para revisarla o volver a incluirla' : 'Haz clic para editar o eliminar esta jornada' }}">
+                                                    wire:click="editRow('{{ $row['fecha'] }}')" @keydown.enter.prevent="close(); $wire.editRow('{{ $row['fecha'] }}')"
+                                                    x-show="page === {{ intdiv($loop->index, 4) }}" @if ($loop->index > 3) x-cloak @endif
+                                                    x-data="{ {{ $rowBalloon }} }" @mouseenter="show($el)" @mouseleave="hide()" @click="close()"
+                                                    @focus="$el.matches(':focus-visible') && show($el)" @blur="hide()" @scroll.window="close()"
+                                                    tabindex="0" role="button" aria-label="Abrir la jornada del {{ $longDate }}">
                                                     <td class="whitespace-nowrap tabular-nums" data-label="Fecha">{!! $digits($row['fecha']) !!}</td>
-                                                    <td data-label="Marcas / Chequeos" title="{{ $row['detalles_marcas'] }}">
+                                                    <td data-label="Marcas / Chequeos" data-balloon-anchor>
                                                         @if (count($attendanceMarks) > 0)
-                                                            <div class="attn-mark-list" @if (count($attendanceMarks) > 4)
-                                                                 x-data="{ open: false, timer: null, style: '', up: false,
-                                                                     show() { clearTimeout(this.timer); const r = this.$el.getBoundingClientRect(); this.up = r.top > 360; const w = Math.min(320, window.innerWidth - 40); const left = Math.max(20, Math.min(r.left + r.width / 2 - w / 2, window.innerWidth - w - 20)); this.style = `left:${left}px;width:${w}px;` + (this.up ? `bottom:${window.innerHeight - r.top + 15}px;` : `top:${r.bottom + 15}px;`); this.open = true; },
-                                                                     hide() { clearTimeout(this.timer); this.timer = setTimeout(() => this.open = false, 200); } }"
-                                                                 @mouseenter="show()" @mouseleave="hide()" @scroll.window="open = false" tabindex="0" @focus="show()" @blur="hide()"
-                                                                 aria-label="Ver las {{ count($attendanceMarks) }} marcas del día" @endif>
-                                                                {{-- Las 4 marcas en una línea, centradas; con más de 4, «…» a 20px (fuera de la línea, no la mueve) y el globo con todas --}}
+                                                            <div class="attn-mark-list">
+                                                                {{-- Las 4 marcas en una línea, centradas; con más de 4, «…» a 20px (fuera de la línea, no la mueve) --}}
                                                                 <span class="attn-mark-line">
                                                                     @foreach (array_slice($attendanceMarks, 0, 4) as $attendanceMark)
                                                                         <span>{!! $digits($attendanceMark) !!}</span>
@@ -1060,28 +611,29 @@
                                                                         <span class="attn-mark-more" aria-hidden="true">…</span>
                                                                     @endif
                                                                 </span>
-                                                                @if (count($attendanceMarks) > 4)
-                                                                    <template x-teleport="body">
-                                                                        <div x-show="open" x-cloak x-transition.opacity.duration.150ms @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" class="attn-marks-balloon" role="tooltip">
-                                                                            <span class="attn-marks-balloon-title">Marcas del reloj checador</span>
-                                                                            <span class="attn-marks-balloon-muted">{{ $longDate }}</span>
-                                                                            <span class="attn-marks-balloon-list">
-                                                                                @foreach ($attendanceMarks as $markIndex => $attendanceMark)
-                                                                                    <span><span>Marca {{ $markIndex + 1 }} ({{ $markIndex % 2 === 0 ? 'Entrada' : 'Salida' }})</span><span>{!! $digits($attendanceMark) !!}</span></span>
-                                                                                @endforeach
-                                                                            </span>
-                                                                            <span class="attn-marks-balloon-muted">{{ count($attendanceMarks) }} marcas en la jornada</span>
-                                                                        </div>
-                                                                    </template>
-                                                                @endif
                                                             </div>
                                                         @else
                                                             <span class="text-[var(--dash-muted)]">Sin marcas</span>
                                                         @endif
+                                                        <template x-teleport="body">
+                                                            <div x-show="open" x-cloak x-transition.opacity.duration.150ms @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" :class="up ? 'is-up' : 'is-down'" class="attn-marks-balloon" role="tooltip">
+                                                                <span class="attn-marks-balloon-muted">{{ $longDate }}</span>
+                                                                @if (count($attendanceMarks) > 0)
+                                                                    <span class="attn-marks-balloon-list {{ count($attendanceMarks) > 8 ? 'is-long' : '' }}">
+                                                                        @foreach ($attendanceMarks as $markIndex => $attendanceMark)
+                                                                            <span class="{{ $markIndex % 2 === 0 ? 'attn-mark-in' : 'attn-mark-out' }}"><span>Marca {{ $markIndex + 1 }}<span class="sr-only"> ({{ $markIndex % 2 === 0 ? 'Entrada' : 'Salida' }})</span></span><span>{!! $digits($attendanceMark) !!}</span></span>
+                                                                        @endforeach
+                                                                    </span>
+                                                                @endif
+                                                                @if (count($attendanceMarks) === 0)
+                                                                    <span>Sin marcas</span>
+                                                                @endif
+                                                            </div>
+                                                        </template>
                                                     </td>
                                                     <td class="attn-num" data-label="Tiempo neto (horas)">{!! $digits($row['neto']) !!} <span class="attn-hours">({!! $digits($row['horas_decimal']) !!})</span></td>
                                                     <td class="attn-num" data-label="Pago base">{!! $digits($row['pago_horas']) !!}</td>
-                                                    <td class="attn-num" data-label="Comida + bono" title="Comida {{ $row['comida'] }} + bono {{ $row['bono'] }}">{!! $digits($foodAndBonus) !!}</td>
+                                                    <td class="attn-num" data-label="Comida + bono">{!! $digits($foodAndBonus) !!}</td>
                                                     <td class="attn-num" data-label="Total del día">{!! $digits($row['total']) !!}</td>
                                                 </tr>
                                             @empty
@@ -1105,119 +657,293 @@
                                     </table>
                                 </div>
                             </div>
+                            @if (count($payrollRows) > 4)
+                                @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de jornadas'])
+                            @endif
+                            </div>
 
-                        @if ($searched)
-                            <div class="attn-legend mt-[20px] flex flex-wrap items-center gap-[20px]">
-                                <span class="inline-flex items-center gap-[10px]"><span class="attendance-dot is-ok"></span>Día correcto</span>
-                                <span class="inline-flex items-center gap-[10px]"><span class="attendance-dot is-review"></span>Impar / Revisar</span>
-                                <span class="inline-flex items-center gap-[10px]"><span class="attendance-dot is-fixed"></span>Ajuste individual</span>
-                                <span class="inline-flex items-center gap-[10px]"><span class="attendance-dot is-excluded"></span>Quitada del informe</span>
-                            </div>
-                        @endif
-                        <div class="dash-head mt-[50px]">
-                            <div class="min-w-0">
-                                <h2 class="dash-h2">Descargas</h2>
-                                <p class="dash-muted">Exporta el informe en Excel.</p>
-                            </div>
-                        </div>
-                        {{-- Descargas como tarjetas, igual que las de Inicio --}}
-                        <div class="attendance-export-bar grid grid-cols-1 gap-[20px] sm:grid-cols-3">
-                            @foreach ($attendanceReportActions as $mode => $action)
-                                <button type="button" wire:click="exportSelectionReport('{{ $mode }}')"
-                                        @disabled(! $action['enabled'])
-                                        class="dash-card is-link flex min-w-0 items-center gap-[20px] text-left focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-50">
-                                    <svg class="h-[15px] w-[15px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
-                                    <span class="min-w-0">
-                                        <span class="dash-t dash-card-title truncate">{{ $action['label'] }}</span>
-                                        <span class="dash-t dash-card-text truncate">{{ $action['description'] }}</span>
-                                    </span>
-                                </button>
-                            @endforeach
-                        </div>
                     </section>
                     </div>
                 @endif
 
                 @if ($reportSection === 'history')
-                    <section aria-label="Historial de cambios">
+                    @php
+                        $digits = fn ($value) => preg_replace('/\d/', '<span class="attn-dg">$0</span>', e((string) $value));
+                        $historyRows = collect($changeHistory)->map(function ($change) {
+                            $change['label'] = match ($change['action'] ?? 'edit') {
+                                'reset' => 'Ajustes quitados',
+                                'exclude' => 'Quitada del informe',
+                                'restore' => 'Vuelta a incluir',
+                                default => 'Edición',
+                            };
+                            $change['search'] = mb_strtolower($change['employee_name'].' '.$change['employee_id'].' '.$change['comment'].' '.$change['admin_name'].' '.$change['date'].' '.$change['label']);
+
+                            $change['person'] = \App\Livewire\TimeControl\Admin\AttendanceManagement::historyPersonKey($change);
+                            // Para el globo: la fecha completa en que se hizo el cambio y, aparte, la hora
+                            $changedAt = preg_match('/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/', (string) $change['changed_at'])
+                                ? \Carbon\Carbon::createFromFormat('d/m/Y H:i', $change['changed_at']) : null;
+                            $change['changed_long'] = $changedAt ? \Illuminate\Support\Str::ucfirst($changedAt->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY')) : $change['changed_at'];
+                            $change['changed_time'] = $changedAt?->format('H:i');
+                            // Qué se modificó, para el filtro de la tabla
+                            $change['kinds'] = array_values(array_filter([
+                                $change['marks_before'] !== $change['marks_after'] ? 'marks' : null,
+                                $change['hourly_rate_before'] !== $change['hourly_rate_after'] ? 'rate' : null,
+                                $change['bonus_before'] !== $change['bonus_after'] || $change['extra_bonus_before'] !== $change['extra_bonus_after'] ? 'food' : null,
+                            ]));
+
+                            return $change;
+                        })->values();
+                        $historyPeoplePages = $historyRows->unique('person')->sortBy('employee_name')->values()->chunk(6)->values();
+                        $peoplePagerList = view('livewire.time-control.admin.partials.people-page-list')->render();
+                        $historyBalloon = view('livewire.time-control.admin.partials.row-balloon-state')->render();
+                        $historyFilters = ['all' => 'Todos los cambios', 'marks' => 'Marcas', 'rate' => 'Pago por hora', 'food' => 'Comida + bono'];
+                    @endphp
+                    {{-- El mismo diseño que «Ver resultados»: arriba las descargas y las personas; debajo, la tabla. Al elegir una
+                         persona la tabla muestra solo sus cambios; al volver a elegirla se muestran todos. --}}
+                    <div class="attn-prepare-card grid items-start gap-[50px]" x-data="{
+                        q: '',
+                        person: null,
+                        searches: @js($historyRows->pluck('search')),
+                        owners: @js($historyRows->pluck('person')),
+                        kind: 'all',
+                        kinds: @js($historyRows->pluck('kinds')),
+                        matches(index) { return (this.person === null || this.owners[index] === this.person) && (this.kind === 'all' || this.kinds[index].includes(this.kind)) && (this.q === '' || this.searches[index].includes(this.q.toLowerCase())); },
+                        page: 0,
+                        pages: {{ max(1, $historyPeoplePages->count()) }},
+                        {{ $peoplePagerList }}
+                    }">
+                    <div class="attn-top">
+                    <section aria-label="Descargar historial" class="attn-top-downloads">
+                        <div class="dash-head">
+                            <div class="min-w-0">
+                                <h2 class="dash-h2">Descargar historial</h2>
+                                <p class="dash-muted">Descarga en PDF las correcciones de una persona, las filtradas o todas.</p>
+                            </div>
+                        </div>
+                        {{-- La misma rejilla que en «Ver resultados», para que cada tarjeta mida lo mismo en las dos pestañas --}}
+                        <div class="attn-downloads grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-[20px]">
+                            <button type="button" disabled x-bind:disabled="person === null" x-on:click="$wire.exportChangeHistory(person)"
+                                    class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: 80">
+                                <x-loop-video name="proteccion-cuenta" class="attn-download-visual" />
+                                <span class="dash-t dash-card-title truncate">Historial individual</span>
+                                <span class="dash-t dash-card-text attn-download-text">Cambios de una persona.</span>
+                                <span class="attn-download-foot"><span>Descargar</span></span>
+                            </button>
+                            <button type="button" wire:click="exportChangeHistory" @disabled(empty($changeHistory))
+                                    class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: 140">
+                                <x-loop-video name="panel-movil" class="attn-download-visual is-mirrored" />
+                                <span class="dash-t dash-card-title truncate">Historial general</span>
+                                <span class="dash-t dash-card-text attn-download-text">Todos los cambios consultados.</span>
+                                <span class="attn-download-foot"><span>Descargar</span></span>
+                            </button>
+                            {{-- Lo mismo que se ve en la tabla: junta la persona elegida, el filtro y lo escrito en el buscador (todas sus páginas) --}}
+                            <button type="button" x-bind:disabled="! owners.some((owner, index) => matches(index))" @disabled(empty($changeHistory))
+                                    x-on:click="$wire.exportFilteredChangeHistory(owners.map((owner, index) => index).filter(index => matches(index)))"
+                                    class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: 200">
+                                <x-loop-video name="compartir-archivo" class="attn-download-visual" />
+                                <span class="dash-t dash-card-title truncate">Historial filtrado</span>
+                                <span class="dash-t dash-card-text attn-download-text">Los cambios que muestra la tabla.</span>
+                                <span class="attn-download-foot"><span>Descargar</span></span>
+                            </button>
+                        </div>
+                    </section>
+
+                    <section aria-label="Personas del historial" class="attn-top-people">
+                        <div class="dash-head">
+                            <div class="min-w-0">
+                                <h2 class="dash-h2">Personas del historial</h2>
+                                <p class="dash-muted">Elige a una persona para ver solo sus cambios.</p>
+                            </div>
+                            <div class="dash-meta">
+                                <button type="button" disabled x-bind:disabled="person === null" x-on:click="person = null" class="dash-chip focus:outline-none focus:ring-0">Ver todos</button>
+                            </div>
+                        </div>
+                        <div class="attn-people">
+                            <div class="attn-people-grid">
+                                @foreach ($historyPeoplePages as $pageIndex => $pagePeople)
+                                    @foreach ($pagePeople as $historyPerson)
+                                        <button type="button" x-show="page === {{ $pageIndex }}" wire:key="history-person-{{ $historyPerson['person'] }}"
+                                                x-on:click="person = person === '{{ $historyPerson['person'] }}' ? null : '{{ $historyPerson['person'] }}'"
+                                                x-bind:class="person === '{{ $historyPerson['person'] }}' ? 'is-on' : ''"
+                                                x-bind:aria-pressed="person === '{{ $historyPerson['person'] }}'"
+                                                class="attn-person-card attn-turn focus:outline-none focus:ring-0" title="{{ $historyPerson['employee_name'] }}">
+                                            @if (($historyPerson['employee_photo'] ?? '') !== '')
+                                                <img src="{{ $historyPerson['employee_photo'] }}" alt="" class="dash-feed-avatar attn-person-avatar" loading="lazy">
+                                            @endif
+                                            <span class="flex min-w-0 flex-1 flex-col gap-[20px] text-left">
+                                                <span class="attn-person-current-name truncate">{{ $historyPerson['employee_name'] }}</span>
+                                                <span class="attn-person-current-id">ID {{ $historyPerson['employee_id'] }}</span>
+                                            </span>
+                                        </button>
+                                    @endforeach
+                                    @for ($emptySlot = $pagePeople->count(); $emptySlot < 6; $emptySlot++)
+                                        <span x-show="page === {{ $pageIndex }}" class="attn-person-card is-empty" aria-hidden="true"></span>
+                                    @endfor
+                                @endforeach
+                                @if ($historyPeoplePages->isEmpty())
+                                    @for ($emptySlot = 0; $emptySlot < 6; $emptySlot++)
+                                        <span class="attn-person-card is-empty" aria-hidden="true"></span>
+                                    @endfor
+                                @endif
+                            </div>
+                            @include('livewire.time-control.admin.partials.people-pager')
+                        </div>
+                    </section>
+                    </div>
+
+                    {{-- Los cambios van de cuatro en cuatro, con su menú de páginas centrado abajo: así la tabla no crece sin fin.
+                         Al buscar o elegir a una persona se vuelve a la primera página --}}
+                    <section aria-label="Historial de cambios" class="min-w-0" x-data="{
+                        page: 0,
+                        perPage: 4,
+                        init() { ['q', 'person', 'kind'].forEach(name => this.$watch(name, () => this.page = 0)); },
+                        get matching() { return this.owners.map((owner, index) => index).filter(index => this.matches(index)); },
+                        get pages() { return Math.max(1, Math.ceil(this.matching.length / this.perPage)); },
+                        onPage(index) { const position = this.matching.indexOf(index); return position >= this.page * this.perPage && position < (this.page + 1) * this.perPage; },
+                        {{ $peoplePagerList }}
+                    }">
                         <div class="dash-head">
                             <div class="min-w-0">
                                 <h2 class="dash-h2">Historial de cambios</h2>
-                                <p class="dash-muted">Consulta las correcciones realizadas en las jornadas.</p>
+                                <p class="dash-muted">Consulta las correcciones realizadas en las jornadas; pasa el puntero sobre una para ver el motivo y quién la hizo.@if ($changeHistoryIsExample) Vista de ejemplo.@endif</p>
                             </div>
-                            <div class="dash-meta">
-                                <span class="dash-chip">{{ $changeHistoryIsExample ? 'Vista de ejemplo' : count($changeHistory).' '.(count($changeHistory) === 1 ? 'cambio registrado' : 'cambios registrados') }}</span>
-                                <button type="button" wire:click="exportChangeHistory" wire:loading.attr="disabled" wire:target="exportChangeHistory" @disabled(empty($changeHistory)) class="dash-chip focus:outline-none focus:ring-0">
-                                    <svg wire:loading wire:target="exportChangeHistory" class="h-[15px] w-[15px] animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"/></svg>
-                                    Descargar PDF
+                            {{-- El mismo recuadro sirve de filtro: deja solo los cambios de marcas, de pago por hora o de comida + bono --}}
+                            <div class="dash-meta relative" x-data="{ menu: false, labels: @js($historyFilters) }" @click.outside="menu = false" @keydown.escape="menu = false">
+                                <button type="button" @click="menu = ! menu" :aria-expanded="menu" aria-haspopup="listbox" title="Filtrar los cambios"
+                                        class="dash-chip inline-flex items-center gap-[10px] focus:outline-none focus:ring-0">
+                                    <span>Filtrar datos</span>
+                                    <span x-cloak x-show="kind !== 'all'" x-text="'· ' + labels[kind]"></span>
+                                    <svg class="h-[15px] w-[15px] transition-transform duration-200" :class="menu ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 9 6 6 6-6"/></svg>
                                 </button>
+                                <div x-cloak x-show="menu" class="attn-filter-menu" role="listbox" aria-label="Filtrar los cambios">
+                                    <span class="attn-filter-label">Mostrar</span>
+                                    @foreach ($historyFilters as $filterKey => $filterLabel)
+                                        <button type="button" role="option" @click="kind = '{{ $filterKey }}'; menu = false" :aria-selected="kind === '{{ $filterKey }}'" class="attn-filter-option focus:outline-none focus:ring-0">{{ $filterLabel }}</button>
+                                    @endforeach
+                                </div>
                             </div>
                         </div>
 
-                        {{-- Cambios como tarjetas (formato de Inicio y Panel General): sin líneas divisorias ni negritas, 20px entre todo;
-                             arriba un buscador para encontrar rápido por persona, ID, motivo o quién hizo el cambio. --}}
-                        <div class="flex flex-col gap-[20px]" x-data="{ q: '' }">
-                            @if (count($changeHistory) > 0)
+                        <div class="flex flex-col gap-[20px]">
+                            @if ($historyRows->isNotEmpty())
                                 <label class="relative block">
                                     <span class="sr-only">Buscar en el historial</span>
                                     <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
                                     <input type="search" x-model="q" autocomplete="off" placeholder="Buscar por persona, ID, motivo o quién lo cambió" class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
                                 </label>
                             @endif
-                            @forelse ($changeHistory as $change)
-                                @php
-                                    $historyMarksBefore = array_values(array_slice($change['marks_before'], 0, 4));
-                                    $historyMarksAfter = array_values(array_slice($change['marks_after'], 0, 4));
-                                    $historyAction = match ($change['action'] ?? 'edit') {
-                                        'reset' => 'Ajustes quitados',
-                                        'exclude' => 'Quitada del informe',
-                                        'restore' => 'Vuelta a incluir',
-                                        default => 'Edición',
-                                    };
-                                    $historySearch = mb_strtolower($change['employee_name'].' '.$change['employee_id'].' '.$change['comment'].' '.$change['admin_name'].' '.$change['date'].' '.$historyAction);
-                                @endphp
-                                <article class="dash-card attn-tile attn-history-card flex min-w-0 flex-col gap-[20px] text-left" style="--d: {{ min($loop->index, 8) * 60 }}"
-                                         x-show="q === '' || @js($historySearch).includes(q.toLowerCase())">
-                                    <div class="flex min-w-0 items-center gap-[20px]">
-                                        @if (($change['employee_photo'] ?? '') !== '')
-                                            <img src="{{ $change['employee_photo'] }}" alt="" class="dash-feed-avatar attn-person-avatar" loading="lazy">
+
+                            <div class="dash-card attn-results-card min-w-0 !p-0">
+                                <div class="attendance-scrollbar attn-results-scroll overflow-x-auto">
+                                    <table class="attn-results-table attn-history-table">
+                                        <colgroup>
+                                            <col style="width: 21%;"><col style="width: 14%;"><col style="width: 35%;">
+                                            <col style="width: 14%;"><col style="width: 16%;">
+                                        </colgroup>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col" class="!text-left">Persona</th>
+                                                <th scope="col">Jornada</th>
+                                                <th scope="col">Marcas / Chequeos</th>
+                                                <th scope="col">Pago por hora</th>
+                                                <th scope="col">Comida + bono</th>
+                                            </tr>
+                                        </thead>
+                                        @forelse ($historyRows as $change)
+                                            @php
+                                                $money = fn ($value) => '$'.number_format((float) $value, 2);
+                                                $markLine = fn (array $marks) => $marks === [] ? ['Sin marcas'] : $marks;
+                                                // Comida y bono van sumados en una columna; sin comida registrada antes se dice «Sin valor»
+                                                $foodBefore = $change['bonus_before'];
+                                                $foodAndBonusBefore = $foodBefore === null && (float) $change['extra_bonus_before'] === 0.0 ? 'Sin valor' : $money((float) $foodBefore + $change['extra_bonus_before']);
+                                                $foodAndBonusAfter = $money($change['bonus_after'] + $change['extra_bonus_after']);
+                                                $foodTitle = fn ($food, $bonus) => 'comida '.($food === null ? 'sin valor' : $money($food)).' + bono '.$money($bonus);
+                                                // Cada columna: [nuevo, anterior, si cambió, detalle del nuevo, detalle del anterior]
+                                                $historyValues = [
+                                                    [$money($change['hourly_rate_after']), $money($change['hourly_rate_before']), $change['hourly_rate_before'] !== $change['hourly_rate_after'], 'Después', 'Antes'],
+                                                    [$foodAndBonusAfter, $foodAndBonusBefore, $change['bonus_before'] !== $change['bonus_after'] || $change['extra_bonus_before'] !== $change['extra_bonus_after'],
+                                                        'Después: '.$foodTitle($change['bonus_after'], $change['extra_bonus_after']), 'Antes: '.$foodTitle($foodBefore, $change['extra_bonus_before'])],
+                                                ];
+                                                $marksChanged = $change['marks_before'] !== $change['marks_after'];
+                                            @endphp
+                                            <tbody class="attn-history-card" wire:key="attendance-history-{{ $loop->index }}-{{ md5($change['search'].$change['changed_at']) }}"
+                                                   x-data="{ {{ $historyBalloon }} }"
+                                                   x-show="onPage({{ $loop->index }})" @if ($loop->index > 3) x-cloak @endif>
+                                                <tr class="attendance-row" tabindex="0" @mouseenter="show($el)" @mouseleave="hide()" @focus="show($el)" @blur="hide()" @scroll.window="close()"
+                                                    aria-label="Cambio de {{ $change['employee_name'] }}: {{ $change['comment'] }}">
+                                                    <td class="attn-history-person">
+                                                        <div class="flex min-w-0 items-center gap-[20px]">
+                                                            @if (($change['employee_photo'] ?? '') !== '')
+                                                                <img src="{{ $change['employee_photo'] }}" alt="" class="dash-feed-avatar attn-person-avatar" loading="lazy">
+                                                            @endif
+                                                            <span class="flex min-w-0 flex-1 flex-col gap-[20px]">
+                                                                <span class="attn-history-name">{{ $change['employee_name'] }}</span>
+                                                                <span class="attn-history-muted">ID {!! $digits($change['employee_id']) !!}</span>
+                                                            </span>
+                                                        </div>
+                                                        <template x-teleport="body">
+                                                            <div x-show="open" x-cloak x-transition.opacity.duration.150ms @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" :class="up ? 'is-up' : 'is-down'" class="attn-marks-balloon" role="tooltip">
+                                                                <span class="attn-marks-balloon-muted">{{ $change['changed_long'] }}</span>
+                                                                <span class="attn-balloon-comment">{{ $change['comment'] }}</span>
+                                                                <span class="attn-balloon-comment">Modificado por: {{ $change['admin_name'] }}</span>
+                                                                @if ($change['changed_time'])
+                                                                    <span class="attn-balloon-comment">Hora: {!! $digits($change['changed_time']) !!}</span>
+                                                                @endif
+                                                            </div>
+                                                        </template>
+                                                    </td>
+                                                    <td>
+                                                        <span class="attn-history-values">
+                                                            <span>{!! $digits($change['date']) !!}</span>
+                                                            <span class="attn-history-muted">{{ $change['label'] }}</span>
+                                                        </span>
+                                                    </td>
+                                                    <td data-balloon-anchor>
+                                                        <span class="attn-history-values">
+                                                            <span class="attn-history-line" aria-label="Marcas nuevas: {{ implode(' · ', $change['marks_after']) }}">
+                                                                @foreach ($markLine($change['marks_after']) as $mark)
+                                                                    <span>{!! $digits($mark) !!}</span>
+                                                                @endforeach
+                                                            </span>
+                                                            @if ($marksChanged)
+                                                                <span class="attn-history-line attn-history-old" aria-label="Marcas anteriores: {{ implode(' · ', $change['marks_before']) }}">
+                                                                    @foreach ($markLine($change['marks_before']) as $mark)
+                                                                        <span>{!! $digits($mark) !!}</span>
+                                                                    @endforeach
+                                                                </span>
+                                                            @endif
+                                                        </span>
+                                                    </td>
+                                                    @foreach ($historyValues as [$after, $before, $changed, $afterTitle, $beforeTitle])
+                                                        <td>
+                                                            <span class="attn-history-values">
+                                                                <span aria-label="{{ $afterTitle }}">{!! $digits($after) !!}</span>
+                                                                @if ($changed)
+                                                                    <span class="attn-history-old" aria-label="{{ $beforeTitle }}">{!! $digits($before) !!}</span>
+                                                                @endif
+                                                            </span>
+                                                        </td>
+                                                    @endforeach
+                                                </tr>
+                                            </tbody>
+                                        @empty
+                                            <tbody>
+                                                <tr><td colspan="5" class="attn-results-empty">Aún no hay cambios registrados. Las correcciones de jornadas aparecerán aquí.</td></tr>
+                                            </tbody>
+                                        @endforelse
+                                        @if ($historyRows->isNotEmpty())
+                                            <tbody x-cloak x-show="! owners.some((owner, index) => matches(index))">
+                                                <tr><td colspan="5" class="attn-results-empty">Ningún cambio coincide con la búsqueda.</td></tr>
+                                            </tbody>
                                         @endif
-                                        <div class="flex min-w-0 flex-1 flex-col gap-[20px]">
-                                            <h3 class="dash-t dash-card-title truncate">{{ $change['employee_name'] }}</h3>
-                                            <p class="dash-t dash-card-text !mt-0 truncate">ID {{ $change['employee_id'] }} · Jornada del {{ $change['date'] }}</p>
-                                        </div>
-                                        <span class="dash-chip shrink-0">{{ $historyAction }}</span>
-                                    </div>
-                                    <p class="dash-t attn-history-comment">{{ $change['comment'] }}</p>
-                                    <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2 xl:grid-cols-4">
-                                        <div class="attn-history-item">
-                                            <span class="attn-history-label">Marcas</span>
-                                            <span class="attn-history-value">{{ $historyMarksBefore === [] ? 'Sin marcas' : implode(' · ', $historyMarksBefore) }}@if (count($change['marks_before']) > 4) · …@endif</span>
-                                            <span class="attn-history-value">→ {{ $historyMarksAfter === [] ? 'Sin marcas' : implode(' · ', $historyMarksAfter) }}@if (count($change['marks_after']) > 4) · …@endif</span>
-                                        </div>
-                                        <div class="attn-history-item">
-                                            <span class="attn-history-label">Pago por hora</span>
-                                            <span class="attn-history-value">${{ number_format($change['hourly_rate_before'], 2) }} → ${{ number_format($change['hourly_rate_after'], 2) }}</span>
-                                        </div>
-                                        <div class="attn-history-item">
-                                            <span class="attn-history-label">Comida</span>
-                                            <span class="attn-history-value">{{ $change['bonus_before'] === null ? 'Sin valor' : '$'.number_format($change['bonus_before'], 2) }} → ${{ number_format($change['bonus_after'], 2) }}</span>
-                                        </div>
-                                        <div class="attn-history-item">
-                                            <span class="attn-history-label">Bono</span>
-                                            <span class="attn-history-value">${{ number_format($change['extra_bonus_before'], 2) }} → ${{ number_format($change['extra_bonus_after'], 2) }}</span>
-                                        </div>
-                                    </div>
-                                    <p class="dash-t dash-card-text !mt-0">Por {{ $change['admin_name'] }} · {{ $change['changed_at'] }}</p>
-                                </article>
-                            @empty
-                                <div class="dash-card flex min-h-[300px] flex-col items-center justify-center gap-[20px] text-center">
-                                    <h3 class="dash-t dash-card-title">Aún no hay cambios registrados</h3>
-                                    <p class="dash-t dash-card-text !mt-0">Las correcciones de jornadas aparecerán aquí.</p>
+                                    </table>
                                 </div>
-                            @endforelse
+                            </div>
+
+                            @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de cambios'])
                         </div>
                     </section>
+                    </div>
                 @endif
 
                 {{-- Modal exclusivo para cambiar la vinculación con el checador --}}
@@ -1326,6 +1052,29 @@
                                                 <x-input-error for="modalMarks" class="mt-[20px] text-[15px] leading-[20px]" />
                                                 @if (count($modalMarks) % 2 !== 0)
                                                     <p class="org-help attn-day-warning">Las marcas impares requieren revisión: el día no se paga hasta que queden en pares.</p>
+                                                @endif
+                                                @php
+                                                    $markPredictor = app(\App\Services\TimeControl\MissingMarkPredictor::class);
+                                                    $suggestion = $this->missingMarkSuggestion();
+                                                    $clock = fn (string $time) => \Carbon\Carbon::createFromFormat('H:i:s', $time)->format('h:i:s').(\Carbon\Carbon::createFromFormat('H:i:s', $time)->hour < 12 ? ' a. m.' : ' p. m.');
+                                                    $duration = fn (int $seconds) => sprintf('%02dh %02dm %02ds', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
+                                                    $workedNow = $markPredictor->workedSeconds($modalMarks);
+                                                @endphp
+                                                @if ($suggestion)
+                                                    <div class="attn-suggestion" wire:key="attendance-suggestion-{{ $suggestion['type'].'-'.$suggestion['time'] }}">
+                                                        @if ($suggestion['type'] === 'double')
+                                                            <p class="admin-section-title">Parece que una marca está repetida</p>
+                                                            <p class="org-text20">{{ $clock($suggestion['label']) }} y {{ $clock($suggestion['time']) }} están a menos de dos minutos.</p>
+                                                            <button type="button" wire:click="applyMarkSuggestion" wire:loading.attr="disabled" wire:target="applyMarkSuggestion" class="admin-btn attn-day-add rounded-xl border border-zinc-300 bg-white text-black hover:bg-zinc-100 focus:outline-none focus:ring-0">Quitar la repetida</button>
+                                                        @else
+                                                            <p class="admin-section-title">Falta: {{ mb_strtolower($suggestion['label']) }} (marca {{ $suggestion['position'] + 1 }})</p>
+                                                            <p class="org-text20">Probablemente a las {{ $clock($suggestion['time']) }} Con ella el tiempo trabajado queda en {{ $duration((int) $markPredictor->workedSeconds($suggestion['marks'])) }}.</p>
+                                                            <p class="org-help">{{ $suggestion['days'] > 0 ? 'Estimado con '.$suggestion['days'].' '.($suggestion['days'] === 1 ? 'jornada completa' : 'jornadas completas').' de esta persona.' : 'Aún no tiene jornadas completas para comparar: se usa el horario habitual de oficina.' }} Después de agregarla puedes ajustar hora, minutos y segundos.</p>
+                                                            <button type="button" wire:click="applyMarkSuggestion" wire:loading.attr="disabled" wire:target="applyMarkSuggestion" class="admin-btn attn-day-add rounded-xl border border-black bg-black text-white focus:outline-none focus:ring-0">Agregar esta marca</button>
+                                                        @endif
+                                                    </div>
+                                                @elseif ($workedNow !== null)
+                                                    <p class="org-help">Tiempo trabajado con estas marcas: {{ $duration($workedNow) }}.</p>
                                                 @endif
                                                         </section>
                                                         <section x-show="formSection === 'edit'" style="--admin-form-gap: 20px;">
