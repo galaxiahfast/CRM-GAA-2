@@ -34,25 +34,28 @@ class OrganizationChartPdfService
 
     private const ROLE_LINE = 9.0; // renglón del puesto, en gris y un poco más chico
 
-    private const ROLE_CHARS = 23;
-
     private const PHOTO = 27.0;
 
     private const TEXT_GAP = 3.0;  // entre la foto y el nombre
 
-    private const COLUMN = 90.0;   // ancho que ocupa cada persona
+    private const COLUMN = 92.0;   // ancho que ocupa cada persona
 
     private const CHARS = 19;      // letras que caben por renglón
 
-    private const LEVEL = 22.0;    // espacio entre niveles
+    private const LEVEL = 28.0;    // espacio entre niveles (con aire completo)
 
-    private const DROP = 8.0;      // de la barra de un equipo a sus fotos
+    private const DROP = 12.0;     // de la barra de un equipo a sus fotos
 
-    private const STEP = 4.0;      // entre dos personas de la misma columna
+    private const STEP = 12.0;     // entre dos personas de la misma columna (con aire completo)
 
-    private const RAIL = 3.0;      // posición de la guía de una columna
+    private const ELBOW = 6.0;     // alto del quiebre que lleva la línea del jefe a la guía de su columna
 
-    private const GAP = 4.0;       // aire mínimo entre ramas vecinas
+    private const RAIL = 4.0;      // posición de la guía de una columna
+
+    private const GAP = 10.0;      // aire mínimo entre ramas vecinas
+
+    // Cuánto del aire vertical se usa y cuánto «cuesta» apretarlo: se prefiere holgado aunque la letra baje un poco
+    private const AIR = [[1.0, 1.0], [0.72, 0.95], [0.45, 0.9]];
 
     /**
      * @param  array<int, array>  $tree  árbol de OrganizationChartService::buildChartData
@@ -89,24 +92,27 @@ class OrganizationChartPdfService
     public function layout(array $tree): array
     {
         $plans = [];
-        foreach ([4, 6, 9, 14, 24] as $stack) {
-            foreach ([1, 2, 4, 6] as $group) {
-                foreach ([0, 12, 9, 7, 5] as $wrap) {
-                    $options = ['stack' => $stack, 'group' => $group, 'wrap' => $wrap, 'wrapped' => false, 'grouped' => false];
-                    $roots = [];
-                    foreach ($tree as $root) {
-                        $roots[] = $this->plan($root, $options);
+        foreach (self::AIR as [$air, $airScore]) {
+            foreach ([4, 6, 9, 14, 24] as $stack) {
+                foreach ([1, 2, 4, 6] as $group) {
+                    foreach ([0, 12, 9, 7, 5] as $wrap) {
+                        $options = ['stack' => $stack, 'group' => $group, 'wrap' => $wrap, 'wrapped' => false, 'grouped' => false,
+                            'level' => self::LEVEL * $air, 'step' => self::STEP * $air];
+                        $roots = [];
+                        foreach ($tree as $root) {
+                            $roots[] = $this->plan($root, $options);
+                        }
+                        $width = max([1.0, ...array_column($roots, 'w')]);
+                        $forest = $this->emptyPlan();
+                        $y = 0.0;
+                        foreach ($roots as $root) {
+                            $this->merge($forest, $root, ($width - $root['w']) / 2, $y);
+                            $y += $root['h'] + $options['level'];
+                        }
+                        // Con la misma letra se prefiere el árbol derecho: sin filas partidas ni personas apiladas
+                        $penalty = ($options['wrapped'] ? 0.82 : 1.0) * ($options['grouped'] ? 0.95 : 1.0) * $airScore;
+                        $plans[] = ['w' => $width, 'h' => max(1.0, $y - $options['level']), 'people' => $forest['people'], 'lines' => $forest['lines'], 'penalty' => $penalty];
                     }
-                    $width = max([1.0, ...array_column($roots, 'w')]);
-                    $forest = $this->emptyPlan();
-                    $y = 0.0;
-                    foreach ($roots as $root) {
-                        $this->merge($forest, $root, ($width - $root['w']) / 2, $y);
-                        $y += $root['h'] + self::LEVEL;
-                    }
-                    // Con la misma letra se prefiere el árbol derecho: sin filas partidas ni personas apiladas
-                    $penalty = ($options['wrapped'] ? 0.82 : 1.0) * ($options['grouped'] ? 0.95 : 1.0);
-                    $plans[] = ['w' => $width, 'h' => max(1.0, $y - self::LEVEL), 'people' => $forest['people'], 'lines' => $forest['lines'], 'penalty' => $penalty];
                 }
             }
         }
@@ -120,6 +126,13 @@ class OrganizationChartPdfService
             $height = $pageHeight - $top - self::MARGIN_BOTTOM - self::FOOTER_AIR;
             foreach ($plans as $plan) {
                 $scale = min(1.35, $width / $plan['w'], $height / $plan['h']);
+                if ($best !== null && $scale * $plan['penalty'] <= $best['score'] + 0.001) {
+                    continue;
+                }
+                // Que nadie quede sobre las franjas del adorno de abajo a la derecha
+                while ($scale > 0.05 && $this->touchesFooterArt($plan, $scale, $pageWidth, $pageHeight, $top)) {
+                    $scale *= 0.985;
+                }
                 $score = $scale * $plan['penalty'];
                 if ($best === null || $score > $best['score'] + 0.001) {
                     $best = compact('landscape', 'scale', 'score', 'plan', 'pageWidth', 'pageHeight', 'top');
@@ -128,10 +141,7 @@ class OrganizationChartPdfService
         }
 
         $scale = $best['scale'];
-        $left = ($best['pageWidth'] - $best['plan']['w'] * $scale) / 2;
-        // Si sobra alto, el árbol baja un poco para no quedar pegado al título
-        $spare = $best['pageHeight'] - $best['top'] - self::MARGIN_BOTTOM - self::FOOTER_AIR - $best['plan']['h'] * $scale;
-        $top = $best['top'] + min(18.0, max(0.0, $spare / 2));
+        [$left, $top] = $this->origin($best['plan'], $scale, $best['pageWidth'], $best['pageHeight'], $best['top']);
         $place = fn (array $item): array => [$left + $item[0] * $scale, $top + $item[1] * $scale, $item[2] * $scale, $item[3] * $scale];
 
         return [
@@ -151,6 +161,41 @@ class OrganizationChartPdfService
         ];
     }
 
+    /** @return array{0: float, 1: float} esquina donde empieza el árbol: centrado, y un poco más abajo si sobra alto */
+    private function origin(array $plan, float $scale, float $pageWidth, float $pageHeight, float $top): array
+    {
+        $spare = $pageHeight - $top - self::MARGIN_BOTTOM - self::FOOTER_AIR - $plan['h'] * $scale;
+
+        return [($pageWidth - $plan['w'] * $scale) / 2, $top + min(18.0, max(0.0, $spare / 2))];
+    }
+
+    private function touchesFooterArt(array $plan, float $scale, float $pageWidth, float $pageHeight, float $top): bool
+    {
+        [$left, $top] = $this->origin($plan, $scale, $pageWidth, $pageHeight, $top);
+        foreach ($plan['people'] as [$x, $y, $w, $h]) {
+            if ($left + ($x + $w) * $scale > self::footerArtLeft($pageWidth, $pageHeight, $top + ($y + $h) * $scale)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Hasta dónde se puede escribir hacia la derecha a cierta altura sin pisar las franjas diagonales de la imagen del pie
+     * (1275×378, a todo lo ancho y pegada abajo). Las medidas son las de la propia imagen.
+     */
+    public static function footerArtLeft(float $pageWidth, float $pageHeight, float $y): float
+    {
+        $unit = $pageWidth / 1275;
+        $row = ($y - ($pageHeight - 378 * $unit)) / $unit;
+        if ($row <= 36) {
+            return $pageWidth;
+        }
+
+        return (1272 - (min($row, 262.0) - 36) * 0.6) * $unit - 3.0;
+    }
+
     /**
      * Una jefatura con todo lo que tiene debajo, en coordenadas propias desde (0, 0). «anchor» es el punto de arriba por donde
      * la conecta su jefe y «center» el centro de su cabeza.
@@ -167,7 +212,7 @@ class OrganizationChartPdfService
         $blocks = [];
         if (count($leaves) === count($children)) {
             foreach (array_chunk($children, $options['stack']) as $chunk) {
-                $blocks[] = count($children) === 1 ? $this->head($chunk[0]) : $this->column($chunk);
+                $blocks[] = count($children) === 1 ? $this->head($chunk[0]) : $this->column($chunk, $options['step']);
             }
         } elseif ($options['group'] > 1 && count($leaves) > 3) {
             // Muchas personas sin equipo entre ramas con equipo: van al final, repartidas parejo en columnas
@@ -179,7 +224,7 @@ class OrganizationChartPdfService
             $columns = (int) ceil(count($leaves) / $options['group']);
             $options['grouped'] = true;
             foreach (array_chunk($leaves, (int) ceil(count($leaves) / $columns)) as $chunk) {
-                $blocks[] = count($chunk) === 1 ? $this->head($chunk[0]) : $this->column($chunk);
+                $blocks[] = count($chunk) === 1 ? $this->head($chunk[0]) : $this->column($chunk, $options['step']);
             }
         } else {
             foreach ($children as $child) {
@@ -210,7 +255,8 @@ class OrganizationChartPdfService
 
         $packed = array_map(fn (array $row): array => $this->pack($row), $rows);
         $result = $this->emptyPlan();
-        $childTop = $head['h'] + self::LEVEL;
+        $childTop = $head['h'] + $options['level'];
+        $drop = min(self::DROP, $options['level'] / 2);
 
         if (count($packed) === 1) {
             $row = $packed[0];
@@ -221,7 +267,7 @@ class OrganizationChartPdfService
             $this->merge($result, $head, $anchor - $head['w'] / 2, 0.0);
             $this->merge($result, $row, $shift, $childTop);
             $anchors = array_map(static fn (float $x): float => $x + $shift, $row['anchors']);
-            $bar = $childTop - self::DROP;
+            $bar = $childTop - $drop;
             $this->vertical($result, $anchor, $head['h'], $bar);
             $this->horizontal($result, min([$anchor, ...$anchors]), max([$anchor, ...$anchors]), $bar);
             foreach ($anchors as $x) {
@@ -237,21 +283,21 @@ class OrganizationChartPdfService
             $spine = self::RAIL;
             $this->merge($result, $head, $anchor - $head['w'] / 2, 0.0);
             $top = $childTop;
-            $this->vertical($result, $anchor, $head['h'], $childTop - self::DROP);
-            $lastBar = $childTop - self::DROP;
+            $this->vertical($result, $anchor, $head['h'], $childTop - $drop);
+            $lastBar = $childTop - $drop;
             foreach ($packed as $index => $row) {
                 $offset = $margin + ($width - $margin - $row['w']) / 2;
                 $this->merge($result, $row, $offset, $top);
                 $anchors = array_map(static fn (float $x): float => $x + $offset, $row['anchors']);
-                $lastBar = $top - self::DROP;
+                $lastBar = $top - $drop;
                 $this->horizontal($result, $spine, max($index === 0 ? [$anchor, ...$anchors] : $anchors), $lastBar);
                 foreach ($anchors as $x) {
                     $this->vertical($result, $x, $lastBar, $top);
                 }
-                $top += $row['h'] + self::LEVEL;
+                $top += $row['h'] + $options['level'];
             }
-            $this->vertical($result, $spine, $childTop - self::DROP, $lastBar);
-            $height = $top - self::LEVEL;
+            $this->vertical($result, $spine, $childTop - $drop, $lastBar);
+            $height = $top - $options['level'];
         }
 
         return ['w' => $width, 'h' => $height, 'anchor' => $anchor, 'center' => $anchor] + $result;
@@ -340,20 +386,24 @@ class OrganizationChartPdfService
         return ['w' => $width, 'h' => $height, 'anchor' => $width / 2, 'center' => $width / 2] + $result;
     }
 
-    /** Personas sin nadie a cargo, una bajo otra, colgadas de una guía a la izquierda. */
-    private function column(array $people): array
+    /**
+     * Personas sin nadie a cargo, una bajo otra, colgadas de una guía a la izquierda. La columna se conecta por su centro (así
+     * queda justo debajo de su jefe) y la línea quiebra hacia la guía.
+     */
+    private function column(array $people, float $step): array
     {
         $result = $this->emptyPlan();
-        $y = 0.0;
+        $this->horizontal($result, self::RAIL, self::COLUMN / 2, 0.35);
+        $y = self::ELBOW;
         $middle = 0.0;
         foreach ($people as $person) {
             $middle = $y + self::PHOTO / 2;
             $this->horizontal($result, self::RAIL, (self::COLUMN - self::PHOTO) / 2 - 3.0, $middle);
-            $y += $this->person($result, $person, 0.0, $y) + self::STEP;
+            $y += $this->person($result, $person, 0.0, $y) + $step;
         }
         $this->vertical($result, self::RAIL, 0.0, $middle);
 
-        return ['w' => self::COLUMN, 'h' => $y - self::STEP, 'anchor' => self::RAIL, 'center' => self::COLUMN / 2] + $result;
+        return ['w' => self::COLUMN, 'h' => $y - $step, 'anchor' => self::COLUMN / 2, 'center' => self::COLUMN / 2] + $result;
     }
 
     /** Foto con el nombre, los apellidos y el puesto debajo. Devuelve el alto que ocupa. */
@@ -363,11 +413,12 @@ class OrganizationChartPdfService
         $last = trim((string) ($person['last_name'] ?? ''));
         $rows = [...$this->wrapName($this->titleCase($first)), ...$this->wrapName($this->titleCase($last))];
         $role = trim((string) ($person['job_position'] ?? ''));
-        $role = mb_strlen($role) > self::ROLE_CHARS ? rtrim(mb_substr($role, 0, self::ROLE_CHARS - 1)).'…' : $role;
-        $height = self::PHOTO + self::TEXT_GAP + max(1, count($rows)) * self::LINE + ($role !== '' ? self::ROLE_LINE : 0.0);
+        // Un puesto largo baja a un segundo renglón en vez de estirarse hasta la persona de al lado
+        $roles = $this->wrapName($role);
+        $height = self::PHOTO + self::TEXT_GAP + max(1, count($rows)) * self::LINE + count($roles) * self::ROLE_LINE;
         $initials = mb_strtoupper(mb_substr($first, 0, 1).mb_substr($last, 0, 1));
         // Entre columnas vecinas queda aire: el espacio de la persona es un poco menor que su columna
-        $plan['people'][] = [$x + 4.0, $y, self::COLUMN - 8.0, $height, (int) ($person['id'] ?? 0), $rows, $initials !== '' ? $initials : '?', $role];
+        $plan['people'][] = [$x + 4.0, $y, self::COLUMN - 8.0, $height, (int) ($person['id'] ?? 0), $rows, $initials !== '' ? $initials : '?', $roles];
 
         return $height;
     }

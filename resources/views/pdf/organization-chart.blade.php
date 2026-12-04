@@ -31,7 +31,7 @@
         <div class="line" style="left: {{ round($x, 2) }}pt; top: {{ round($y, 2) }}pt; width: {{ round(max($w, 0.6), 2) }}pt; height: {{ round(max($h, 0.6), 2) }}pt;"></div>
     @endforeach
 
-    @foreach ($people as [$x, $y, $w, $h, $id, $rows, $initials, $role])
+    @foreach ($people as [$x, $y, $w, $h, $id, $rows, $initials, $roles])
         @php($left = round($x + ($w - $photo) / 2, 2))
         @if (! empty($images[$id]))
             <img class="abs" style="left: {{ $left }}pt; top: {{ round($y, 2) }}pt; width: {{ round($photo, 2) }}pt; height: {{ round($photo, 2) }}pt;" src="{{ $images[$id] }}" alt="">
@@ -41,9 +41,9 @@
         @foreach ($rows as $index => $row)
             <div class="name" style="left: {{ round($x - 3, 2) }}pt; width: {{ round($w + 6, 2) }}pt; top: {{ round($y + $photo + $textGap + $index * $line - 1 * $scale, 2) }}pt; font-size: {{ round($font, 2) }}pt; line-height: {{ round($line, 2) }}pt; height: {{ round($line, 2) }}pt;">{{ $row }}</div>
         @endforeach
-        @if ($role !== '')
-            <div class="name muted" style="left: {{ round($x - 3, 2) }}pt; width: {{ round($w + 6, 2) }}pt; top: {{ round($y + $photo + $textGap + max(1, count($rows)) * $line - 1 * $scale, 2) }}pt; font-size: {{ round($font * 0.88, 2) }}pt; line-height: {{ round($roleLine, 2) }}pt; height: {{ round($roleLine, 2) }}pt;">{{ $role }}</div>
-        @endif
+        @foreach ($roles as $index => $role)
+            <div class="name muted" style="left: {{ round($x - 3, 2) }}pt; width: {{ round($w + 6, 2) }}pt; top: {{ round($y + $photo + $textGap + max(1, count($rows)) * $line + $index * $roleLine - 1 * $scale, 2) }}pt; font-size: {{ round($font * 0.88, 2) }}pt; line-height: {{ round($roleLine, 2) }}pt; height: {{ round($roleLine, 2) }}pt;">{{ $role }}</div>
+        @endforeach
     @endforeach
 
     @if ($people === [])

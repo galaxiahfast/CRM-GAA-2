@@ -34,11 +34,23 @@ class OrganizationChartPdfTest extends TestCase
                 $this->assertFalse($x < $otherX + $otherWidth && $otherX < $x + $width && $y < $otherY + $otherHeight && $otherY < $y + $height, 'Nadie se encima.');
             }
             $this->assertTrue($x >= 54 && $x + $width <= $sheet['pageWidth'] - 54 && $y >= 90 && $y + $height <= $sheet['pageHeight'] - 54, 'Todo dentro de los márgenes del reporte de soporte.');
+            $this->assertLessThanOrEqual(OrganizationChartPdfService::footerArtLeft($sheet['pageWidth'], $sheet['pageHeight'], $y + $height), $x + $width, 'Nadie queda sobre las franjas del pie.');
         }
 
         $pdf = $service->make($tree);
         $pdf->output();
         $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count());
+    }
+
+    public function test_a_team_hangs_centred_under_its_boss_with_air_and_long_positions_take_two_rows(): void
+    {
+        $member = fn (int $id): array => $this->person($id) + ['job_position' => 'Becario de Contabilidad'];
+        $sheet = (new OrganizationChartPdfService)->layout([$this->person(1, [$member(2), $member(3), $member(4)])]);
+        [$boss, $first, $second] = $sheet['people'];
+
+        $this->assertEqualsWithDelta($boss[0], $first[0], 0.01, 'El equipo queda justo debajo de su jefe.');
+        $this->assertSame(['Becario de', 'Contabilidad'], $first[7]);
+        $this->assertGreaterThanOrEqual(11 * $sheet['scale'], $second[1] - ($first[1] + $first[3]), 'Hay aire entre una persona y la siguiente.');
     }
 
     public function test_an_empty_chart_still_downloads(): void
