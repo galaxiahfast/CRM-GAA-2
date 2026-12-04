@@ -59,7 +59,7 @@ return [
 
     // Una categoría por cada apartado del menú lateral, en el mismo orden del menú.
     // Las opciones de Control de Horas (Cronómetro, Reloj Checador, Productividad, Gráficos Generales
-    // y Supervisión de Horas) comparten una sola categoría.
+    // y Cronómetro del equipo) comparten una sola categoría.
     // Cada categoría lleva 4 preguntas; 'steps' alimenta la guía en PDF.
     'questions' => [
         'inicio' => [
@@ -352,7 +352,7 @@ return [
             'label' => 'Monitoreo',
             'icon' => 'reloj',
             'menu' => 'Monitoreo',
-            'summary' => 'Monitoreo reúne las herramientas para registrar y revisar el tiempo de trabajo: el Cronómetro para llevar cada actividad, el Reloj Checador para consultar tus marcas, Productividad para revisar tu periodo, los Gráficos Generales con sus gráficas y, para quien tiene permiso, Supervisión de Horas. Según tu rol verás solo algunas de estas opciones.',
+            'summary' => 'Monitoreo reúne las herramientas para registrar y revisar el tiempo de trabajo: el Cronómetro para llevar cada actividad, el Reloj Checador para consultar tus marcas, Productividad para revisar tu periodo, los Gráficos Generales con sus gráficas y, para quien tiene permiso, el Cronómetro del equipo (informes, actividades en línea e historial de cambios). Según tu rol verás solo algunas de estas opciones.',
             'items' => [
                 'cronometro' => [
                     'question' => '¿Cómo inicio una actividad en el Cronómetro?',
@@ -613,7 +613,7 @@ return [
                     'steps' => [
                         'Recorre la lista de categorías de la primera columna.',
                         'Cada categoría indica cuántas preguntas contiene.',
-                        'Monitoreo reúne en una sola categoría Control de Actividades (Cronómetro, Gráficos Generales y Productividad) y Control de Horas (Reloj Checador y Supervisión de Horas).',
+                        'Monitoreo reúne en una sola categoría Control de Actividades (Cronómetro, Gráficos Generales y Productividad) y Control de Horas (Reloj Checador y Cronómetro del equipo).',
                         'Algunos apartados, como Administración u Hoja de Entrega, solo están disponibles según tu rol, aunque su guía aparece aquí.',
                     ],
                 ],
