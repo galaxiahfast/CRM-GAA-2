@@ -125,7 +125,9 @@
         body:has([data-dashboard]) [data-panel-select-list] .panel-option[aria-selected="true"] { color: var(--panel-text); font-weight: 600; }
 
         /* Tarjetas del resumen como las de Inicio: zona de 150px con la animación, y entran subiendo en cascada al cargar */
-        [data-dashboard] .dash-tcard-visual { height: 150px; margin-bottom: 20px; }
+        [data-dashboard] .dash-tcard-visual { height: 185px; margin-bottom: 20px; }
+        /* Mismo alto que las tarjetas de Inicio (353px) */
+        [data-dashboard] .dash-tcard { min-height: 353px; }
         /* Tarjetas de clientes como las de Inicio: zona de 150px con el aro, nombre y RFC, y al pie «Ver cliente» */
         [data-dashboard] .dash-ccard-visual { position: relative; display: flex; justify-content: center; padding: 30px 0 20px; }
         [data-dashboard] .dash-ccard-visual .percentage-text { font-size: 15px; font-weight: 600; }
@@ -187,9 +189,9 @@
                 <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_400px]">
                     <div class="flex flex-col gap-[50px]">
                         <div class="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-[20px]">
-                            <div class="dash-card h-[283px]"></div>
-                            <div class="dash-card h-[283px]"></div>
-                            <div class="dash-card h-[283px]"></div>
+                            <div class="dash-card h-[353px]"></div>
+                            <div class="dash-card h-[353px]"></div>
+                            <div class="dash-card h-[353px]"></div>
                         </div>
                         <div class="dash-card h-[420px]"></div>
                     </div>
