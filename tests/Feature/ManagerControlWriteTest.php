@@ -317,18 +317,19 @@ class ManagerControlWriteTest extends TestCase
         $this->assertSame([], $this->writes->calls);
     }
 
-    public function test_tutorials_and_guides_describe_the_current_screen(): void
+    public function test_the_screen_and_guides_describe_the_current_design(): void
     {
         $admin = $this->user('Administrador', 'admin-tour@datamid.test');
         $aux = $this->user('Auxiliar', 'aux-tour@datamid.test');
         ManagerControlEmployeeLink::query()->create(['user_id' => $aux->id, 'legacy_employee_id' => 7, 'legacy_employee_name' => 'Ana Pérez']);
 
-        // El administrador elige colaborador; el usuario no, así que su recorrido empieza en el registro por día.
+        // Mismo diseño que Cronómetro: el administrador elige colaborador y asigna usuarios; los demás solo ven lo suyo.
         Livewire::actingAs($admin)->test(ManagerControlHours::class)
-            ->assertSee('1. Elige el colaborador')->assertSee('2. Registro de horas por d')
-            ->assertSee('Agrega actividades y descarga el reporte')->assertDontSee('(solo lectura)');
+            ->assertSee('Registro de horas por día')->assertSee('Productividad del periodo')
+            ->assertSee('Colaboradores')->assertSee('Asignar usuarios')->assertDontSee('(solo lectura)');
         Livewire::actingAs($aux)->test(ManagerControlOwnHours::class)
-            ->assertDontSee('Elige el colaborador')->assertSee('1. Registro de horas por d')->assertSee('2. Elige el periodo de Productividad');
+            ->assertSee('Registro de horas por día')->assertDontSee('Asignar usuarios')->assertDontSee('Elige a una persona para ver y editar sus horas.')
+            ->call('showSection', 'links')->assertSet('section', 'records');
 
         // Las guías PDF hablan de captura, calendario, reloj checador y errores (ya no de «solo lectura»).
         $guide = json_encode(config('section-guides.managercontrol'), JSON_UNESCAPED_UNICODE);

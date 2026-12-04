@@ -67,6 +67,13 @@ class ManagerControlHours extends Component
 
     public string $linkSearch = '';
 
+    public int $linkPage = 1;
+
+    private const LINKS_PER_PAGE = 5;
+
+    // Sección visible: records | productivity | links (esta última solo para el administrador)
+    public string $section = 'records';
+
     // Captura (agregar / editar) de una actividad en ManagerControl. Solo funciona con la escritura habilitada.
     public bool $formOpen = false;
 
@@ -117,6 +124,7 @@ class ManagerControlHours extends Component
     public function mount(): void
     {
         $this->authorizeAccess();
+        $this->section = $this->allowedSection((string) request()->query('section'));
         $this->to = $this->today();
         $this->from = Carbon::parse($this->to)->subDays(14)->toDateString(); // hoy y 14 días previos = 15 días
         $this->appliedFrom = $this->from;
@@ -216,9 +224,37 @@ class ManagerControlHours extends Component
             : ($count === 1 ? 'Se asignó 1 usuario con su coincidencia de nombre.' : "Se asignaron {$count} usuarios con su coincidencia de nombre.");
     }
 
+    public function showSection(string $section): void
+    {
+        $this->authorizeAccess();
+        $this->section = $this->allowedSection($section);
+    }
+
+    public function updatedSection(): void
+    {
+        $this->section = $this->allowedSection($this->section);
+    }
+
+    private function allowedSection(string $section): string
+    {
+        return in_array($section, $this->ownMode() ? ['records', 'productivity'] : ['records', 'productivity', 'links'], true) ? $section : 'records';
+    }
+
+    public function updatedLinkSearch(): void
+    {
+        $this->linkPage = 1;
+    }
+
+    public function setLinkPage(int $page): void
+    {
+        $this->authorizeAdminOnly();
+        $this->linkPage = max(1, $page);
+    }
+
     public function setLinkFilter(string $filter): void
     {
         $this->authorizeAdminOnly();
+        $this->linkPage = 1;
         $this->linkFilter = in_array($filter, ['all', 'assigned', 'unassigned'], true) ? $filter : 'all';
     }
 
@@ -846,11 +882,17 @@ class ManagerControlHours extends Component
         }
 
         $employees = $this->ownMode() ? [] : $this->employees;
-        [$linkRows, $linkSaved, $linkCounts, $linkSuggestions] = $this->ownMode() ? [[], [], ['all' => 0, 'assigned' => 0, 'unassigned' => 0], []] : $this->linkRows($employees);
+        // La lista de usuarios solo se arma cuando se está viendo: con cientos de cuentas hacía lenta toda la pantalla
+        [$linkRows, , $linkCounts, $linkSuggestions] = $this->ownMode() || $this->section !== 'links'
+            ? [[], [], ['all' => 0, 'assigned' => 0, 'unassigned' => 0], []]
+            : $this->linkRows($employees);
+        $linkLastPage = max(1, (int) ceil(count($linkRows) / self::LINKS_PER_PAGE));
+        $linkCurrentPage = max(1, min($this->linkPage, $linkLastPage));
 
         return view('livewire.testing.managercontrol-hours', [
-            'linkRows' => $linkRows,
-            'linkSaved' => $linkSaved,
+            'linkPageRows' => array_slice($linkRows, ($linkCurrentPage - 1) * self::LINKS_PER_PAGE, self::LINKS_PER_PAGE),
+            'linkLastPage' => $linkLastPage,
+            'linkCurrentPage' => $linkCurrentPage,
             'linkCounts' => $linkCounts,
             'linkSuggestions' => $linkSuggestions,
             'summary' => $summary,

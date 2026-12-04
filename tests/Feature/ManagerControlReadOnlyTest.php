@@ -348,7 +348,7 @@ XML;
         $dos = User::query()->create(['name' => 'Persona', 'last_name' => 'Dos', 'email' => 'dos-sug@datamid.test', 'password' => Hash::make('secret'), 'role_id' => $admin->role_id]);
 
         // Cada usuario sin colaborador muestra su coincidencia de nombre y hay un botón para asignarlas todas.
-        Livewire::actingAs($admin)->test(ManagerControlHours::class)
+        Livewire::actingAs($admin)->test(ManagerControlHours::class)->call('showSection', 'links')
             ->assertSeeHtml('data-testid="assign-suggested"')->assertSeeHtml('data-testid="accept-suggestion"')
             ->assertSee('Asignar sugeridos (2)')
             ->call('assignSuggested')
@@ -367,7 +367,7 @@ XML;
         $becario = $this->user('Auxiliar', 'bec-link@datamid.test');
         $otro = $this->user('Auxiliar', 'otro-link@datamid.test');
 
-        Livewire::actingAs($admin)->test(ManagerControlHours::class)
+        Livewire::actingAs($admin)->test(ManagerControlHours::class)->call('showSection', 'links')
             ->assertSee('Asignar usuario del CRM')
             ->set("links.{$becario->id}", '8')->call('saveLink', $becario->id)
             ->assertSee('colaboradores en ManagerControl')->assertDontSee('usuarios del CRM ·')->assertDontSee('Asignado:')
@@ -400,7 +400,7 @@ XML;
         $libre->forceFill(['name' => 'Omega', 'last_name' => 'Libre'])->save();
         \App\Models\ManagerControlEmployeeLink::query()->create(['user_id' => $asignado->id, 'legacy_employee_id' => 7, 'legacy_employee_name' => 'Persona Uno']);
 
-        Livewire::actingAs($admin)->test(ManagerControlHours::class)
+        Livewire::actingAs($admin)->test(ManagerControlHours::class)->call('showSection', 'links')
             ->call('setLinkFilter', 'assigned')->assertSee('ZETA ASIGNADA')->assertDontSee('OMEGA LIBRE')
             ->call('setLinkFilter', 'unassigned')->assertSee('OMEGA LIBRE')->assertDontSee('ZETA ASIGNADA')
             ->call('setLinkFilter', 'all')->set('linkSearch', 'omega')->assertSee('OMEGA LIBRE')->assertDontSee('ZETA ASIGNADA');
@@ -412,7 +412,7 @@ XML;
         $this->app->instance(ReadOnlyConnection::class, $db);
         $admin = $this->user('Administrador', 'admin-cache@datamid.test');
 
-        $screen = Livewire::actingAs($admin)->test(ManagerControlHours::class);
+        $screen = Livewire::actingAs($admin)->test(ManagerControlHours::class)->call('showSection', 'links');
         $db->queries = [];
 
         $screen->set('linkSearch', 'persona')->assertSee('Asignar usuario del CRM');
