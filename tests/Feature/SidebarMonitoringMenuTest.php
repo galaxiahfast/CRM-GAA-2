@@ -89,12 +89,19 @@ class SidebarMonitoringMenuTest extends TestCase
         $this->assertNotFalse($activities);
 
         $clock = strpos($html, '>Reloj Checador<');
-        $supervision = strpos($html, '>Supervisión de Horas<');
+        // El cronómetro del equipo es el primero de Monitoreo
+        $supervision = strpos($html, '>Cronómetro<', strpos($html, '>Monitoreo<'));
         $panel = strpos($html, '>Gráficos Generales<', $activities);
         $this->assertNotFalse($clock);
         $this->assertNotFalse($supervision);
         $this->assertLessThan($activities, $clock);
-        $this->assertLessThan($activities, $supervision);
+        $this->assertLessThan($clock, $supervision);
+        $this->assertStringNotContainsString('Supervisión de Horas', $html);
+        // Manager Control va justo después del Reloj Checador
+        $manager = strpos($html, '>Manager Control<');
+        $this->assertNotFalse($manager);
+        $this->assertLessThan($manager, $clock);
+        $this->assertLessThan($activities, $manager);
         $this->assertNotFalse($panel);
     }
 

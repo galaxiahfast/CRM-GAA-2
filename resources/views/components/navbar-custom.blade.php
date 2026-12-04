@@ -595,10 +595,20 @@
                 </li>
 
                 <!-- ========================================================== -->
-                <!-- Reloj Checador y Control de Actividades -->
+                <!-- Cronómetro, Reloj Checador y Control de Actividades -->
                 <!-- ========================================================== -->
                 @php $isTimeAdmin = $canTimeControl && $canTimeSupervision; @endphp
                 @if ($canTimeControl)
+                    @if ($isTimeAdmin)
+                    <li class="relative pt-[20px] px-[15px] pb-0 m-0">
+                        <a href="{{ route('time.admin.dashboard') }}"
+                            :class="collapsed ? 'justify-start px-[15px] py-[15px]' : 'justify-start p-[15px]'"
+                            class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('time.admin.dashboard') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
+                            <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.admin.dashboard') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 2h4M12 14l3-3" /><circle cx="12" cy="14" r="8" /></svg>
+                            <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Cronómetro</span>
+                        </a>
+                    </li>
+                    @endif
                     @if ($isTimeAdmin || $canTimeClock)
                     <li class="relative pt-[20px] px-[15px] pb-0 m-0">
                         <a href="{{ $isTimeAdmin ? route('time.admin.attendance') : route('time.attendance') }}"
@@ -609,16 +619,7 @@
                         </a>
                     </li>
                     @endif
-                    @if ($isTimeAdmin)
-                    <li class="relative pt-[20px] px-[15px] pb-0 m-0">
-                        <a href="{{ route('time.admin.dashboard') }}"
-                            :class="collapsed ? 'justify-start px-[15px] py-[15px]' : 'justify-start p-[15px]'"
-                            class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('time.admin.dashboard') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
-                            <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.admin.dashboard') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-6-6h12" /></svg>
-                            <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Supervisión de Horas</span>
-                        </a>
-                    </li>
-                    @endif
+                    <x-sidebar-managercontrol />
                     @if ($isTimeAdmin || $canTimeActivities || $canTimeProductivity)
                     <li x-data="{ open: window.sidebarOpenGet('time-activities'), init() { this.$watch('open', (value) => window.sidebarOpenSet('time-activities', value)); } }" class="relative pt-[20px] px-[15px] pb-0 m-0">
                         <button @click="open = !open"
@@ -693,6 +694,10 @@
                     @endif
                 @endif
 
+                @unless ($canTimeControl)
+                    <x-sidebar-managercontrol />
+                @endunless
+
                 @can('access-system-backups')
                     <li class="relative pt-[20px] px-[15px] pb-0 m-0">
                         <a href="{{ route('activity-backups.index') }}"
@@ -707,16 +712,6 @@
                     </li>
                 @endcan
 
-                @can('view-legacy-managercontrol')
-                    <li class="relative pt-[20px] px-[15px] pb-0 m-0">
-                        <a href="{{ route('testing.managercontrol.index') }}" data-sidebar-label="Manager Control"
-                            :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
-                            class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('testing.managercontrol.*') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
-                            <svg class="w-5 h-5 shrink-0 transition-colors {{ request()->routeIs('testing.managercontrol.*') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6M10 3v6.5L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19l-5-9.5V3" /></svg>
-                            <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Manager Control</span>
-                        </a>
-                    </li>
-                @endcan
 
                 <!-- ========================================================== -->
                 <!-- SECCIÓN: INFORMACIÓN (oculta en modo compacto)             -->
@@ -1110,36 +1105,15 @@
 
                 if (!sidebar || !main) return;
 
-                // El zoom de cada apartado (el control de la esquina inferior derecha) escala solo su contenido con
-                // `transform: scale(...)` y un ancho de 10000 / zoom %. Aquí se lee ese mismo factor y se aplica también al
-                // menú lateral y al encabezado, para que todo el marco se vea al mismo tamaño en cualquier apartado.
-                // Todas las pantallas se ven al mismo tamaño base (el más pequeño de los que se usan: 0.9), para que al cambiar de
-                // apartado no haya que alejar ni acercar. Si el apartado ya aplica su propia escala se usa esa; si no, el contenido
-                // recibe este mismo 0.9 mediante --app-zoom (ver appApplyZoom en auto-scale.blade.php).
+                // El menú lateral y el encabezado se ven un poco reducidos (0.9) y, en ventanas pequeñas, se ajustan con el
+                // zoom automático (lienzo de 1800x950, ver auto-scale.blade.php). En pantallas compactas no se reducen por el
+                // 0.9. El contenido de las pantallas no se escala: todas se ven a tamaño real.
                 const BASE_SCALE = 0.9;
-                let ownScale = false;
-                const manualScale = () => {
-                    ownScale = false;
-                    if (window.innerWidth / window.appAutoScale() < 1024) return 1;
-
-                    for (const element of main.querySelectorAll('[style*="scale("]')) {
-                        const style = element.getAttribute('style') || '';
-                        if (!/width:\s*[\d.]+%/.test(style) || /translate/.test(style)) continue;
-                        const match = style.match(/transform:\s*scale\(([\d.]+)\)/);
-                        const value = match ? parseFloat(match[1]) : NaN;
-                        if (value >= 0.5 && value <= 1.5) { ownScale = true; return value; }
-                    }
-
-                    return BASE_SCALE;
-                };
-
-                // Factor final del marco: el zoom elegido en el apartado por el zoom automático según el ancho de la ventana
-                // (lienzo de 1800x950: 1 en pantallas grandes y, en las más pequeñas, se reduce hasta 0.85). Ver auto-scale.blade.php.
-                const pageScale = () => manualScale() * (window.appAutoScale ? window.appAutoScale() : 1);
+                const frameBase = () => window.innerWidth / window.appAutoScale() < 1024 ? 1 : BASE_SCALE;
 
                 const applyShell = () => {
-                    const scale = pageScale();
-                    window.appContentBase = (ownScale || window.innerWidth / window.appAutoScale() < 1024) ? 1 : BASE_SCALE;
+                    window.appFrameBase = frameBase();
+                    const scale = window.appFrameBase * window.appAutoScale();
                     if (window.appApplyZoom) window.appApplyZoom();
                     const zoomed = Math.abs(scale - 1) > 0.001;
 

@@ -49,7 +49,6 @@
         'Panel General' => 'panel-movil',
         'Reloj Checador' => 'cronometro-movil',
         'Cronómetro' => 'cronometro-movil',
-        'Supervisión de Horas' => 'ecualizador',
         'Manager Control' => 'panel-movil',
         'Gráficos Generales' => 'ecualizador',
         'Gestión de Respaldos' => 'carpeta-codificacion',
@@ -82,16 +81,21 @@
     $isTimeAdmin = ($canActivities || $canClock || $canProductivity || $canSupervision) && $canSupervision;
 
     $monitoring = [];
+    if ($isTimeAdmin) {
+        // El cronómetro del equipo va primero; lleva su propia animación para no repetir la del Reloj Checador
+        $illustrations['Cronómetro'] = 'ecualizador';
+        $monitoring[] = ['Cronómetro', 'Prepara informes de horas y consulta quién está trabajando.', route('time.admin.dashboard'), 'eye'];
+    }
     if ($isTimeAdmin || $canClock) {
         $monitoring[] = ['Reloj Checador', 'Registra tu entrada, salida y descansos.', $isTimeAdmin ? route('time.admin.attendance') : route('time.attendance'), 'clock'];
     }
-    if ($isTimeAdmin) {
-        $monitoring[] = ['Supervisión de Horas', 'Consulta y corrige la asistencia del equipo.', route('time.admin.dashboard'), 'eye'];
+    if (Gate::allows('view-legacy-managercontrol')) {
+        $monitoring[] = ['Manager Control', 'Administra las horas registradas del equipo.', route('testing.managercontrol.index'), 'report'];
     }
     if (! $isTimeAdmin && $canActivities) {
         $monitoring[] = ['Cronómetro', 'Registra tus actividades y el tiempo de cada una.', route('time.index'), 'check'];
     }
-    if (Gate::allows('view-legacy-own-hours')) {
+    if (Gate::allows('view-legacy-own-hours') && ! $user->isAdmin()) {
         $monitoring[] = ['Manager Control', 'Consulta tus horas registradas.', route('testing.own-hours.index'), 'report'];
     }
     if ($isTimeAdmin || $canProductivity) {
@@ -99,9 +103,6 @@
     }
     if (Gate::allows('access-system-backups')) {
         $monitoring[] = ['Gestión de Respaldos', 'Sube, consulta y exporta respaldos.', route('activity-backups.index'), 'database'];
-    }
-    if (Gate::allows('view-legacy-managercontrol')) {
-        $monitoring[] = ['Manager Control', 'Administra las horas registradas del equipo.', route('testing.managercontrol.index'), 'report'];
     }
     if ($monitoring !== []) {
         $sections['Monitoreo'] = $monitoring;
@@ -296,7 +297,7 @@
             [data-home] .home-tcard-visual video.is-ready { opacity: 1; }
             [data-home] .home-tcard.is-lifted { scale: 1.03; box-shadow: 0 0 30px rgba(15, 23, 42, .18); }
             html.module-dark-theme [data-home] .home-tcard.is-lifted { box-shadow: 0 0 30px rgba(0, 0, 0, .7); }
-            [data-home] .home-tcard-visual { flex: none !important; height: 150px; padding: 0 !important; border-radius: 12px; background: transparent; }
+            [data-home] .home-tcard-visual { flex: none !important; height: 185px;padding: 0 !important; border-radius: 12px; background: transparent; }
             /* Mismo diseño al pasar el puntero que en Panel General: tarjetas y renglones solo cambian el fondo a gris claro
                (del mismo tono que el borde); el borde no se marca, no hay sombra y nada se mueve ni se aclara */
             [data-panel][data-home] { --home-hover: #f1f1f4; }
