@@ -91,24 +91,65 @@ class TimeReportExportTest extends TestCase
             ->assertSet('reportedCollaboratorIds', [$aux->id])
             ->assertSet('showResultExamples', true)
             ->assertSet('groupReportIsCurrent', true)
-            ->assertSee('Supervisión de Horas')
-            ->assertSee('supervision-monochrome', false)
-            ->assertSee('Informe general')
-            ->assertSee('Actividad en línea')
-            ->assertSee('Resultado del reporte')
-            ->assertSeeInOrder(['Periodo del informe', 'Desde', 'Hasta', 'Generar informe'])
-            ->assertSee('Último reporte realizado:')
-            ->assertSee('Descargar PDF')
-            ->assertSee('Imprimir')
-            ->assertSee('Buscar colaborador, ID o área...')
-            ->assertSee('data-voice-search', false)
-            ->assertSee('data-edit-collaborator-placeholder', false)
-            ->assertSee('Edición disponible próximamente')
-            ->assertSeeInOrder(['data-area-name', 'data-area-checkbox'], false)
-            ->assertSee('font-size: 15px !important', false)
-            ->assertSee('supervision-hours-scale', false)
-            ->assertDontSee('Jefe directo...')
-            ->assertDontSee('Filtrar por:');
+            ->assertSee('Cronómetro')
+            ->assertDontSee('Supervisión de Horas')
+            ->assertSeeInOrder(['Preparar informe', 'Ver resultados', 'Actividades en línea', 'Historial de cambios'])
+            ->assertSeeInOrder(['Periodo', 'Desde', 'Hasta', 'Generar informe', 'Último reporte'])
+            ->assertSee('Buscar persona, ID o área...')
+            ->assertSee('data-attendance-admin', false)
+            ->assertSee('Descargar guía PDF');
+    }
+
+    public function test_cronometro_opens_each_tab_and_warns_when_nobody_is_selected(): void
+    {
+        ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+
+        Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
+            ->call('showResultsSection', [])
+            ->assertSet('reportSection', 'prepare')
+            ->assertHasErrors('selectedCollaboratorIds')
+            ->assertSee('Selecciona al menos un colaborador para generar el informe.')
+            ->call('showResultsSection', [$aux->id])
+            ->assertSet('reportSection', 'results')
+            ->assertHasNoErrors()
+            ->call('showOnlineSection')
+            ->assertSet('reportSection', 'online')
+            ->assertSeeLivewire(\App\Livewire\TimeControl\Admin\ActiveTimers::class)
+            ->call('showHistorySection')
+            ->assertSet('reportSection', 'history')
+            ->assertSet('changeHistoryIsExample', true)
+            ->assertSee('Vista de ejemplo.')
+            ->assertSee('Historial filtrado')
+            ->call('exportFilteredChangeHistory', [0, 2])
+            ->assertFileDownloaded('historial-cronometro_'.now('America/Mexico_City')->toDateString().'.pdf');
+
+        $this->actingAs($admin)->get(route('time.admin.online'))
+            ->assertRedirect(route('time.admin.dashboard', ['section' => 'online']));
+    }
+
+    public function test_a_schedule_correction_appears_in_the_change_history(): void
+    {
+        ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+        $today = now()->toDateString();
+        $entry = TimeEntry::with('intervals')->where('user_id', $aux->id)->firstOrFail();
+        $end = $entry->intervals->first()->ended_at->copy()->addMinutes(5)->format('H:i:s');
+
+        Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
+            ->call('generateGroupReport', [$aux->id], $today, $today)
+            ->call('openActivityEditModal', $entry->id)
+            ->set('activityEndTime', $end)
+            ->set('activityCorrectionComment', 'Olvidó detener el cronómetro.')
+            ->call('saveActivityTimes')
+            ->assertHasNoErrors()
+            ->call('showHistorySection')
+            ->assertSet('changeHistoryIsExample', false)
+            ->assertSet('changeHistory.0.comment', 'Olvidó detener el cronómetro.')
+            ->assertSet('changeHistory.0.kinds', ['end'])
+            ->assertSet('changeHistory.0.duration_after', '01:05:00')
+            ->assertSee('Olvidó detener el cronómetro.')
+            ->assertSee('Modificado por:')
+            ->call('exportChangeHistory', 'u'.$aux->id)
+            ->assertFileDownloaded('historial-cronometro_'.now('America/Mexico_City')->toDateString().'.pdf');
     }
 
     public function test_admin_results_show_accounting_examples_until_a_real_report_is_generated(): void
@@ -123,10 +164,8 @@ class TimeReportExportTest extends TestCase
             ->assertSee('Registro de pólizas')
             ->assertSee('Cierre contable mensual')
             ->assertSee('6 actividades')
-            ->assertSee('TOTAL')
-            ->assertSee('Referencia de estados')
-            ->assertSee('Ajuste individual')
-            ->assertSee('data-results-status-reference', false)
+            ->assertSee('Total')
+            ->assertSee('Vista de ejemplo.')
             ->call('generateGroupReport')
             ->assertSet('showResultExamples', false)
             ->assertDontSee('Vista de ejemplo · Contabilidad');
@@ -359,7 +398,7 @@ class TimeReportExportTest extends TestCase
             ->call('generateGroupReport')
             ->assertSet('reportSection', 'results')
             ->assertSet('activeResultUserId', $aux->id)
-            ->assertSeeInOrder(['Colaboradores', 'Detalle de actividades'])
+            ->assertSeeInOrder(['Personas del informe', 'Detalle de actividades'])
             ->assertSee('Tiempo efectivo:')
             ->assertSee('Reporte individual')
             ->assertSee('Reporte grupal')

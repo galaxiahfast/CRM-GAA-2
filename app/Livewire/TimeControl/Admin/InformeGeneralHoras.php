@@ -4,7 +4,10 @@ namespace App\Livewire\TimeControl\Admin;
 
 use App\Models\User;
 use App\Models\TimeEntry;
+use App\Models\TimeEntryAudit;
+use App\Services\Reports\ReportData;
 use App\Services\Reports\ReportExportManager;
+use App\Services\Reports\ReportSection;
 use App\Services\TimeControl\TimeReportService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
@@ -26,8 +29,20 @@ class InformeGeneralHoras extends Component
     /** Estado aislado del nuevo informe consolidado. */
     public string $activeReportTab = 'group';
 
-    /** Sección visible del flujo de supervisión. */
+    /** Pestaña visible: prepare (preparar), results (resultados), online (en línea) o history (historial). */
     public string $reportSection = 'prepare';
+
+    private const SECTIONS = ['prepare', 'results', 'online', 'history'];
+
+    /** @var list<array<string, mixed>> Correcciones de horario, de la más reciente a la más antigua. */
+    public array $changeHistory = [];
+
+    public bool $changeHistoryLoaded = false;
+
+    public bool $changeHistoryIsExample = false;
+
+    /** Cambia en cada intento fallido para que el aviso vuelva a aparecer aunque el texto sea el mismo. */
+    public int $errorToastVersion = 0;
 
     /** @var list<int> */
     public array $selectedCollaboratorIds = [];
@@ -81,10 +96,12 @@ class InformeGeneralHoras extends Component
         $this->from = Carbon::now($this->moduleTimezone())->subDays(15)->toDateString();
         $this->to = $this->localToday();
         $this->activeReportTab = 'group';
-        $this->reportSection = request()->query('section') === 'results' ? 'results' : 'prepare';
+        $section = (string) request()->query('section', 'prepare');
+        $this->reportSection = in_array($section, self::SECTIONS, true) ? $section : 'prepare';
         $this->groupCollaboratorDirectory = $this->groupCollaborators()->map(fn (User $user) => [
             'id' => $user->id,
             'name' => trim($user->name.' '.($user->last_name ?? '')),
+            'avatar' => $user->avatarUrl(),
             'employee_id' => $user->employee_id,
             'area_id' => $user->activeOrganizationalProfile?->physical_area_id,
             'area_name' => $user->activeOrganizationalProfile?->physicalArea?->name ?? 'Sin área asignada',
@@ -96,27 +113,21 @@ class InformeGeneralHoras extends Component
             ])->values()->all(),
         ])->all();
 
-        $directory = collect($this->groupCollaboratorDirectory);
-        $defaultCollaborators = $directory
-            ->filter(fn (array $user) => mb_strtolower((string) $user['area_name']) === 'contabilidad')
-            ->take(3)
-            ->values();
+        // Entra marcada la primera persona de la lista (como en el Reloj Checador); se puede quitar
+        $first = collect($this->groupCollaboratorDirectory)->first();
 
-        if ($defaultCollaborators->isEmpty()) {
-            $defaultCollaborator = $directory->first(
-                fn (array $user) => str_contains(mb_strtolower($user['name']), 'armando')
-            ) ?? $directory->first();
-            $defaultCollaborators = $defaultCollaborator === null ? collect() : collect([$defaultCollaborator]);
-        }
-
-        if ($defaultCollaborators->isNotEmpty()) {
-            $defaultIds = $defaultCollaborators->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if ($first !== null) {
+            $defaultIds = [(int) $first['id']];
             $this->selectedCollaboratorIds = $defaultIds;
             $this->reportedCollaboratorIds = $defaultIds;
             $this->activeResultUserId = $defaultIds[0];
             $this->groupReportIsCurrent = true;
             $this->groupReportVersion = 1;
             $this->lastReportGeneratedAt = Carbon::now($this->moduleTimezone())->format('d/m/Y H:i');
+        }
+
+        if ($this->reportSection === 'history') {
+            $this->loadChangeHistory();
         }
     }
 
@@ -146,9 +157,64 @@ class InformeGeneralHoras extends Component
         $this->reportSection = 'prepare';
     }
 
-    public function showResultsSection(): void
+    /**
+     * Abre «Ver resultados». Si llega la selección de la pantalla y ya no coincide con el último informe,
+     * se genera de nuevo (sin nadie marcado se queda donde está y avisa).
+     *
+     * @param  list<int|string>|null  $collaboratorIds
+     */
+    public function showResultsSection(?array $collaboratorIds = null): void
     {
+        if ($collaboratorIds !== null) {
+            $wanted = collect($collaboratorIds)->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+            $reported = collect($this->reportedCollaboratorIds)->map(fn ($id) => (int) $id)->sort()->values()->all();
+
+            if (! $this->groupReportIsCurrent || $wanted === [] || $wanted !== $reported) {
+                $this->generateGroupReport($collaboratorIds);
+
+                return;
+            }
+        }
+
         $this->reportSection = 'results';
+    }
+
+    public function showOnlineSection(): void
+    {
+        $this->reportSection = 'online';
+    }
+
+    public function showHistorySection(): void
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+
+        $this->loadChangeHistory();
+        $this->reportSection = 'history';
+    }
+
+    public function exportChangeHistory(ReportExportManager $exporter, ?string $person = null): StreamedResponse
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+
+        $this->loadChangeHistory();
+        $changes = $person === null
+            ? $this->changeHistory
+            : array_values(array_filter($this->changeHistory, fn (array $change): bool => $change['person'] === $person));
+
+        return $this->downloadChanges($exporter, $changes);
+    }
+
+    /** Descarga solo los cambios que la tabla muestra con la persona, el filtro y la búsqueda actuales (por su posición). */
+    public function exportFilteredChangeHistory(ReportExportManager $exporter, array $indexes = []): StreamedResponse
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+
+        $this->loadChangeHistory();
+
+        return $this->downloadChanges($exporter, array_values(array_intersect_key(
+            $this->changeHistory,
+            array_flip(array_filter($indexes, 'is_int')),
+        )));
     }
 
     public function selectResultUser(int $userId): void
@@ -197,11 +263,18 @@ class InformeGeneralHoras extends Component
 
         $this->groupReportIsCurrent = false;
         $this->reportedCollaboratorIds = [];
-        $this->resetErrorBag('selectedCollaboratorIds');
+        $this->resetErrorBag();
+        $this->errorToastVersion++;
 
         $this->validate([
             'from' => ['required', 'date'],
-            'to' => ['required', 'date'],
+            'to' => ['required', 'date', 'after_or_equal:from'],
+        ], [
+            'from.required' => 'Elige la fecha «Desde» del informe.',
+            'from.date' => 'La fecha «Desde» no es válida.',
+            'to.required' => 'Elige la fecha «Hasta» del informe.',
+            'to.date' => 'La fecha «Hasta» no es válida.',
+            'to.after_or_equal' => 'La fecha «Hasta» no puede ser anterior a «Desde».',
         ]);
 
         $this->reportedCollaboratorIds = array_values(array_unique(array_map('intval', $this->selectedCollaboratorIds)));
@@ -330,6 +403,9 @@ class InformeGeneralHoras extends Component
     {
         abort_unless(Gate::allows('correct-time-tracking'), 403);
 
+        $this->resetErrorBag();
+        $this->errorToastVersion++;
+
         $entry = $this->editableReportedEntry($entryId);
         $intervals = $entry->intervals->sortBy('started_at')->values();
         $first = $intervals->first();
@@ -369,10 +445,14 @@ class InformeGeneralHoras extends Component
             'activityStartTime' => ['required', 'date_format:H:i:s'],
             'activityEndTime' => ['required', 'date_format:H:i:s'],
             'activityCorrectionComment' => ['required', 'string', 'min:5', 'max:500'],
-        ], [], [
-            'activityStartTime' => 'hora de inicio',
-            'activityEndTime' => 'hora de fin',
-            'activityCorrectionComment' => 'comentario o motivo de la corrección',
+        ], [
+            'activityStartTime.required' => 'Escribe la hora de inicio.',
+            'activityStartTime.date_format' => 'La hora de inicio debe incluir horas, minutos y segundos.',
+            'activityEndTime.required' => 'Escribe la hora de fin.',
+            'activityEndTime.date_format' => 'La hora de fin debe incluir horas, minutos y segundos.',
+            'activityCorrectionComment.required' => 'Escribe el motivo de la corrección.',
+            'activityCorrectionComment.min' => 'El motivo debe tener al menos 5 caracteres.',
+            'activityCorrectionComment.max' => 'El motivo no puede pasar de 500 caracteres.',
         ]);
 
         $entry = $this->editableReportedEntry((int) $this->editingActivityId);
@@ -426,7 +506,10 @@ class InformeGeneralHoras extends Component
         }
 
         $this->closeActivityEditModal();
-        session()->flash('success', 'La actividad se actualizó y las horas efectivas fueron recalculadas.');
+        $this->changeHistoryLoaded = false;
+        $message = 'La actividad se actualizó y las horas efectivas fueron recalculadas.';
+        session()->flash('success', $message);
+        $this->dispatch('notify', message: $message);
     }
 
     public function export(string $format, TimeReportService $reports, ReportExportManager $exporter): StreamedResponse
@@ -498,21 +581,18 @@ class InformeGeneralHoras extends Component
         $groupUsers = $this->groupDirectory();
         $selectedGroupUsers = $this->selectedGroupDirectory();
         $reportedGroupUsers = $this->reportedGroupDirectory();
-        $groupData = $this->groupReportIsCurrent && $reportedGroupUsers->isNotEmpty()
-            ? $reports->adminSupervisionForUsers($reportedGroupUsers->pluck('id')->all(), $this->from, $this->to, $reportedGroupUsers)
-            : [
-                'entries' => collect(), 'total' => 0, 'byCollaborator' => collect(), 'byCustomer' => collect(),
-                'byPosition' => collect(), 'byArea' => collect(), 'autoClosedCount' => 0,
-            ];
         $activeResultUser = $reportedGroupUsers->firstWhere('id', $this->activeResultUserId)
             ?? $reportedGroupUsers->first();
-        $activeResultData = $this->groupReportIsCurrent && $activeResultUser
+        // Las actividades solo se consultan en «Ver resultados»: en las demás pestañas no se ven
+        $showsResults = $this->reportSection === 'results';
+        $activeResultData = $showsResults && $this->groupReportIsCurrent && $activeResultUser
             ? $reports->adminSupervisionForUsers([(int) $activeResultUser['id']], $this->from, $this->to)
             : ['entries' => collect(), 'total' => 0, 'autoClosedCount' => 0];
-        $activeResultActivityDetail = $activeResultUser
+        $activeResultActivityDetail = $showsResults && $activeResultUser
             ? $reports->activityDetailByDay($activeResultData['entries'], false, true)
             : ['columns' => [], 'groups' => []];
-        $resultIsExample = $this->showResultExamples
+        $resultIsExample = $showsResults
+            && $this->showResultExamples
             && $activeResultUser
             && mb_strtolower((string) ($activeResultUser['area_name'] ?? '')) === 'contabilidad'
             && $activeResultActivityDetail['groups'] === [];
@@ -530,13 +610,159 @@ class InformeGeneralHoras extends Component
             'groupUsers' => $groupUsers,
             'selectedGroupUsers' => $selectedGroupUsers,
             'reportedGroupUsers' => $reportedGroupUsers,
-            'groupData' => $groupData,
             'activeResultUser' => $activeResultUser,
             'activeResultData' => $activeResultData,
             'activeResultActivityDetail' => $activeResultActivityDetail,
             'activeResultActivityCount' => $activeResultActivityCount,
             'resultIsExample' => $resultIsExample,
         ])->layout('layouts.app');
+    }
+
+    /** Lee las correcciones de horario guardadas; sin ninguna, muestra una vista de ejemplo. */
+    private function loadChangeHistory(): void
+    {
+        if ($this->changeHistoryLoaded) {
+            return;
+        }
+
+        $audits = TimeEntryAudit::query()
+            ->with(['admin', 'timeEntry.user', 'timeEntry.subService:id,sub_service', 'timeEntry.customer:id,name'])
+            ->latest('created_at')
+            ->latest('id')
+            ->get();
+
+        $this->changeHistory = $audits->map(function (TimeEntryAudit $audit): array {
+            $entry = $audit->timeEntry;
+            $user = $entry?->user;
+            $old = (array) $audit->old_values;
+            $new = (array) $audit->new_values;
+
+            return $this->changeRecord([
+                'is_example' => false,
+                'person' => 'u'.(int) $user?->id,
+                'employee_name' => $user ? trim($user->name.' '.$user->last_name) : 'Colaborador no disponible',
+                'employee_id' => (string) ($user?->employee_id ?? ''),
+                'employee_photo' => $user ? $user->avatarUrl() : '',
+                'date' => $entry?->entry_date ? Carbon::parse($entry->entry_date)->format('d/m/Y') : 'Día no disponible',
+                'activity' => $entry?->subService?->sub_service ?? 'Actividad no disponible',
+                'customer' => $entry?->customer?->name ?? 'Sin cliente asignado',
+                'changed_at' => $audit->created_at?->copy()->timezone($this->moduleTimezone())->format('d/m/Y H:i') ?? 'Fecha no disponible',
+                'admin_name' => $audit->admin ? trim($audit->admin->name.' '.$audit->admin->last_name) : 'Administrador',
+                'comment' => (string) $audit->reason,
+            ], (array) ($old['intervals'] ?? []), (array) ($new['intervals'] ?? []),
+                (int) ($old['total_duration_seconds'] ?? 0), (int) ($new['total_duration_seconds'] ?? 0));
+        })->values()->all();
+
+        $this->changeHistoryIsExample = $this->changeHistory === [];
+
+        if ($this->changeHistoryIsExample) {
+            $this->changeHistory = $this->exampleChangeHistory();
+        }
+
+        $this->changeHistoryLoaded = true;
+    }
+
+    /** Completa un cambio con los horarios de antes y de después y con lo que se modificó (para el filtro). */
+    private function changeRecord(array $change, array $oldIntervals, array $newIntervals, int $oldSeconds, int $newSeconds): array
+    {
+        $time = fn ($value): string => filled($value) ? Carbon::parse($value)->format('H:i:s') : '—';
+        $lines = fn (array $intervals): array => array_values(array_map(
+            fn (array $interval): string => $time($interval['started_at'] ?? null).' – '.$time($interval['ended_at'] ?? null),
+            $intervals,
+        ));
+        $duration = fn (int $seconds): string => sprintf('%02d:%02d:%02d', intdiv(max(0, $seconds), 3600), intdiv(max(0, $seconds) % 3600, 60), max(0, $seconds) % 60);
+        $start = fn (array $intervals) => collect($intervals)->pluck('started_at')->filter()->min();
+        $end = fn (array $intervals) => collect($intervals)->pluck('ended_at')->filter()->max();
+
+        // En la tabla va solo de la primera hora de inicio a la última de fin; el PDF lleva todos los intervalos
+        $range = fn (array $intervals): string => $intervals === [] ? 'Sin horario' : $time($start($intervals)).' – '.$time($end($intervals));
+
+        return $change + [
+            'range_before' => $range($oldIntervals),
+            'range_after' => $range($newIntervals),
+            'intervals_before' => $lines($oldIntervals),
+            'intervals_after' => $lines($newIntervals),
+            'duration_before' => $duration($oldSeconds),
+            'duration_after' => $duration($newSeconds),
+            'kinds' => array_values(array_filter([
+                $start($oldIntervals) !== $start($newIntervals) ? 'start' : null,
+                $end($oldIntervals) !== $end($newIntervals) ? 'end' : null,
+            ])),
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function exampleChangeHistory(): array
+    {
+        $comments = [
+            'Olvidó detener el cronómetro al salir a comer.',
+            'Inició la actividad antes de encender el cronómetro.',
+            'Se ajustó la hora de cierre autorizada.',
+            'El equipo se apagó y la actividad quedó abierta.',
+            'Se corrigió la hora de inicio de la actividad.',
+            'Se validó la corrección solicitada por el área.',
+        ];
+        $activities = ['Conciliación bancaria', 'Registro de pólizas', 'Revisión de facturas', 'Cálculo de impuestos'];
+        $now = Carbon::now($this->moduleTimezone());
+        $directory = $this->groupDirectory()->take(8)->values();
+
+        if ($directory->isEmpty()) {
+            return [];
+        }
+
+        return collect($comments)->map(function (string $comment, int $index) use ($directory, $activities, $now): array {
+            $person = $directory[$index % $directory->count()];
+            $day = $now->copy()->subDays($index + 1);
+            $at = fn (string $hour): string => $day->toDateString().' '.$hour;
+            $movesStart = $index % 3 !== 0;
+            $movesEnd = $index % 3 !== 1;
+            $old = [['started_at' => $at('09:00:00'), 'ended_at' => $at('11:00:00')]];
+            $new = [['started_at' => $at($movesStart ? '08:45:00' : '09:00:00'), 'ended_at' => $at($movesEnd ? '11:30:00' : '11:00:00')]];
+
+            return $this->changeRecord([
+                'is_example' => true,
+                'person' => 'u'.(int) $person['id'],
+                'employee_name' => $person['name'],
+                'employee_id' => (string) ($person['employee_id'] ?? ''),
+                'employee_photo' => (string) ($person['avatar'] ?? ''),
+                'date' => $day->format('d/m/Y'),
+                'activity' => $activities[$index % count($activities)],
+                'customer' => 'Cliente de ejemplo',
+                'changed_at' => $day->copy()->setTime(17, 10 + $index)->format('d/m/Y H:i'),
+                'admin_name' => 'Administrador',
+                'comment' => $comment,
+            ], $old, $new, 7200, 7200 + ($movesStart ? 900 : 0) + ($movesEnd ? 1800 : 0));
+        })->all();
+    }
+
+    /** @param list<array<string, mixed>> $changes */
+    private function downloadChanges(ReportExportManager $exporter, array $changes): StreamedResponse
+    {
+        abort_unless($changes !== [], 422);
+
+        $example = $this->changeHistoryIsExample ? ' (ejemplo)' : '';
+        $rows = array_map(fn (array $change): array => [
+            $change['employee_name'],
+            $change['date'],
+            $change['activity'].' · '.$change['customer'],
+            implode(' | ', $change['intervals_after']).' ('.$change['duration_after'].')',
+            implode(' | ', $change['intervals_before']).' ('.$change['duration_before'].')',
+            $change['comment'],
+            $change['admin_name'].' · '.$change['changed_at'],
+        ], $changes);
+
+        $this->skipRender();
+
+        return $exporter->download('pdf', new ReportData(
+            title: 'Historial de cambios del cronómetro'.$example,
+            filenameBase: 'historial-cronometro_'.$this->localToday(),
+            meta: ['Cambios incluidos' => (string) count($rows)],
+            sections: [new ReportSection(
+                'Correcciones de horario',
+                ['Persona', 'Jornada', 'Actividad y cliente', 'Horario nuevo', 'Horario anterior', 'Motivo', 'Modificado por'],
+                $rows,
+            )],
+        ));
     }
 
     /** @return array{columns:list<string>, groups:list<array<string, mixed>>} */
@@ -582,7 +808,8 @@ class InformeGeneralHoras extends Component
                 'superiors:id,name,last_name',
             ])
             ->orderBy('name')
-            ->get(['id', 'name', 'last_name']);
+            ->orderBy('last_name')
+            ->get();
     }
 
     /** @return Collection<int, array{id:int, name:string}> */

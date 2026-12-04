@@ -23,7 +23,7 @@ class TrackUserPresence
         'customers.' => 'Clientes',
         'time.admin.attendance' => 'Reloj Checador',
         'time.attendance' => 'Reloj Checador',
-        'time.admin.' => 'Supervisión de Horas',
+        'time.admin.' => 'Cronómetro',
         'time.dashboard' => 'Gráficos Generales',
         'time.reports' => 'Mi productividad',
         'time.' => 'Cronómetro',

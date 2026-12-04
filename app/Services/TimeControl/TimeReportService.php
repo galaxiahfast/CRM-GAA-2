@@ -216,7 +216,7 @@ class TimeReportService
         $detail = $this->activityDetailByDay($data['entries'], $includeCollaborator);
 
         return new ReportData(
-            title: 'Supervisión de horas',
+            title: 'Cronómetro',
             filenameBase: 'supervision-horas_'.($user ? 'usuario-'.$user->id : 'todos').'_'.$from.'_'.$to,
             meta: [
                 'Colaborador' => $user ? trim($user->name.' '.($user->last_name ?? '')) : 'Todos los colaboradores',

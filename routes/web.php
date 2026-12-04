@@ -29,7 +29,6 @@ use App\Livewire\Support\EquipmentDeliveryNotes;
 use App\Livewire\Support\QuestionsBot;
 use App\Livewire\Support\ServerBackupReports;
 use App\Livewire\Support\TicketChat;
-use App\Livewire\TimeControl\Admin\ActiveTimers;
 use App\Livewire\TimeControl\Admin\AttendanceManagement;
 use App\Livewire\TimeControl\Admin\InformeGeneralHoras;
 // Componentes Remotos (Control de Horas Complejo)
@@ -258,7 +257,8 @@ Route::middleware([
         Route::get('/time/admin/attendance', AttendanceManagement::class)->name('time.admin.attendance');
     });
 
-    Route::get('/time/admin/online', ActiveTimers::class)
+    // «Actividades en línea» es una pestaña del Cronómetro; la dirección anterior lleva a ella.
+    Route::get('/time/admin/online', fn () => redirect()->route('time.admin.dashboard', ['section' => 'online']))
         ->middleware('access.permission:time-control.supervision.view')
         ->name('time.admin.online');
 
