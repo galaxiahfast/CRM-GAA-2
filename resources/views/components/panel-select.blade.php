@@ -13,6 +13,9 @@
     'rows' => 5,
     // El indicador de scroll solo se ve con el puntero encima (por defecto, en las listas flotantes de los formularios).
     'hoverScroll' => false,
+    // Lo elegido en negritas con el azul del encabezado, sin cursor mientras no se escribe, se cierra al presionar fuera
+    // y la lista crece solo hasta las filas indicadas en «rows».
+    'marked' => false,
 ])
 
 @php
@@ -120,8 +123,13 @@
         }
     }"
     @click.outside="if (! $event.target.closest('[data-panel-select-list]')) open = false"
+    @if ($marked)
+        {{-- Se cierra en cuanto se presiona en cualquier otra parte, aunque ese clic no llegue a completarse o alguien lo detenga --}}
+        @pointerdown.document.capture="if (open && ! $root.contains($event.target) && $event.target.closest('[data-panel-select-list]')?.getAttribute('data-panel-select-list') !== uid) { open = false; if ($root.contains(document.activeElement)) document.activeElement.blur(); }"
+        @keydown.tab="open = false"
+    @endif
     @keydown.escape.window="open = false"
-    {{ $attributes->class(['relative']) }}
+    {{ $attributes->class(['relative', 'is-marked-select' => $marked]) }}
 >
     @if ($searchable)
         <div class="panel-field flex w-full items-center gap-[10px] rounded-xl border px-[20px] py-[15px]">
@@ -155,7 +163,7 @@
     <div x-cloak x-show="open" class="panel-surface panel-border absolute left-0 top-full z-40 mt-[10px] w-full overflow-hidden rounded-xl border" role="listbox">
     @endif
         <div @if ($floating || $hoverScroll) data-scroll-on-hover @endif x-data="backupOverlayScroll()" x-effect="open; q; $nextTick(() => update())" class="relative">
-            <div x-ref="scroller" @scroll="update()" @mouseenter="update()" @scroll.debounce.150ms="(() => { if (! $el.hasAttribute('data-row-step')) return; const rows = [...$el.querySelectorAll('.panel-option')]; if (! rows.length) return; const height = rows[0].offsetHeight; const max = $el.scrollHeight - $el.clientHeight; if ($el.scrollTop <= 2 || max - $el.scrollTop <= 2) return; const target = Math.min(max, Math.round($el.scrollTop / height) * height); if (Math.abs(target - $el.scrollTop) > 2) $el.scrollTo({ top: target, behavior: 'smooth' }); })()" :data-row-step="@js($searchable ? '.panel-option' : null)" :style="@js($searchable ? 'height: '.($rows * 80).'px;' : 'max-height: 275px;')" class="panel-scroll relative overflow-y-auto overscroll-contain">
+            <div x-ref="scroller" @scroll="update()" @mouseenter="update()" @scroll.debounce.150ms="(() => { if (! $el.hasAttribute('data-row-step')) return; const rows = [...$el.querySelectorAll('.panel-option')]; if (! rows.length) return; const height = rows[0].offsetHeight; const max = $el.scrollHeight - $el.clientHeight; if ($el.scrollTop <= 2 || max - $el.scrollTop <= 2) return; const target = Math.min(max, Math.round($el.scrollTop / height) * height); if (Math.abs(target - $el.scrollTop) > 2) $el.scrollTo({ top: target, behavior: 'smooth' }); })()" :data-row-step="@js($searchable ? '.panel-option' : null)" :style="@js($searchable ? ($marked ? 'max-height: ' : 'height: ').($rows * 80).'px;' : 'max-height: 275px;')" class="panel-scroll relative overflow-y-auto overscroll-contain {{ $marked ? 'is-marked-list' : '' }}">
                 <template x-for="(option, index) in shown" :key="option.value">
                     @if ($searchable)
                     <button type="button" role="option" :aria-selected="String(option.value) === String(value)" :data-active="active === index" :class="{ 'is-active': active === index }" @mouseenter="active = index" @click="pick(option)"
@@ -173,6 +181,16 @@
                 <p x-show="shown.length === 0" x-cloak class="p-[20px] leading-none">Sin resultados</p>
             </div>
             <span x-show="visible" x-cloak class="panel-scroll-thumb" style="right: 5px;" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+            @if ($marked)
+                @once
+                    <style>
+                        /* Lo elegido en negritas y con el azul del encabezado */
+                        .is-marked-list .panel-option[aria-selected="true"], .is-marked-list .panel-option[aria-selected="true"] span { color: var(--panel-accent, #1a3a6b) !important; font-weight: 600 !important; }
+                        /* El cursor solo parpadea mientras se escribe para buscar */
+                        .is-marked-select input:placeholder-shown, .is-marked-select input[aria-expanded="false"] { caret-color: transparent; cursor: pointer; }
+                    </style>
+                @endonce
+            @endif
         </div>
     </div>
     @if ($floating)</template>@endif
