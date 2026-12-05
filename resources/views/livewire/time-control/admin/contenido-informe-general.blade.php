@@ -54,22 +54,111 @@
         [data-crono-admin] .crono-edit-btn { display: inline-grid; box-sizing: border-box; height: 47px; width: 47px; place-items: center; padding: 15px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); transition: background-color 150ms ease, opacity 150ms ease; }
         [data-crono-admin] .crono-edit-btn:hover:not(:disabled) { background: var(--panel-hover); }
         [data-crono-admin] .crono-edit-btn:disabled { cursor: not-allowed; opacity: .4; }
-        /* Panel para corregir el horario: campos y botones de 47px (15px arriba y abajo, 20px a los lados), esquinas de 18px */
-        #crono-edit-modal { color: var(--panel-text, #000); background: var(--panel-surface, #fff); font-size: 15px; }
-        #crono-edit-modal :is(h2, p, label, span) { margin: 0; font-size: 15px; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
-        #crono-edit-modal h2 { font-weight: 600; }
-        #crono-edit-modal .crono-muted { color: color-mix(in srgb, var(--panel-text, #000) 58%, transparent); }
-        #crono-edit-modal .crono-error { color: #b91c1c; }
-        #crono-edit-modal :is(input, textarea) { width: 100%; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 18px; background: var(--panel-surface, #fff); color: inherit; font-size: 15px; box-shadow: none; }
-        #crono-edit-modal :is(input, textarea):focus { outline: none; border-color: var(--panel-border, #a1a1aa); box-shadow: none; }
-        #crono-edit-modal input { box-sizing: border-box; height: 47px; padding: 15px 20px; line-height: 15px; }
-        #crono-edit-modal textarea { min-height: 110px; padding: 15px 20px; line-height: 20px; resize: none; }
-        #crono-edit-modal .crono-btn { display: inline-flex; box-sizing: border-box; height: 47px; align-items: center; justify-content: center; padding: 15px 20px; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #000); font-size: 15px; line-height: 15px; transition: background-color 150ms ease, opacity 150ms ease; }
-        #crono-edit-modal .crono-btn:hover { background: var(--panel-hover, #f4f4f5); }
-        #crono-edit-modal .crono-btn.is-primary { border-color: var(--panel-text, #000); background: var(--panel-text, #000); color: var(--panel-surface, #fff); }
-        #crono-edit-modal .crono-btn.is-primary:hover { opacity: .85; }
-        #crono-edit-modal .crono-btn:disabled { cursor: wait; opacity: .5; }
-        #crono-edit-modal .crono-btn.is-square { width: 47px; padding: 15px; flex-shrink: 0; }
+        /* Globo de cada actividad: compacto, con 15px entre los datos */
+        .attn-marks-balloon.crono-balloon { pointer-events: none; } /* es solo informativo: no tapa el ratón y al pasar a otro renglón se quita */
+        .attn-marks-balloon.crono-balloon .crono-balloon-line { display: block; margin-block: -10px; line-height: 35px; overflow-wrap: anywhere; } /* 35px = renglón de 15px + 20px: aunque baje de renglón conserva los 20px */
+        /* Editar y eliminar, juntos en la misma celda */
+        [data-crono-admin] .crono-actions { display: inline-flex; gap: 20px; }
+        /* Todas las celdas con 20px por los cuatro lados; lo que se recorta es el contenido («…») */
+        [data-crono-admin] .attn-results-table :is(th, td) { box-sizing: border-box; padding: 20px !important; }
+        [data-crono-admin] .attn-results-table :is(thead, tbody, tfoot) tr { height: auto !important; }
+        [data-crono-admin] .attn-results-table td .crono-clip { max-width: 100%; }
+        /* Encabezado y pie del mismo alto que las filas, con sus títulos centrados */
+        [data-crono-admin] .attn-results-table :is(thead, tfoot) tr { height: 87px !important; }
+        [data-crono-admin] .attn-results-table.attn-history-table thead tr { height: 90px !important; }
+        [data-crono-admin] .attn-results-table :is(thead th, tfoot td) { text-align: center !important; vertical-align: middle; }
+        [data-crono-admin] .crono-edit-btn.is-delete { color: #b91c1c; }
+        [data-crono-admin] .crono-add { display: inline-flex; align-items: center; gap: 10px; }
+        /* Panel lateral de la persona: el mismo diseño que la ficha del Organigrama (encabezado y pestañas en gris,
+           contenido en blanco, campos de 47px, botones del pie de 160px y esquinas de 18px, sin líneas) */
+        .crono-drawer { animation: crono-fade 240ms ease both; }
+        #crono-person-modal { --crono-line: #a1a1aa; --crono-gray: color-mix(in srgb, var(--panel-text, #000) 8%, var(--panel-surface, #fff)); --crono-soft: color-mix(in srgb, var(--panel-text, #000) 58%, transparent); width: min(600px, 100vw); border: 1px solid var(--crono-line); border-right-width: 0; border-radius: 18px 0 0 18px; background: var(--crono-gray); color: var(--panel-text, #000); font-size: 15px; box-shadow: 0 0 30px rgba(15, 23, 42, .12); overflow: hidden; animation: crono-slide 420ms cubic-bezier(.16, 1, .3, 1) both; }
+        html.module-dark-theme #crono-person-modal { --crono-line: #52525b; }
+        @keyframes crono-fade { from { opacity: 0; } }
+        @keyframes crono-slide { from { transform: translate3d(100%, 0, 0); } }
+        @media (prefers-reduced-motion: reduce) { .crono-drawer, #crono-person-modal { animation: none; } }
+        #crono-person-modal :is(h2, h3, p, label) { margin: 0; font-size: 15px; font-weight: 400; line-height: 20px; }
+        #crono-person-modal :is(h2, h3) { font-weight: 600; }
+        #crono-person-modal .crono-muted, #crono-person-modal label { color: var(--crono-soft); }
+        #crono-person-modal .crono-error { color: #b91c1c; }
+        #crono-person-modal .crono-head { display: flex; flex-shrink: 0; align-items: center; gap: 20px; padding: 20px; }
+        #crono-person-modal .crono-head :is(h2, p) { overflow: clip; overflow-clip-margin: 4px; line-height: 15px; text-overflow: ellipsis; white-space: nowrap; }
+        #crono-person-modal .crono-avatar { height: 50px; width: 50px; flex-shrink: 0; border: 1px solid var(--crono-line); border-radius: 9999px; background: var(--panel-surface, #fff); object-fit: cover; }
+        #crono-person-modal .crono-close { display: grid; height: 50px; width: 50px; flex-shrink: 0; place-items: center; border: 1px solid var(--crono-line); border-radius: 18px; background: var(--panel-surface, #fff); font-size: 20px; line-height: 20px; transition: background-color 150ms ease; }
+        #crono-person-modal .crono-close:hover { background: var(--panel-hover, #f4f4f5); }
+        #crono-person-modal .crono-tabs { display: flex; flex-shrink: 0; align-items: flex-end; }
+        #crono-person-modal .crono-tab { width: 130px; padding: 15px 20px; border-radius: 20px 20px 0 0; font-size: 15px; line-height: 20px; white-space: nowrap; transition: background-color 220ms ease; }
+        #crono-person-modal .crono-tab:nth-child(1) { background: color-mix(in srgb, var(--panel-text, #000) 10%, var(--panel-surface, #fff)); }
+        #crono-person-modal .crono-tab:nth-child(2) { background: color-mix(in srgb, var(--panel-text, #000) 13%, var(--panel-surface, #fff)); }
+        #crono-person-modal .crono-tab:nth-child(3) { background: color-mix(in srgb, var(--panel-text, #000) 16%, var(--panel-surface, #fff)); }
+        #crono-person-modal .crono-tab:nth-child(4) { background: color-mix(in srgb, var(--panel-text, #000) 19%, var(--panel-surface, #fff)); }
+        #crono-person-modal .crono-tab:hover { background: color-mix(in srgb, var(--panel-text, #000) 20%, var(--panel-surface, #fff)); }
+        #crono-person-modal .crono-tab.is-on { background: var(--panel-surface, #fff); animation: crono-tab 220ms ease; }
+        @keyframes crono-tab { from { transform: translateY(5px); } }
+        #crono-person-modal .crono-sheet { display: flex; min-height: 0; flex: 1 1 0%; flex-direction: column; border-radius: 18px; background: var(--panel-surface, #fff); }
+        #crono-person-modal .crono-sheet.is-first { border-top-left-radius: 0; }
+        #crono-person-modal .crono-body { display: flex; min-height: 0; flex: 1 1 0%; flex-direction: column; gap: 20px; overflow-y: auto; margin-top: 20px; padding: 0 20px; overscroll-behavior: contain; }
+        /* Abajo, lo que sigue se desvanece suave en lugar de cortarse de golpe (solo mientras hay más por ver) */
+        @property --crono-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
+        #crono-person-modal .crono-body { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 var(--crono-fade)); mask-image: linear-gradient(to top, transparent 0, #000 var(--crono-fade)); transition: --crono-fade 200ms ease; }
+        #crono-person-modal .crono-body.has-more-down { --crono-fade: 40px; }
+        /* Corte parejo: al desplazar, arriba siempre empieza un campo completo (nunca queda uno a medias) */
+        #crono-person-modal .crono-body { position: relative; scroll-snap-type: y mandatory; }
+        #crono-person-modal .crono-body > *, #crono-person-modal .crono-body .crono-box { scroll-snap-align: start; }
+        /* Lo que falta para que también el final empiece parejo se lo queda el recuadro del motivo (o un respiro al final) */
+        #crono-person-modal .crono-body > .crono-field:last-child textarea { height: calc(110px + var(--even-extra, 0px)); }
+        #crono-person-modal .crono-body:not(:has(> .crono-field:last-child textarea))::after { content: ''; flex: 0 0 var(--even-extra, 0px); margin-top: -20px; }
+        /* Al llegar al final, el último texto queda a 20px de los botones (sin el aire de más de su renglón) */
+        #crono-person-modal .crono-body > .crono-field:last-child { overflow: clip; }
+        #crono-person-modal .app-time-trigger { border-color: var(--crono-line); }
+        /* Flechas a 20px: la de arriba del borde blanco; la de abajo de los botones (esos 20px ya los da el pie) */
+        #crono-person-modal .app-arrow.is-up { top: 20px; }
+        #crono-person-modal .app-arrow.is-down { bottom: 0; }
+        /* Con el panel abierto, la página de atrás no se desplaza ni muestra su barra */
+        html:has(.crono-drawer), html:has(.crono-drawer) body { overflow: hidden; }
+        #crono-person-modal .crono-body > * { flex-shrink: 0; }
+        #crono-person-modal .crono-field { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
+        #crono-person-modal :is(input:not([type="checkbox"]), textarea, .app-date-trigger, .panel-field) { box-sizing: border-box; width: 100%; min-height: 47px; border: 1px solid var(--crono-line); border-radius: 18px; background: var(--panel-surface, #fff); color: inherit; font-size: 15px; box-shadow: none; transition: border-color 150ms ease; }
+        #crono-person-modal :is(input:not([type="checkbox"]), .app-date-trigger) { height: 47px; padding: 15px 20px; line-height: 15px; }
+        #crono-person-modal .panel-field { height: 47px; padding: 0 20px; }
+        /* Un intervalo por renglón: inicio, fin y su bote; todo a 20px */
+        #crono-person-modal .crono-interval { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 47px; align-items: end; gap: 20px; }
+        #crono-person-modal .crono-interval-remove { display: grid; height: 47px; width: 47px; place-items: center; border: 1px solid var(--crono-line); border-radius: 18px; background: var(--panel-surface, #fff); color: #dc2626; transition: border-color 150ms ease, opacity 150ms ease; }
+        #crono-person-modal .crono-interval-remove:hover:not(:disabled) { border-color: #dc2626; }
+        #crono-person-modal .crono-interval-remove:disabled { cursor: not-allowed; opacity: .35; }
+        #crono-person-modal .crono-interval-add { display: flex; height: 47px; flex-shrink: 0; align-items: center; justify-content: center; gap: 20px; padding: 15px 20px; border: 1px dashed var(--crono-line); border-radius: 18px; color: var(--org-muted, #71717a); font-size: 15px; line-height: 15px; transition: border-color 150ms ease, color 150ms ease; }
+        #crono-person-modal .crono-interval-add:hover:not(:disabled) { border-color: var(--panel-text, #000); color: var(--panel-text, #000); }
+        @media (max-width: 639px) {
+            #crono-person-modal .crono-interval { grid-template-columns: minmax(0, 1fr) 47px; }
+            #crono-person-modal .crono-interval > .crono-field { grid-column: 1; }
+            #crono-person-modal .crono-interval-remove { grid-column: 2; grid-row: 1 / span 2; }
+        }
+        /* Solo lectura (en «Eliminar» y «Pausar»): inicio y fin sin el bote */
+        #crono-person-modal .crono-interval.is-readonly { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #crono-person-modal .crono-interval.is-readonly > .crono-field { grid-column: auto; }
+        /* Un texto que baja de renglón conserva los 20px entre renglones */
+        #crono-person-modal .crono-body p.crono-muted { margin-block: -10px; line-height: 35px; }
+        #crono-person-modal input:disabled { cursor: not-allowed; background: color-mix(in srgb, var(--panel-text, #000) 4%, var(--panel-surface, #fff)); color: var(--org-muted, #71717a); }
+        #crono-person-modal .panel-field input { height: 45px; min-height: 0; border: 0; padding: 0; }
+        #crono-person-modal textarea { min-height: 110px; padding: 15px 20px; line-height: 20px; resize: none; }
+        #crono-person-modal :is(input:not([type="checkbox"]), textarea, .app-date-trigger):focus, #crono-person-modal .panel-field:focus-within { outline: none; border-color: var(--crono-line) !important; box-shadow: none !important; }
+        #crono-person-modal .panel-field input:focus { border: 0; }
+        /* Cada actividad en un recuadro; en «Eliminar» todo el recuadro marca su casilla */
+        #crono-person-modal .crono-box { display: flex; align-items: center; gap: 20px; padding: 20px; border: 1px solid var(--crono-line); border-radius: 18px; transition: border-color 150ms ease, background-color 150ms ease; }
+        #crono-person-modal label.crono-box { cursor: pointer; color: inherit; }
+        #crono-person-modal label.crono-box:has(input:checked) { border-color: #dc2626; }
+        #crono-person-modal label.crono-box.is-disabled { cursor: not-allowed; opacity: .5; }
+        #crono-person-modal label.crono-box input { height: 18px; width: 18px; flex-shrink: 0; border: 1px solid var(--crono-line); border-radius: 5px; accent-color: #dc2626; color: #dc2626; box-shadow: none; }
+        #crono-person-modal .crono-title { display: block; font-weight: 600; line-height: 20px; }
+        #crono-person-modal .crono-line { display: block; margin-top: 20px; line-height: 20px; }
+        #crono-person-modal .crono-btn { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 10px; padding: 15px 20px; border: 1px solid var(--crono-line); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #000); font-size: 15px; line-height: 18px; transition: border-color 150ms ease, opacity 150ms ease; }
+        #crono-person-modal .crono-btn:hover:not(:disabled) { border-color: var(--panel-text, #000); }
+        #crono-person-modal .crono-btn.is-primary { border-color: var(--panel-text, #000); background: var(--panel-text, #000); color: var(--panel-surface, #fff); }
+        #crono-person-modal .crono-btn.is-danger { border-color: #dc2626; background: #dc2626; color: #fff; }
+        #crono-person-modal .crono-btn:is(.is-primary, .is-danger):hover:not(:disabled) { opacity: .85; }
+        #crono-person-modal .crono-btn:disabled { cursor: not-allowed; opacity: .4; }
+        #crono-person-modal .crono-foot { display: flex; flex-shrink: 0; justify-content: flex-end; gap: 20px; padding: 20px; }
+        #crono-person-modal .crono-foot .crono-btn { width: 160px; }
     </style>
 
     <div class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
@@ -78,7 +167,7 @@
             <div class="panel-surface panel-tone-green rounded-xl border p-[20px]" style="border-color: currentColor" role="status">{{ session('success') }}</div>
         @endif
 
-        @if (! $showActivityEditModal && (session()->has('error') || $errors->any()))
+        @if (! $panelPerson && (session()->has('error') || $errors->any()))
             @teleport('body')
                 <div
                     data-panel
@@ -121,7 +210,7 @@
                     <div class="dash-head">
                         <div class="min-w-0">
                             <h2 class="dash-h2">Personas</h2>
-                            <p class="dash-muted">Marca a quién quieres incluir buscando por su nombre, ID o área, o usando el filtro.</p>
+                            <p class="dash-muted">Marca la casilla para incluir a alguien o toca su recuadro para ver y editar sus actividades.</p>
                         </div>
                     </div>
 
@@ -166,18 +255,22 @@
                                 </div>
                                 <div class="attn-pair-grid">
                                     @foreach ($areaUsers as $person)
-                                        <label for="crono-pick-{{ $person['id'] }}" wire:key="crono-person-{{ $person['id'] }}" class="attendance-pick dash-feed-row cursor-pointer"
-                                               x-show="(reportSearch === '' || @js($searchOf($person)).includes(reportSearch.toLowerCase())) && (reportFilter === 'all' || (reportFilter === 'on') === selectedIds.includes({{ (int) $person['id'] }}))">
-                                            <img src="{{ $person['avatar'] ?? '' }}" alt="" class="dash-feed-avatar attn-person-avatar" loading="lazy">
-                                            <span class="min-w-0 flex-1">
-                                                <span class="dash-t dash-card-title attn-person-name" title="{{ $person['name'] }}">{{ $person['name'] }}</span>
-                                                <span class="dash-t dash-card-text truncate">{{ filled($person['employee_id'] ?? null) ? 'ID '.$person['employee_id'] : $person['position_name'] }}</span>
-                                            </span>
-                                            <span class="attn-pick-check relative inline-flex shrink-0 items-center justify-center">
-                                                <input id="crono-pick-{{ $person['id'] }}" type="checkbox" x-model.number="selectedIds" value="{{ $person['id'] }}" class="dash-check-input peer h-4 w-4 cursor-pointer appearance-none focus:outline-none focus:ring-0">
-                                                <svg class="pointer-events-none absolute h-3 w-3 text-[var(--panel-surface)] opacity-0 peer-checked:opacity-100" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" /></svg>
-                                            </span>
-                                        </label>
+                                        <div wire:key="crono-person-{{ $person['id'] }}" class="attendance-pick dash-feed-row cursor-pointer" role="button" tabindex="0"
+                                             wire:click="openPersonPanel({{ (int) $person['id'] }})" wire:keydown.enter.self="openPersonPanel({{ (int) $person['id'] }})"
+                                             wire:loading.class="opacity-60" wire:target="openPersonPanel({{ (int) $person['id'] }})" aria-label="Ver y editar las actividades de {{ $person['name'] }}"
+                                             x-show="(reportSearch === '' || @js($searchOf($person)).includes(reportSearch.toLowerCase())) && (reportFilter === 'all' || (reportFilter === 'on') === selectedIds.includes({{ (int) $person['id'] }}))">
+                                            <div class="flex min-w-0 flex-1 items-center gap-[20px]">
+                                                <img src="{{ $person['avatar'] ?? '' }}" alt="" class="dash-feed-avatar attn-person-avatar" loading="lazy">
+                                                <span class="min-w-0 flex-1">
+                                                    <span class="dash-t dash-card-title attn-person-name" title="{{ $person['name'] }}">{{ $person['name'] }}</span>
+                                                    <span class="dash-t dash-card-text truncate">{{ filled($person['employee_id'] ?? null) ? 'ID '.$person['employee_id'] : $person['position_name'] }}</span>
+                                                </span>
+                                                <label for="crono-pick-{{ $person['id'] }}" onclick="event.stopPropagation()" class="attn-pick-check relative inline-flex shrink-0 cursor-pointer items-center justify-center" title="Incluir en el informe">
+                                                    <input id="crono-pick-{{ $person['id'] }}" type="checkbox" x-model.number="selectedIds" value="{{ $person['id'] }}" aria-label="Incluir a {{ $person['name'] }} en el informe" class="dash-check-input peer h-4 w-4 cursor-pointer appearance-none focus:outline-none focus:ring-0">
+                                                    <svg class="pointer-events-none absolute h-3 w-3 text-[var(--panel-surface)] opacity-0 peer-checked:opacity-100" viewBox="0 0 20 20" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 10 4 4 8-8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" /></svg>
+                                                </label>
+                                            </div>
+                                        </div>
                                     @endforeach
                                 </div>
                             </div>
@@ -351,8 +444,12 @@
                                 <p class="dash-muted">Actividades {{ $period }}. Cierres automáticos: {{ $activeResultData['autoClosedCount'] ?? 0 }}.@if ($resultIsExample) Vista de ejemplo.@endif</p>
                             </div>
                             <div class="dash-meta">
-                                <span class="dash-chip tabular-nums">Tiempo efectivo: {{ $fmt((int) ($activeResultData['total'] ?? 0)) }}</span>
-                                <button type="button" onclick="window.print()" class="dash-chip focus:outline-none focus:ring-0">Imprimir</button>
+                                @can('correct-time-tracking')
+                                    <button type="button" wire:click="openPersonAdd({{ (int) $activeResultUser['id'] }})" wire:loading.attr="disabled" wire:target="openPersonAdd" class="dash-chip crono-add focus:outline-none focus:ring-0">
+                                        <x-hugeicons-add-01 class="h-[15px] w-[15px]" aria-hidden="true" />
+                                        <span>Agregar actividad</span>
+                                    </button>
+                                @endcan
                             </div>
                         </div>
 
@@ -362,12 +459,12 @@
                                 <div class="attendance-scrollbar attn-results-scroll overflow-x-auto">
                                     <table class="attn-results-table" aria-label="Detalle de actividades por colaborador">
                                         <colgroup>
-                                            <col style="width: 12%;"><col style="width: 21%;"><col style="width: 23%;"><col style="width: 21%;"><col style="width: 13%;"><col class="crono-edit-col" style="width: 10%;">
+                                            <col style="width: 12%;"><col style="width: 19%;"><col style="width: 22%;"><col style="width: 20%;"><col style="width: 13%;"><col class="crono-edit-col" style="width: 14%;">
                                         </colgroup>
                                         <thead>
                                             <tr>
-                                                @foreach (['Fecha', 'Intervalos', 'Actividad', 'Cliente', 'Tiempo efectivo', 'Editar'] as $heading)
-                                                    <th scope="col" @if ($heading === 'Editar') class="crono-edit-cell" @endif>{{ $heading }}</th>
+                                                @foreach (['Fecha', 'Intervalos', 'Actividad', 'Cliente', 'Tiempo efectivo', 'Acciones'] as $heading)
+                                                    <th scope="col" @if ($heading === 'Acciones') class="crono-edit-cell" @endif>{{ $heading }}</th>
                                                 @endforeach
                                             </tr>
                                         </thead>
@@ -381,7 +478,7 @@
                                                 <tr class="attendance-row {{ $clickable ? '' : 'crono-readonly' }}" wire:key="crono-activity-{{ $activity['entry_id'] }}-{{ $loop->index }}"
                                                     @if ($clickable) wire:click="openActivityEditModal({{ $activity['entry_id'] }})" @keydown.enter.prevent="close(); $wire.openActivityEditModal({{ $activity['entry_id'] }})" role="button" @endif
                                                     x-show="page === {{ intdiv($loop->index, 4) }}" @if ($loop->index > 3) x-cloak @endif
-                                                    x-data="{ ready: false, {{ $rowBalloonState }} }" @mouseenter="ready = true; show($el)" @mouseleave="hide()" @click="close()"
+                                                    x-data="{ ready: false, {{ $rowBalloonState }} }" @mouseenter="ready = true; show($el, $event)" @mousemove="$event.target.closest('.crono-actions') ? close() : (open ? move($event) : show($el, $event))" @mouseleave="hide()" @click="close()"
                                                     @focus="$el.matches(':focus-visible') && (ready = true, show($el))" @blur="hide()" @scroll.window="open && close()" tabindex="0"
                                                     aria-label="{{ $clickable ? 'Corregir el horario de' : 'Actividad' }} {{ $activity['activity'] }} del {{ $dayLong }}">
                                                     <td class="tabular-nums">{!! $digits($activity['date']) !!}</td>
@@ -391,19 +488,16 @@
                                                         <template x-if="ready">
                                                         <span class="contents">
                                                         <template x-teleport="body">
-                                                            <div x-show="open" x-cloak x-transition.opacity.duration.150ms @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" :class="up ? 'is-up' : 'is-down'" class="attn-marks-balloon" role="tooltip">
+                                                            <div x-show="open" x-cloak x-transition:enter="transition-opacity duration-100" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" :class="up ? 'is-up' : 'is-down'" class="attn-marks-balloon crono-balloon" role="tooltip">
                                                                 <span class="attn-marks-balloon-muted">{{ $dayLong }}</span>
                                                                 <span class="attn-marks-balloon-list {{ count($activity['intervals']) > 8 ? 'is-long' : '' }}">
                                                                     @foreach ($activity['intervals'] as $intervalIndex => $interval)
                                                                         <span><span>Intervalo {{ $intervalIndex + 1 }}</span><span>{!! $digits($interval) !!}</span></span>
                                                                     @endforeach
                                                                 </span>
-                                                                <span class="attn-balloon-comment">{{ $activity['activity'] }} · {{ $activity['customer'] }}</span>
-                                                                <span class="attn-balloon-comment">Puesto: {{ $activity['position'] }}</span>
-                                                                <span class="attn-balloon-comment">Área: {{ $activity['area'] }}</span>
-                                                                @if ($activity['notes'] !== '—')
-                                                                    <span class="attn-balloon-comment">{{ $activity['notes'] }}</span>
-                                                                @endif
+                                                                <span class="crono-balloon-line">{{ $activity['activity'] }}</span>
+                                                                <span class="crono-balloon-line attn-marks-balloon-muted">{{ $activity['customer'] }}</span>
+                                                                <span class="crono-balloon-line attn-marks-balloon-muted">{{ $activity['position'] }} · {{ $activity['area'] }}</span>
                                                             </div>
                                                         </template>
                                                         </span>
@@ -413,11 +507,18 @@
                                                     <td><span class="crono-clip">{{ $activity['customer'] }}</span></td>
                                                     <td class="attn-num">{!! $digits($activity['time']) !!}</td>
                                                     <td class="crono-edit-cell">
+                                                        <span class="crono-actions">
                                                         <button type="button" @if ($clickable) wire:click.stop="openActivityEditModal({{ $activity['entry_id'] }})" @endif @click.stop="close()" @keydown.enter.stop @disabled(! $clickable)
                                                                 class="crono-edit-btn focus:outline-none focus:ring-0" aria-label="Editar {{ $activity['activity'] }} del {{ $dayLong }}"
                                                                 title="{{ $clickable ? 'Editar el horario' : ($resultIsExample ? 'La vista de ejemplo no se puede editar' : 'No tienes permiso para editar') }}">
                                                             <x-hugeicons-pencil-edit-02 class="h-[15px] w-[15px]" aria-hidden="true" />
                                                         </button>
+                                                        <button type="button" @if ($clickable) wire:click.stop="openActivityDelete({{ $activity['entry_id'] }})" @endif @click.stop="close()" @keydown.enter.stop @disabled(! $clickable)
+                                                                class="crono-edit-btn is-delete focus:outline-none focus:ring-0" aria-label="Eliminar {{ $activity['activity'] }} del {{ $dayLong }}"
+                                                                title="{{ $clickable ? 'Eliminar la actividad' : ($resultIsExample ? 'La vista de ejemplo no se puede eliminar' : 'No tienes permiso para eliminar') }}">
+                                                            <x-hugeicons-delete-02 class="h-[15px] w-[15px]" aria-hidden="true" />
+                                                        </button>
+                                                        </span>
                                                     </td>
                                                 </tr>
                                             @empty
@@ -427,10 +528,14 @@
                                         @if ($activityRows->isNotEmpty())
                                             <tfoot>
                                                 <tr>
+                                                    @php
+                                                        $intervalTotal = $activityRows->sum(fn (array $activity) => count($activity['intervals']));
+                                                        $customerTotal = $activityRows->pluck('customer')->reject(fn (string $customer) => $customer === '—')->unique()->count();
+                                                    @endphp
                                                     <td>Total</td>
-                                                    <td></td>
+                                                    <td>{{ $intervalTotal }} {{ $intervalTotal === 1 ? 'intervalo' : 'intervalos' }}</td>
                                                     <td>{{ $activeResultActivityCount }} {{ $activeResultActivityCount === 1 ? 'actividad' : 'actividades' }}</td>
-                                                    <td></td>
+                                                    <td>{{ $customerTotal }} {{ $customerTotal === 1 ? 'cliente' : 'clientes' }}</td>
                                                     <td class="attn-num">{!! $digits($fmt((int) ($activeResultData['total'] ?? 0))) !!}</td>
                                                     <td class="crono-edit-cell"></td>
                                                 </tr>
@@ -466,7 +571,7 @@
                     return $change;
                 })->values();
                 $historyPeoplePages = $historyRows->unique('person')->sortBy('employee_name')->values()->chunk(6)->values();
-                $historyFilters = ['all' => 'Todos los cambios', 'start' => 'Hora de inicio', 'end' => 'Hora de fin'];
+                $historyFilters = ['all' => 'Todos los cambios', 'start' => 'Hora de inicio', 'end' => 'Hora de fin', 'detail' => 'Cliente, actividad o fecha', 'added' => 'Actividades agregadas', 'removed' => 'Actividades eliminadas'];
             @endphp
             <div class="attn-prepare-card grid items-start gap-[50px]" x-data="{
                 q: '',
@@ -601,7 +706,7 @@
                                     </colgroup>
                                     <thead>
                                         <tr>
-                                            <th scope="col" class="!text-left">Persona</th>
+                                            <th scope="col">Persona</th>
                                             <th scope="col">Actividad</th>
                                             <th scope="col">Horario</th>
                                             <th scope="col">Tiempo efectivo</th>
@@ -628,9 +733,12 @@
                                                         </span>
                                                     </div>
                                                     <template x-teleport="body">
-                                                        <div x-show="open" x-cloak x-transition.opacity.duration.150ms @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" :class="up ? 'is-up' : 'is-down'" class="attn-marks-balloon" role="tooltip">
+                                                        <div x-show="open" x-cloak x-transition:enter="transition-opacity duration-100" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" :class="up ? 'is-up' : 'is-down'" class="attn-marks-balloon" role="tooltip">
                                                             <span class="attn-marks-balloon-muted">{{ $change['changed_long'] }}</span>
                                                             <span class="attn-balloon-comment">{{ $change['comment'] }}</span>
+                                                            @foreach ($change['details'] ?? [] as $detail)
+                                                                <span class="attn-balloon-comment">{{ $detail }}</span>
+                                                            @endforeach
                                                             <span class="attn-balloon-comment">Modificado por: {{ $change['admin_name'] }}</span>
                                                             @if ($change['changed_time'])
                                                                 <span class="attn-balloon-comment">Hora: {!! $digits($change['changed_time']) !!}</span>
@@ -682,50 +790,268 @@
         @endif
     </div>
 
-    {{-- Corregir el horario de una actividad: panel a la derecha; el motivo es obligatorio y queda en el historial --}}
-    @if ($showActivityEditModal)
+    {{-- Panel de una persona (como la ficha del Organigrama): editar, agregar o eliminar sus actividades. Se abre al tocar
+         su recuadro en «Preparar informe» o una actividad en «Ver resultados». --}}
+    @if ($panelPerson)
+        @php
+            $canCorrectPanel = auth()->user()->can('correct-time-tracking');
+            $panelTabs = ['edit' => 'Editar'] + ($canCorrectPanel ? ['add' => 'Agregar', 'delete' => 'Eliminar'] + ($panelLive ? ['pause' => 'Pausar'] : []) : []);
+            $panelPeriod = \Carbon\Carbon::parse($from)->format('d/m/Y').' al '.\Carbon\Carbon::parse($to)->format('d/m/Y');
+            // El formulario de edición se conserva mientras se visitan las otras pestañas; solo se pinta en «Editar»
+            $editingForm = $showActivityEditModal && $panelTab === 'edit';
+            $panelForm = $editingForm ? 'saveActivityTimes' : (['add' => 'addActivity', 'delete' => 'deleteActivities', 'pause' => $panelLive ? 'pauseRunningActivity' : null][$panelTab] ?? null);
+            $panelSubmit = ['saveActivityTimes' => 'Guardar', 'addActivity' => 'Agregar', 'deleteActivities' => 'Eliminar', 'pauseRunningActivity' => 'Pausar'];
+            // Si el panel se abrió con una actividad ya elegida, «Volver» no aplica
+            $panelBack = $editingForm && ! $panelEntryId;
+            // Los errores se muestran junto al botón: el campo puede haber quedado fuera de la vista
+            $panelErrors = collect($errors->getMessages())->flatten()->unique();
+        @endphp
         @teleport('body')
-            <div class="fixed inset-0 z-[200001] flex items-stretch justify-end bg-black/25" role="dialog" aria-modal="true" aria-labelledby="activity-edit-title" wire:keydown.escape.window="closeActivityEditModal">
-                <div id="crono-edit-modal" data-panel x-data @click.outside="if (! $event.target.closest('.app-date-panel')) $wire.closeActivityEditModal()" class="flex h-full w-full max-w-[560px] flex-col shadow-2xl">
-                    <header class="flex shrink-0 items-center justify-between gap-[20px] p-[20px]">
-                        <div class="flex min-w-0 flex-col gap-[20px]">
-                            <h2 id="activity-edit-title">Editar horario de actividad</h2>
-                            <p class="crono-muted">{{ $editingActivityName }}</p>
+            <div wire:key="crono-person-panel-{{ $panelPerson['id'] }}" class="crono-drawer fixed inset-0 z-[199000] flex items-stretch justify-end bg-black/25" role="dialog" aria-modal="true" aria-labelledby="crono-person-title"
+                 x-data="{ outside: false, floating() { return [...document.querySelectorAll('[data-panel-select-list], [data-app-time], .app-date-panel')].some(list => getComputedStyle(list).display !== 'none'); } }"
+                 @pointerdown.window.capture="outside = $event.target === $el && ! floating()" @click="if (outside && $event.target === $el) $wire.closePersonPanel(); outside = false"
+                 wire:keydown.escape.window="closePersonPanel">
+                <div id="crono-person-modal" data-panel class="flex h-full flex-col">
+                    <header class="crono-head">
+                        <img src="{{ $panelPerson['avatar'] ?? '' }}" alt="" class="crono-avatar">
+                        <div class="flex min-w-0 flex-1 flex-col gap-[18px]">
+                            <h2 id="crono-person-title">{{ $panelPerson['name'] }}</h2>
+                            <p class="crono-muted">{{ filled($panelPerson['employee_id'] ?? null) ? 'ID '.$panelPerson['employee_id'].' · ' : '' }}{{ $panelPerson['position_name'] }}</p>
                         </div>
-                        <button type="button" wire:click="closeActivityEditModal" aria-label="Cerrar" class="crono-btn is-square focus:outline-none focus:ring-0">&times;</button>
+                        <button type="button" wire:click="closePersonPanel" aria-label="Cerrar" class="crono-close focus:outline-none focus:ring-0">&times;</button>
                     </header>
-                    <form wire:submit="saveActivityTimes" class="flex min-h-0 flex-1 flex-col">
-                        <div class="flex min-h-0 flex-1 flex-col gap-[20px] overflow-y-auto p-[20px]">
-                            <p class="crono-muted">La duración efectiva se vuelve a calcular al guardar.</p>
-                            <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
-                                <div class="flex flex-col gap-[20px]">
-                                    <label for="activity-start-time">Hora de inicio</label>
-                                    <input id="activity-start-time" type="time" step="1" wire:model="activityStartTime">
-                                    @error('activityStartTime') <p class="crono-error" role="alert">{{ $message }}</p> @enderror
+
+                    <nav class="crono-tabs" aria-label="Secciones del panel">
+                        @foreach ($panelTabs as $tabKey => $tabLabel)
+                            <button type="button" wire:click="showPanelTab('{{ $tabKey }}')" wire:key="crono-panel-tab-{{ $tabKey }}" @if ($panelTab === $tabKey) aria-current="page" @endif
+                                    class="crono-tab {{ $panelTab === $tabKey ? 'is-on' : '' }} focus:outline-none focus:ring-0">{{ $tabLabel }}</button>
+                        @endforeach
+                    </nav>
+
+                    <form wire:submit="submitPanel" novalidate class="crono-sheet {{ $panelTab === 'edit' ? 'is-first' : '' }}">
+                        <div class="relative flex min-h-0 flex-1 flex-col" wire:key="crono-panel-body-{{ $panelTab }}-{{ $editingForm ? $editingActivityId : 'list' }}">
+                        <div class="crono-body" data-arrow-scroll data-even-cut>
+                            @if ($editingForm)
+                                <h3>Editar actividad</h3>
+                                <p class="crono-muted">{{ $editingRunning ? 'Sigue en curso: el fin del intervalo abierto se pone con «Pausar».' : 'La duración se vuelve a calcular al guardar.' }}</p>
+                                <div class="crono-field">
+                                    <label for="crono-edit-customer">Cliente</label>
+                                    <x-panel-select id="crono-edit-customer" marked :rows="4" label="Cliente" property="editCustomerId" :options="$panelCustomers" searchable floating placeholder="Busca el cliente" />
                                 </div>
-                                <div class="flex flex-col gap-[20px]">
-                                    <label for="activity-end-time">Hora de fin</label>
-                                    <input id="activity-end-time" type="time" step="1" wire:model="activityEndTime">
-                                    @error('activityEndTime') <p class="crono-error" role="alert">{{ $message }}</p> @enderror
+                                <div class="crono-field">
+                                    <label for="crono-edit-activity">Actividad</label>
+                                    <x-panel-select id="crono-edit-activity" marked :rows="4" label="Actividad" property="editSubServiceId" :options="$panelActivities" searchable floating placeholder="Busca la actividad" />
                                 </div>
-                            </div>
-                            <div class="flex flex-col gap-[20px]">
-                                <label for="activity-correction-comment">Motivo de la corrección <span class="crono-error" aria-hidden="true">*</span></label>
-                                <textarea id="activity-correction-comment" wire:model="activityCorrectionComment" rows="4" maxlength="500" placeholder="Describe por qué es necesario corregir el horario..."></textarea>
-                                @error('activityCorrectionComment')
-                                    <p class="crono-error" role="alert">{{ $message }}</p>
+                                <div class="crono-field">
+                                    <label for="crono-edit-date">Fecha</label>
+                                    <x-date-picker input-id="crono-edit-date" model="editDate" min="2020-01-01" :max="now(config('time-control.timezone'))->format('Y-m-d')" placeholder="Elige la fecha" />
+                                </div>
+                                @php
+                                    $latest = array_key_last($activityIntervals);
+                                    // Un error en un intervalo anterior los muestra todos: nada falla fuera de la vista
+                                    $hiddenError = collect($errors->keys())->contains(fn ($key) => preg_match('/^activityIntervals\.(\d+)\./', $key, $found) === 1 && (int) $found[1] !== $latest);
+                                    $everyInterval = $showAllIntervals || $hiddenError;
+                                @endphp
+                                @if (count($activityIntervals) > 1 && ! $hiddenError)
+                                    <button type="button" wire:key="crono-intervals-toggle-edit" wire:click="$toggle('showAllIntervals')" wire:loading.attr="disabled" class="crono-btn focus:outline-none focus:ring-0">
+                                        {{ $everyInterval ? 'Ver solo el más reciente' : (count($activityIntervals) === 2 ? 'Ver el intervalo anterior' : 'Ver los '.(count($activityIntervals) - 1).' intervalos anteriores') }}
+                                    </button>
+                                @endif
+                                @foreach ($activityIntervals as $index => $interval)
+                                    @continue(! $everyInterval && $index !== $latest)
+                                    @php $suffix = count($activityIntervals) > 1 ? ' '.($index + 1) : ''; @endphp
+                                    <div class="crono-interval" wire:key="crono-interval-{{ $editingActivityId }}-{{ $interval['key'] }}-{{ $index }}">
+                                        <div class="crono-field">
+                                            <label for="activity-start-{{ $index }}">Inicio{{ $suffix }}{{ ($interval['day'] ?? '') !== '' ? ' · '.$interval['day'] : '' }}</label>
+                                            <x-time-field input-id="activity-start-{{ $index }}" model="activityIntervals.{{ $index }}.start" label="Hora de inicio" />
+                                        </div>
+                                        <div class="crono-field">
+                                            <label for="activity-end-{{ $index }}">Fin{{ $suffix }}</label>
+                                            @if ($interval['open'])
+                                                <input id="activity-end-{{ $index }}" type="text" value="En curso" disabled>
+                                            @else
+                                                <x-time-field input-id="activity-end-{{ $index }}" model="activityIntervals.{{ $index }}.end" label="Hora de fin" />
+                                            @endif
+                                        </div>
+                                        <button type="button" wire:click="removeActivityInterval({{ $index }})" class="crono-interval-remove focus:outline-none focus:ring-0"
+                                                @disabled($interval['open'] || count($activityIntervals) < 2)
+                                                aria-label="Quitar el intervalo {{ $index + 1 }}" title="{{ $interval['open'] ? 'El intervalo en curso se cierra con «Pausar»' : (count($activityIntervals) < 2 ? 'La actividad necesita al menos un intervalo' : 'Quitar este intervalo') }}">
+                                            <x-hugeicons-delete-02 class="h-[15px] w-[15px]" aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                @endforeach
+                                <button type="button" wire:click="addActivityInterval" wire:loading.attr="disabled" wire:target="addActivityInterval" class="crono-interval-add focus:outline-none focus:ring-0">
+                                    <x-hugeicons-add-01 class="h-[15px] w-[15px]" aria-hidden="true" /> Agregar intervalo
+                                </button>
+                                <div class="crono-field">
+                                    <label for="activity-correction-comment">Motivo de la corrección</label>
+                                    <textarea id="activity-correction-comment" wire:model="activityCorrectionComment" rows="4" maxlength="500" placeholder="Describe por qué es necesario corregir el horario..."></textarea>
+                                    <p class="crono-muted">Queda guardado en el historial de cambios.</p>
+                                </div>
+                            @elseif ($panelTab === 'add')
+                                <h3>Nueva actividad</h3>
+                                <div class="crono-field">
+                                    <label for="crono-add-date">Fecha</label>
+                                    <x-date-picker input-id="crono-add-date" model="addDate" min="2020-01-01" :max="now(config('time-control.timezone'))->format('Y-m-d')" placeholder="Elige la fecha" />
+                                </div>
+                                <div class="crono-field">
+                                    <label for="crono-add-customer">Cliente</label>
+                                    <x-panel-select id="crono-add-customer" marked :rows="4" label="Cliente" property="addCustomerId" :options="$panelCustomers" searchable floating placeholder="Busca el cliente" />
+                                </div>
+                                <div class="crono-field">
+                                    <label for="crono-add-activity">Actividad</label>
+                                    <x-panel-select id="crono-add-activity" marked :rows="4" label="Actividad" property="addSubServiceId" :options="$panelActivities" searchable floating placeholder="Busca la actividad" />
+                                </div>
+                                @foreach ($addIntervals as $index => $interval)
+                                    @php $suffix = count($addIntervals) > 1 ? ' '.($index + 1) : ''; @endphp
+                                    <div class="crono-interval" wire:key="crono-add-interval-{{ $interval['key'] }}-{{ $index }}">
+                                        <div class="crono-field">
+                                            <label for="crono-add-start-{{ $index }}">Inicio{{ $suffix }}</label>
+                                            <x-time-field input-id="crono-add-start-{{ $index }}" model="addIntervals.{{ $index }}.start" label="Hora de inicio" />
+                                        </div>
+                                        <div class="crono-field">
+                                            <label for="crono-add-end-{{ $index }}">Fin{{ $suffix }}</label>
+                                            <x-time-field input-id="crono-add-end-{{ $index }}" model="addIntervals.{{ $index }}.end" label="Hora de fin" />
+                                        </div>
+                                        <button type="button" wire:click="removeNewInterval({{ $index }})" class="crono-interval-remove focus:outline-none focus:ring-0"
+                                                @disabled(count($addIntervals) < 2) aria-label="Quitar el intervalo {{ $index + 1 }}" title="{{ count($addIntervals) < 2 ? 'La actividad necesita al menos un intervalo' : 'Quitar este intervalo' }}">
+                                            <x-hugeicons-delete-02 class="h-[15px] w-[15px]" aria-hidden="true" />
+                                        </button>
+                                    </div>
+                                @endforeach
+                                <button type="button" wire:click="addNewInterval" wire:loading.attr="disabled" wire:target="addNewInterval" class="crono-interval-add focus:outline-none focus:ring-0">
+                                    <x-hugeicons-add-01 class="h-[15px] w-[15px]" aria-hidden="true" /> Agregar intervalo
+                                </button>
+                                <div class="crono-field">
+                                    <label for="crono-add-reason">Motivo</label>
+                                    <textarea id="crono-add-reason" wire:model="addReason" rows="4" maxlength="500" placeholder="Describe por qué se agrega esta actividad..."></textarea>
+                                    <p class="crono-muted">Queda guardado en el historial de cambios.</p>
+                                </div>
+                            @else
+                                @php
+                                    // «Eliminar» y «Pausar» con una actividad elegida: sus datos, con los mismos campos que «Editar»
+                                    $chosen = $panelEntryId && in_array($panelTab, ['delete', 'pause'], true) ? ($panelDays[0]['rows'][0] ?? null) : null;
+                                @endphp
+                                @if ($chosen)
+                                    <h3>{{ $panelTab === 'delete' ? 'Eliminar actividad' : 'Pausar actividad' }}</h3>
+                                    <p class="crono-muted">{{ $panelTab === 'delete' ? 'Vas a eliminar solo esta actividad.' : 'Detén el cronómetro de esta actividad.' }}</p>
+                                    @foreach (['customer' => 'Cliente', 'activity' => 'Actividad', 'date' => 'Fecha'] as $field => $fieldLabel)
+                                        <div class="crono-field" wire:key="crono-chosen-{{ $panelTab }}-{{ $field }}">
+                                            <label for="crono-chosen-{{ $field }}">{{ $fieldLabel }}</label>
+                                            <input id="crono-chosen-{{ $field }}" type="text" value="{{ $chosen[$field] }}" title="{{ $chosen[$field] }}" class="truncate" disabled>
+                                        </div>
+                                    @endforeach
+                                    @if (count($chosen['intervals']) > 1)
+                                        <button type="button" wire:key="crono-intervals-toggle-{{ $panelTab }}" wire:click="$toggle('showAllIntervals')" wire:loading.attr="disabled" class="crono-btn focus:outline-none focus:ring-0">
+                                            {{ $showAllIntervals ? 'Ver solo el más reciente' : (count($chosen['intervals']) === 2 ? 'Ver el intervalo anterior' : 'Ver los '.(count($chosen['intervals']) - 1).' intervalos anteriores') }}
+                                        </button>
+                                    @endif
+                                    @foreach ($chosen['intervals'] as $index => $interval)
+                                        @continue(! $showAllIntervals && $index !== array_key_last($chosen['intervals']))
+                                        @php $suffix = count($chosen['intervals']) > 1 ? ' '.($index + 1) : ''; @endphp
+                                        <div class="crono-interval is-readonly" wire:key="crono-chosen-{{ $panelTab }}-interval-{{ $index }}">
+                                            <div class="crono-field">
+                                                <label for="crono-chosen-start-{{ $index }}">Inicio{{ $suffix }}{{ $interval['day'] !== '' ? ' · '.$interval['day'] : '' }}</label>
+                                                <input id="crono-chosen-start-{{ $index }}" type="text" value="{{ $interval['start'] }}" class="tabular-nums" disabled>
+                                            </div>
+                                            <div class="crono-field">
+                                                <label for="crono-chosen-end-{{ $index }}">Fin{{ $suffix }}</label>
+                                                <input id="crono-chosen-end-{{ $index }}" type="text" value="{{ $interval['end'] }}" class="tabular-nums" disabled>
+                                            </div>
+                                        </div>
+                                    @endforeach
                                 @else
-                                    <p class="crono-muted">Queda guardado en el historial de cambios (máximo 500 caracteres).</p>
-                                @enderror
+                                    @if ($panelEntryId)
+                                        <p class="crono-muted">{{ ['delete' => 'Vas a eliminar solo esta actividad.', 'pause' => 'Detén el cronómetro de esta actividad.'][$panelTab] ?? 'Actividad elegida.' }}</p>
+                                    @else
+                                        <p class="crono-muted">{{ $panelTab === 'delete' ? 'Marca las actividades que quieres eliminar,' : 'Actividades' }} del {{ $panelPeriod }}.</p>
+                                    @endif
+                                    @forelse ($panelDays as $day)
+                                        <div class="flex flex-col gap-[20px]" wire:key="crono-panel-{{ $panelTab }}-day-{{ $day['day'] }}">
+                                            <div class="flex items-center justify-between gap-[20px]">
+                                                <h3>{{ $day['label'] }}</h3>
+                                                @unless ($panelEntryId)
+                                                    <span class="crono-muted tabular-nums">{{ $day['total'] }}</span>
+                                                @endunless
+                                            </div>
+                                            @foreach ($day['rows'] as $row)
+                                                @if ($panelTab === 'delete')
+                                                    <label class="crono-box" wire:key="crono-panel-delete-{{ $row['id'] }}">
+                                                        <span class="min-w-0 flex-1">
+                                                            <span class="crono-title">{{ $row['activity'] }}</span>
+                                                            <span class="crono-muted crono-line">{{ $row['customer'] }}</span>
+                                                            <span class="crono-muted crono-line tabular-nums">{{ $row['range'] }} · {{ $row['duration'] }}</span>
+                                                        </span>
+                                                        <input type="checkbox" wire:model="deleteActivityIds" value="{{ $row['id'] }}">
+                                                    </label>
+                                                @else
+                                                    <div class="crono-box" wire:key="crono-panel-entry-{{ $row['id'] }}">
+                                                        <span class="min-w-0 flex-1">
+                                                            <span class="crono-title">{{ $row['activity'] }}</span>
+                                                            <span class="crono-muted crono-line">{{ $row['customer'] }}</span>
+                                                            <span class="crono-muted crono-line tabular-nums">{{ $row['range'] }} · {{ $row['duration'] }}</span>
+                                                        </span>
+                                                        @if ($canCorrectPanel && $panelTab === 'edit')
+                                                            <button type="button" wire:click="openActivityEditModal({{ $row['id'] }})" wire:loading.attr="disabled" wire:target="openActivityEditModal({{ $row['id'] }})"
+                                                                    class="crono-btn focus:outline-none focus:ring-0" title="Editar la actividad">Editar</button>
+                                                        @endif
+                                                    </div>
+                                                @endif
+                                            @endforeach
+                                        </div>
+                                    @empty
+                                        <div class="crono-box flex-col text-center">
+                                            <h3>Sin actividades en este periodo</h3>
+                                            <p class="crono-muted">Cambia las fechas en «Periodo» o agrega una actividad.</p>
+                                        </div>
+                                    @endforelse
+                                @endif
+                                @if ($panelTab === 'pause' && $panelLive)
+                                    <div class="crono-field">
+                                        <label for="crono-pause-time">Hora en que se detuvo</label>
+                                        <x-time-field input-id="crono-pause-time" model="pauseTime" label="Hora en que se detuvo" />
+                                        <p class="crono-muted">Si olvidó apagarlo, escribe la hora real en que terminó.</p>
+                                    </div>
+                                    <div class="crono-field">
+                                        <label for="crono-pause-reason">Motivo</label>
+                                        <textarea id="crono-pause-reason" wire:model="pauseReason" rows="4" maxlength="500" placeholder="Describe por qué se pausa..."></textarea>
+                                        <p class="crono-muted">Queda guardado en el historial de cambios.</p>
+                                    </div>
+                                @endif
+                                @if ($panelEntryId && $panelEntryId > 0)
+                                    <button type="button" wire:click="showAllActivities" class="crono-btn self-start focus:outline-none focus:ring-0">Ver todas las actividades</button>
+                                @endif
+                                @if ($panelTab === 'delete' && $panelDays !== [])
+                                    <div class="crono-field">
+                                        <label for="crono-delete-reason">Motivo de la eliminación</label>
+                                        <textarea id="crono-delete-reason" wire:model="deleteReason" rows="4" maxlength="500" placeholder="Describe por qué se eliminan..."></textarea>
+                                        <p class="crono-muted">{{ $panelLive ? 'El cronómetro se detiene. ' : '' }}Dejan de contar en los informes y quedan en el historial de cambios.</p>
+                                    </div>
+                                @endif
+                            @endif
+                        </div>
+                            <x-scroll-arrows />
+                        </div>
+
+                        @if ($panelErrors->isNotEmpty())
+                            <div class="flex shrink-0 flex-col gap-[20px] px-[20px] pt-[20px]" role="alert">
+                                @foreach ($panelErrors as $message)
+                                    <p class="crono-error">{{ $message }}</p>
+                                @endforeach
                             </div>
-                        </div>
-                        <div class="flex shrink-0 justify-end gap-[20px] p-[20px]">
-                            <button type="button" wire:click="closeActivityEditModal" class="crono-btn focus:outline-none focus:ring-0">Cancelar</button>
-                            <button type="submit" wire:loading.attr="disabled" wire:target="saveActivityTimes" class="crono-btn is-primary focus:outline-none focus:ring-0">
-                                <span wire:loading.remove wire:target="saveActivityTimes">Guardar cambios</span>
-                                <span wire:loading wire:target="saveActivityTimes">Guardando...</span>
-                            </button>
-                        </div>
+                        @endif
+
+                        <footer class="crono-foot">
+                            <button type="button" wire:click="{{ $panelBack ? 'closeActivityEditModal' : 'closePersonPanel' }}" class="crono-btn focus:outline-none focus:ring-0">{{ $panelBack ? 'Volver' : ($panelForm ? 'Cancelar' : 'Cerrar') }}</button>
+                            @if ($panelForm)
+                                <button type="submit" wire:key="crono-panel-submit-{{ $panelForm }}" wire:loading.attr="disabled" wire:target="submitPanel"
+                                        @disabled($panelForm === 'deleteActivities' && $panelDays === [])
+                                        class="crono-btn {{ $panelForm === 'deleteActivities' ? 'is-danger' : 'is-primary' }} focus:outline-none focus:ring-0">
+                                    <svg wire:loading wire:target="submitPanel" class="h-[15px] w-[15px] animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"/></svg>
+                                    {{ $panelSubmit[$panelForm] }}
+                                </button>
+                            @endif
+                        </footer>
                     </form>
                 </div>
             </div>

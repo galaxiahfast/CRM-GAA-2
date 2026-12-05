@@ -130,6 +130,7 @@ class TimeReportExportTest extends TestCase
     public function test_a_schedule_correction_appears_in_the_change_history(): void
     {
         ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+        Carbon::setTestNow(now()->startOfDay()->addHours(18));
         $today = now()->toDateString();
         $entry = TimeEntry::with('intervals')->where('user_id', $aux->id)->firstOrFail();
         $end = $entry->intervals->first()->ended_at->copy()->addMinutes(5)->format('H:i:s');
@@ -137,7 +138,7 @@ class TimeReportExportTest extends TestCase
         Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
             ->call('generateGroupReport', [$aux->id], $today, $today)
             ->call('openActivityEditModal', $entry->id)
-            ->set('activityEndTime', $end)
+            ->set('activityIntervals.0.end', $end)
             ->set('activityCorrectionComment', 'Olvidó detener el cronómetro.')
             ->call('saveActivityTimes')
             ->assertHasNoErrors()
@@ -294,6 +295,7 @@ class TimeReportExportTest extends TestCase
     public function test_admin_can_edit_activity_times_from_general_report_with_recalculation_and_audit(): void
     {
         ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+        Carbon::setTestNow(now()->startOfDay()->addHours(18));
         $today = now()->toDateString();
         $entry = TimeEntry::with('intervals')->where('user_id', $aux->id)->firstOrFail();
         $editedStart = $entry->intervals->first()->started_at->copy()->subSeconds(30)->format('H:i:s');
@@ -307,8 +309,8 @@ class TimeReportExportTest extends TestCase
             ->call('generateGroupReport')
             ->call('openActivityEditModal', $entry->id)
             ->assertSet('showActivityEditModal', true)
-            ->set('activityStartTime', $editedStart)
-            ->set('activityEndTime', $editedEnd)
+            ->set('activityIntervals.0.start', $editedStart)
+            ->set('activityIntervals.0.end', $editedEnd)
             ->call('saveActivityTimes')
             ->assertHasErrors(['activityCorrectionComment' => 'required'])
             ->set('activityCorrectionComment', $correctionReason)
@@ -324,6 +326,311 @@ class TimeReportExportTest extends TestCase
         $this->assertCount(1, $entry->audits);
         $this->assertSame($admin->id, $entry->audits->first()->admin_id);
         $this->assertSame($correctionReason, $entry->audits->first()->reason);
+    }
+
+    public function test_person_panel_lists_and_edits_activities_without_marking_or_generating_a_report(): void
+    {
+        ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+        Carbon::setTestNow(now()->startOfDay()->addHours(18));
+        $today = now()->toDateString();
+        $entry = TimeEntry::with('intervals')->where('user_id', $aux->id)->firstOrFail();
+        $editedEnd = $entry->intervals->first()->ended_at->copy()->addMinute()->format('H:i:s');
+
+        Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
+            ->call('clearGroupSelection')
+            ->set('from', $today)
+            ->set('to', now()->subDay()->toDateString())
+            ->call('openPersonPanel', $aux->id)
+            ->assertHasErrors(['to'])
+            ->assertSet('panelUserId', null)
+            ->set('to', $today)
+            ->call('openPersonPanel', $aux->id)
+            ->assertHasNoErrors()
+            ->assertSet('panelUserId', $aux->id)
+            ->assertSet('selectedCollaboratorIds', [])
+            ->assertSet('reportSection', 'prepare')
+            ->call('openActivityEditModal', $entry->id)
+            ->assertSet('showActivityEditModal', true)
+            ->set('activityIntervals.0.end', $editedEnd)
+            ->set('activityCorrectionComment', 'Corrección desde el panel de la persona.')
+            ->call('saveActivityTimes')
+            ->assertHasNoErrors()
+            ->assertSet('showActivityEditModal', false)
+            ->assertSet('panelUserId', $aux->id)
+            ->call('closePersonPanel')
+            ->assertSet('panelUserId', null);
+
+        $this->assertCount(1, $entry->refresh()->audits);
+    }
+
+    public function test_going_to_another_tab_and_back_keeps_the_whole_edit_form_of_the_activity(): void
+    {
+        ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+        Carbon::setTestNow(now()->startOfDay()->addHours(18));
+        $entry = TimeEntry::with('intervals')->where('user_id', $aux->id)->firstOrFail();
+        $editedEnd = $entry->intervals->first()->ended_at->copy()->addMinute()->format('H:i:s');
+
+        Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
+            ->call('openPersonPanel', $aux->id)
+            ->call('openActivityEditModal', $entry->id)
+            ->set('activityIntervals.0.end', $editedEnd)
+            ->call('showPanelTab', 'add')
+            ->assertSet('panelEntryId', $entry->id)
+            ->call('showPanelTab', 'edit')
+            ->assertSet('showActivityEditModal', true)
+            ->assertSet('activityIntervals.0.end', $editedEnd)
+            // Si el panel venía de otra pestaña con la actividad elegida, «Editar» abre todos sus datos
+            ->call('openActivityDelete', $entry->id)
+            ->assertSet('showActivityEditModal', false)
+            ->call('showPanelTab', 'edit')
+            ->assertSet('showActivityEditModal', true)
+            ->assertSet('editingActivityId', $entry->id)
+            ->assertSee('Editar actividad')
+            // «Ver todas las actividades» suelta la elegida y «Editar» vuelve a la lista
+            ->call('showPanelTab', 'delete')
+            ->call('showAllActivities')
+            ->call('showPanelTab', 'edit')
+            ->assertSet('showActivityEditModal', false);
+
+        $this->assertCount(0, $entry->refresh()->audits);
+    }
+
+    public function test_the_panel_shows_only_the_latest_interval_until_the_others_are_asked_for(): void
+    {
+        ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+        Carbon::setTestNow(now()->startOfDay()->addHours(18));
+        $entry = TimeEntry::with('intervals')->where('user_id', $aux->id)->firstOrFail();
+        $first = $entry->intervals->first();
+        $entry->intervals()->create([
+            'started_at' => $first->ended_at->copy()->addMinutes(10),
+            'ended_at' => $first->ended_at->copy()->addMinutes(20),
+            'duration_seconds' => 600,
+        ]);
+
+        Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
+            ->call('openPersonPanel', $aux->id)
+            ->call('openActivityEditModal', $entry->id)
+            ->assertSeeHtml('id="activity-start-1"')
+            ->assertDontSeeHtml('id="activity-start-0"')
+            ->assertSee('Ver el intervalo anterior')
+            ->toggle('showAllIntervals')
+            ->assertSeeHtml('id="activity-start-0"')
+            ->toggle('showAllIntervals')
+            // Un error en un intervalo escondido lo deja a la vista
+            ->set('activityIntervals.0.start', '')
+            ->set('activityCorrectionComment', 'Revisión de un intervalo anterior.')
+            ->call('saveActivityTimes')
+            ->assertHasErrors(['activityIntervals.0.start'])
+            ->assertSeeHtml('id="activity-start-0"')
+            ->call('showPanelTab', 'delete')
+            ->assertSeeHtml('id="crono-chosen-start-1"')
+            ->assertDontSeeHtml('id="crono-chosen-start-0"');
+    }
+
+    public function test_person_panel_adds_and_deletes_activities_and_keeps_their_history(): void
+    {
+        ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+        $existing = TimeEntry::where('user_id', $aux->id)->firstOrFail();
+        $day = now()->subDays(2)->toDateString();
+        $profile = $aux->activeOrganizationalProfile()->first();
+
+        $panel = Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
+            ->call('openPersonPanel', $aux->id)
+            ->call('showPanelTab', 'add')
+            ->call('submitPanel')
+            ->assertHasErrors(['addCustomerId', 'addSubServiceId', 'addIntervals.0.start', 'addIntervals.0.end', 'addReason'])
+            ->set('addDate', $day)
+            ->set('addCustomerId', $existing->customer_id)
+            ->set('addSubServiceId', $existing->sub_service_id)
+            ->set('addIntervals.0.start', '10:00')
+            ->set('addIntervals.0.end', '09:00')
+            ->set('addReason', 'Actividad que no se registró.')
+            ->call('submitPanel')
+            ->assertHasErrors(['addIntervals.0.end']);
+
+        if (! $profile) {
+            // Sin puesto ni área no se puede agregar: el aviso lo dice en lugar de fallar en silencio
+            $panel->set('addIntervals.0.end', '11:00')->call('submitPanel')->assertHasErrors(['addActivity']);
+            \App\Models\UserOrganizationalProfile::create([
+                'user_id' => $aux->id,
+                'job_position_id' => $existing->job_position_id_snapshot,
+                'physical_area_id' => $existing->physical_area_id_snapshot,
+                'is_active' => true,
+            ]);
+        }
+
+        $panel->set('addIntervals.0.end', '11:30')
+            ->call('submitPanel')
+            ->assertHasNoErrors()
+            ->assertSet('panelTab', 'edit');
+
+        $added = TimeEntry::where('user_id', $aux->id)->whereDate('entry_date', $day)->firstOrFail();
+        $this->assertSame(5400, $added->total_duration_seconds);
+
+        $panel->call('showPanelTab', 'add')
+            ->set('addDate', $day)
+            ->set('addCustomerId', $existing->customer_id)
+            ->set('addSubServiceId', $existing->sub_service_id)
+            ->set('addIntervals.0.start', '11:00')
+            ->set('addIntervals.0.end', '12:00')
+            ->set('addReason', 'Horario encimado.')
+            ->call('submitPanel')
+            ->assertHasErrors(['addIntervals.0.start', 'addSubServiceId'])
+            ->call('showPanelTab', 'delete')
+            ->call('submitPanel')
+            ->assertHasErrors(['deleteActivityIds', 'deleteReason'])
+            ->set('deleteActivityIds', [(string) $added->id])
+            ->set('deleteReason', 'Se capturó por error.')
+            ->call('submitPanel')
+            ->assertHasNoErrors()
+            ->call('closePersonPanel')
+            ->call('showHistorySection')
+            ->assertSee('No existía')
+            ->assertSee('Eliminada');
+
+        $this->assertNull(TimeEntry::find($added->id));
+        $this->assertSame(2, TimeEntry::withTrashed()->findOrFail($added->id)->audits()->count());
+    }
+
+    public function test_the_whole_activity_can_be_corrected_without_clashing_with_others(): void
+    {
+        ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+        Carbon::setTestNow(now()->startOfDay()->addHours(18));
+        $today = now()->toDateString();
+        $entry = TimeEntry::with('intervals')->where('user_id', $aux->id)->firstOrFail(); // una hora
+        $begin = $entry->intervals->first()->started_at;
+        $at = fn (int $minutes): string => $begin->copy()->addMinutes($minutes)->format('H:i:s');
+        $other = Customer::create(['name' => 'Cliente B', 'rfc' => 'XBXX010101000', 'created_by' => $aux->id]);
+        $second = TimeEntry::create(array_merge($entry->only(['user_id', 'sub_service_id', 'role_id_snapshot', 'job_position_id_snapshot', 'physical_area_id_snapshot']), [
+            'customer_id' => $other->id, 'entry_date' => $today, 'status' => TimeEntry::STATUS_FINISHED, 'total_duration_seconds' => 3600,
+        ]));
+        $second->intervals()->create(['started_at' => $today.' 13:00:00', 'ended_at' => $today.' 14:00:00']);
+
+        $panel = Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
+            ->call('openPersonPanel', $aux->id)
+            ->call('openActivityEditModal', $entry->id)
+            ->assertSee('Agregar intervalo')
+            ->set('activityCorrectionComment', 'Revisión completa de la actividad.')
+            ->call('saveActivityTimes')
+            ->assertHasErrors(['activityIntervals'])
+            // Misma actividad y cliente que la otra del día: no se permite duplicarla
+            ->set('editCustomerId', $other->id)
+            ->call('saveActivityTimes')
+            ->assertHasErrors(['editSubServiceId'])
+            ->set('editCustomerId', $entry->customer_id)
+            // Un intervalo nuevo que se encima con la otra actividad, y otro con el propio
+            ->call('addActivityInterval')
+            ->set('activityIntervals.1.start', '13:30')
+            ->set('activityIntervals.1.end', '15:00')
+            ->call('saveActivityTimes')
+            ->assertHasErrors(['activityIntervals.1.start'])
+            ->set('activityIntervals.1.start', $at(30))
+            ->set('activityIntervals.1.end', $at(120))
+            ->call('saveActivityTimes')
+            ->assertHasErrors(['activityIntervals.1.start'])
+            ->set('activityIntervals.1.start', $at(120))
+            ->set('activityIntervals.1.end', $at(180))
+            ->call('saveActivityTimes')
+            ->assertHasNoErrors();
+
+        $this->assertSame(7200, $entry->refresh()->total_duration_seconds);
+        $this->assertSame(2, $entry->intervals()->count());
+
+        // Quitar el primer intervalo, cambiar de cliente y mover a otro día
+        $third = Customer::create(['name' => 'Cliente C', 'rfc' => 'XCXX010101000', 'created_by' => $aux->id]);
+        $yesterday = now()->subDay()->toDateString();
+
+        $panel->call('openActivityEditModal', $entry->id)
+            ->call('removeActivityInterval', 0)
+            ->set('editCustomerId', $third->id)
+            ->set('editDate', $yesterday)
+            ->set('activityCorrectionComment', 'Era de otro cliente y de ayer.')
+            ->call('saveActivityTimes')
+            ->assertHasNoErrors()
+            ->call('showHistorySection')
+            ->assertSet('changeHistory.0.kinds', ['start', 'end', 'detail'])
+            ->assertSet('changeHistory.0.details.0', 'Cliente anterior: Cliente A');
+
+        $entry->refresh()->load('intervals');
+        $this->assertSame($third->id, $entry->customer_id);
+        $this->assertSame($yesterday, $entry->entry_date->toDateString());
+        $this->assertSame(3600, $entry->total_duration_seconds);
+        $this->assertSame($yesterday.' '.$at(120), $entry->intervals->sole()->started_at->format('Y-m-d H:i:s'));
+
+        // Un intervalo de otra actividad no se puede colar en la petición
+        $panel->call('openActivityEditModal', $entry->id)
+            ->set('activityIntervals.0.id', $second->intervals()->value('id'))
+            ->set('activityCorrectionComment', 'Petición alterada.')
+            ->call('saveActivityTimes')
+            ->assertStatus(422);
+
+        // Agregar con dos intervalos
+        $day = now()->subDays(3)->toDateString();
+        Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
+            ->call('openPersonAdd', $aux->id)
+            ->set('addDate', $day)
+            ->set('addCustomerId', $third->id)
+            ->set('addSubServiceId', $entry->sub_service_id)
+            ->set('addIntervals.0.start', '09:00')
+            ->set('addIntervals.0.end', '10:00')
+            ->call('addNewInterval')
+            ->set('addIntervals.1.start', '09:30')
+            ->set('addIntervals.1.end', '11:00')
+            ->set('addReason', 'No se registró.')
+            ->call('submitPanel')
+            ->assertHasErrors(['addIntervals.1.start'])
+            ->set('addIntervals.1.start', '10:30')
+            ->call('submitPanel')
+            ->assertHasNoErrors();
+
+        $added = TimeEntry::where('user_id', $aux->id)->whereDate('entry_date', $day)->sole();
+        $this->assertSame(5400, $added->total_duration_seconds);
+        $this->assertSame(2, $added->intervals()->count());
+
+        Carbon::setTestNow();
+    }
+
+    public function test_results_actions_open_the_panel_ready_to_delete_or_add(): void
+    {
+        ['admin' => $admin, 'aux' => $aux] = $this->seedWithEntry();
+        $today = now()->toDateString();
+        $entry = TimeEntry::where('user_id', $aux->id)->firstOrFail();
+
+        Livewire::actingAs($admin)->test(InformeGeneralHoras::class)
+            ->set('selectedCollaboratorIds', [$aux->id])
+            ->set('from', $today)
+            ->set('to', $today)
+            ->call('generateGroupReport')
+            ->assertSee('Agregar actividad')
+            ->assertSee('Acciones')
+            ->assertDontSee('window.print()', false)
+            ->assertDontSee('Tiempo efectivo:')
+            ->assertSee('1 intervalo')
+            ->assertSee('1 cliente')
+            ->call('openActivityEditModal', $entry->id)
+            ->assertSet('panelEntryId', $entry->id)
+            ->call('showPanelTab', 'delete')
+            ->assertSet('deleteActivityIds', [(string) $entry->id])
+            ->assertSee('Vas a eliminar solo esta actividad.')
+            ->assertSee('Eliminar actividad')
+            ->assertSeeHtml('id="crono-chosen-start-0"')
+            ->assertDontSeeHtml('wire:model="deleteActivityIds"')
+            ->call('showAllActivities')
+            ->assertSet('panelEntryId', null)
+            ->assertSet('deleteActivityIds', [])
+            ->call('closePersonPanel')
+            ->call('openActivityDelete', $entry->id)
+            ->assertSet('panelEntryId', $entry->id)
+            ->assertSet('panelUserId', $aux->id)
+            ->assertSet('panelTab', 'delete')
+            ->assertSet('deleteActivityIds', [(string) $entry->id])
+            ->call('closePersonPanel')
+            ->call('openPersonAdd', $aux->id)
+            ->assertSet('panelTab', 'add')
+            ->assertSet('addDate', $today);
+
+        // Abrir el panel no elimina nada: falta el motivo y confirmar
+        $this->assertNotNull(TimeEntry::find($entry->id));
     }
 
     public function test_general_report_displays_all_activity_intervals_and_the_effective_daily_total(): void
@@ -362,8 +669,8 @@ class TimeReportExportTest extends TestCase
             ->set('to', $today)
             ->call('generateGroupReport')
             ->assertSee('Intervalos')
-            ->assertSee('Tiempo efectivo:')
-            ->assertSee('01:30:00');
+            ->assertSee('Tiempo efectivo')
+            ->assertViewHas('activeResultData', fn (array $data): bool => $data['total'] === 5400);
     }
 
     public function test_user_report_includes_activity_detail_by_day(): void
@@ -399,7 +706,7 @@ class TimeReportExportTest extends TestCase
             ->assertSet('reportSection', 'results')
             ->assertSet('activeResultUserId', $aux->id)
             ->assertSeeInOrder(['Personas del informe', 'Detalle de actividades'])
-            ->assertSee('Tiempo efectivo:')
+            ->assertSee('Tiempo efectivo')
             ->assertSee('Reporte individual')
             ->assertSee('Reporte grupal')
             ->assertSee('Reporte general')
