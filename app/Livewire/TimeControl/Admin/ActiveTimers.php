@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 class ActiveTimers extends Component
@@ -23,6 +24,7 @@ class ActiveTimers extends Component
         $this->refreshActiveTimers();
     }
 
+    #[On('active-timers-changed')]
     public function refreshActiveTimers(): void
     {
         $now = Carbon::now($this->timezone());
@@ -36,53 +38,37 @@ class ActiveTimers extends Component
                 'customer:id,name',
                 'subService:id,sub_service',
                 'jobPositionSnapshot:id,name',
-                'physicalAreaSnapshot:id,name',
                 'intervals:id,time_entry_id,started_at,ended_at',
-                'user:id,name,last_name,email,profile_photo_path',
-                'user.superiors:id,name,last_name',
-                'user.subordinates:id,name,last_name',
+                'user:id,name,last_name,email,profile_photo_path,gender',
             ])
             ->get()
             ->sortBy(fn (TimeEntry $entry): string => $this->userName($entry->user))
             ->map(function (TimeEntry $entry) use ($now): array {
                 $user = $entry->user;
-                $openInterval = $entry->intervals
-                    ->whereNull('ended_at')
-                    ->sortByDesc('started_at')
-                    ->first();
+                $intervals = $entry->intervals
+                    ->sortBy(fn ($interval): string => (string) $interval->getRawOriginal('started_at'))
+                    ->map(fn ($interval): array => [
+                        substr((string) $interval->getRawOriginal('started_at'), 11, 5),
+                        $interval->getRawOriginal('ended_at') ? substr((string) $interval->getRawOriginal('ended_at'), 11, 5) : null,
+                    ])->values()->all();
 
                 return [
                     'id' => (int) $entry->id,
                     'user_id' => (int) $entry->user_id,
                     'name' => $this->userName($user),
-                    'email' => $user?->email ?? 'Correo no disponible',
-                    'initials' => $this->initials($this->userName($user)),
                     'photo_url' => $user ? $this->profilePhotoUrl($user) : null,
                     'activity' => $entry->subService?->sub_service ?? 'Actividad no disponible',
                     'customer' => $entry->customer?->name ?? 'Sin cliente asignado',
                     'position' => $entry->jobPositionSnapshot?->name ?? 'Sin puesto asignado',
-                    'area' => $entry->physicalAreaSnapshot?->name ?? 'Sin área asignada',
                     'elapsed_seconds' => $this->elapsedSeconds($entry, $now),
-                    'started_at' => $openInterval
-                        ? Carbon::parse((string) $openInterval->getRawOriginal('started_at'), $this->timezone())->format('H:i')
-                        : '—',
-                    'superiors' => $user?->superiors
-                        ->map(fn (User $superior): array => [
-                            'id' => (int) $superior->id,
-                            'name' => $this->userName($superior),
-                        ])->values()->all() ?? [],
-                    'subordinates' => $user?->subordinates
-                        ->map(fn (User $subordinate): array => [
-                            'id' => (int) $subordinate->id,
-                            'name' => $this->userName($subordinate),
-                        ])->values()->all() ?? [],
+                    ...self::intervalSummary($intervals),
                 ];
             })
             ->values()
             ->all();
 
         if ($this->activeTimers === [] && app()->environment('local')) {
-            $this->activeTimers = $this->localDemoTimers($now);
+            $this->activeTimers = self::localDemoTimers($now);
             $this->showingDemoTimers = true;
         }
 
@@ -94,6 +80,28 @@ class ActiveTimers extends Component
         return view('livewire.time-control.admin.active-timers')->layout('layouts.app');
     }
 
+    /**
+     * Marcas (cada hora de inicio y de fin, en orden) e intervalos completos para el globo, en formato de 12 horas.
+     *
+     * @param  list<array{0:string, 1:?string}>  $intervals  Horas «HH:MM».
+     * @return array{start:?string, times:list<array{0:string, 1:?string}>, marks:list<string>, intervals:list<string>}
+     */
+    private static function intervalSummary(array $intervals): array
+    {
+        $hour = fn (string $time): string => Carbon::createFromFormat('H:i', $time)->format('h:i a');
+
+        $marks = fn (array $list): array => array_map($hour, array_values(array_filter(array_merge([], ...$list))));
+
+        return [
+            'start' => $intervals[0][0] ?? null,
+            'times' => $intervals,
+            'marks' => $marks($intervals),
+            // En la tabla solo van los dos intervalos más recientes; todos salen en el globo
+            'recent' => $marks(array_slice($intervals, -2)),
+            'intervals' => array_map(fn (array $interval): string => $hour($interval[0]).' – '.($interval[1] === null ? 'en curso' : $hour($interval[1])), $intervals),
+        ];
+    }
+
     private function userName(?User $user): string
     {
         if (! $user) {
@@ -103,19 +111,11 @@ class ActiveTimers extends Component
         return trim($user->name.' '.($user->last_name ?? '')) ?: 'Usuario';
     }
 
-    private function initials(string $name): string
-    {
-        return collect(preg_split('/\s+/', trim($name)))
-            ->filter()
-            ->take(2)
-            ->map(fn (string $part): string => mb_strtoupper(mb_substr($part, 0, 1)))
-            ->implode('') ?: '?';
-    }
-
     private function profilePhotoUrl(User $user): ?string
     {
-        if (! $user->profile_photo_path) {
-            return null;
+        // Sin foto propia (o si el archivo falta) va la ilustración de siempre, como en las demás tablas
+        if (! $user->hasProfilePhotoFile()) {
+            return $user->defaultAvatarUrl();
         }
 
         if (config('filesystems.disks.public.driver') === 'local') {
@@ -137,75 +137,65 @@ class ActiveTimers extends Component
         });
     }
 
-    /** @return array<int, array<string, mixed>> */
-    private function localDemoTimers(Carbon $now): array
+    /** Una persona de ejemplo (solo en local), para abrir su panel sin tocar datos reales. */
+    public static function demoTimer(int $id): ?array
     {
-        return [
-            [
-                'id' => -1,
-                'user_id' => -1,
-                'name' => 'Alejandra Medina',
-                'email' => 'alejandra.medina@ejemplo.local',
-                'initials' => 'AM',
-                'photo_url' => null,
-                'activity' => 'Conciliación bancaria',
-                'customer' => 'Comercializadora del Caribe',
-                'position' => 'Auxiliar de Auditoría',
-                'area' => 'Contabilidad',
-                'elapsed_seconds' => 8137,
-                'started_at' => $now->copy()->subSeconds(8137)->format('H:i'),
-                'superiors' => [['id' => -11, 'name' => 'María Fernández']],
-                'subordinates' => [],
-            ],
-            [
-                'id' => -2,
-                'user_id' => -2,
-                'name' => 'Carlos Jesús Campos',
-                'email' => 'carlos.campos@ejemplo.local',
-                'initials' => 'CC',
-                'photo_url' => null,
-                'activity' => 'Revisión de pólizas contables',
-                'customer' => 'Grupo Contable Mérida',
-                'position' => 'Contador Senior',
-                'area' => 'Contabilidad',
-                'elapsed_seconds' => 5422,
-                'started_at' => $now->copy()->subSeconds(5422)->format('H:i'),
-                'superiors' => [['id' => -12, 'name' => 'Laura Méndez']],
-                'subordinates' => [['id' => -21, 'name' => 'Diego Cen']],
-            ],
-            [
-                'id' => -3,
-                'user_id' => -3,
-                'name' => 'Diego Cen',
-                'email' => 'diego.cen@ejemplo.local',
-                'initials' => 'DC',
-                'photo_url' => null,
-                'activity' => 'Captura de movimientos',
-                'customer' => 'Administradora Peninsular',
-                'position' => 'Becario Contable',
-                'area' => 'Contabilidad',
-                'elapsed_seconds' => 2984,
-                'started_at' => $now->copy()->subSeconds(2984)->format('H:i'),
-                'superiors' => [['id' => -13, 'name' => 'Carlos Jesús Campos']],
-                'subordinates' => [],
-            ],
-            [
-                'id' => -4,
-                'user_id' => -4,
-                'name' => 'Maydeli Lisseth Hernández',
-                'email' => 'maydeli.hernandez@ejemplo.local',
-                'initials' => 'MH',
-                'photo_url' => null,
-                'activity' => 'Cálculo y revisión de impuestos',
-                'customer' => 'Consultoría Fiscal del Mayab',
-                'position' => 'Auxiliar de Nómina',
-                'area' => 'Contabilidad',
-                'elapsed_seconds' => 10451,
-                'started_at' => $now->copy()->subSeconds(10451)->format('H:i'),
-                'superiors' => [['id' => -14, 'name' => 'Dionicio Farfán']],
-                'subordinates' => [],
-            ],
+        if (! app()->environment('local')) {
+            return null;
+        }
+
+        $now = Carbon::now((string) config('time-control.timezone', 'America/Mexico_City'));
+
+        return collect(self::localDemoTimers($now))->firstWhere('id', $id);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private static function localDemoTimers(Carbon $now): array
+    {
+        $people = [
+            ['Alejandra Medina', 'Conciliación bancaria', 'Comercializadora del Caribe', 'Auxiliar de Auditoría', 8137, 'mujer'],
+            ['Carlos Jesús Campos', 'Revisión de pólizas contables', 'Grupo Contable Mérida', 'Contador Senior', 5422, 'hombre'],
+            ['Diego Cen', 'Captura de movimientos', 'Administradora Peninsular', 'Becario Contable', 2984, 'hombre'],
+            ['Maydeli Lisseth Hernández', 'Cálculo y revisión de impuestos', 'Consultoría Fiscal del Mayab', 'Auxiliar de Nómina', 10451, 'mujer'],
+            ['Fernanda Ruiz Canul', 'Declaraciones mensuales', 'Distribuidora del Golfo', 'Contador Junior', 19340, 'mujer'],
+            ['Jorge Alberto Pech', 'Soporte a usuarios', 'González, Alonzo y Asociados', 'Auxiliar de Sistemas', 1265, 'hombre'],
+            ['Mariana López Uc', 'Emisión de facturación electrónica', 'Centro de Acopio de Metales del Mayab', 'Auxiliar contable', 7421, 'mujer'],
+            ['Ricardo Esteban Poot', 'Auditoría de cuentas por cobrar', 'Constructora Itzá', 'Auditor Senior', 12908, 'hombre'],
+            ['Sofía Chan Baeza', 'Revisión de nómina', 'Hotelera Costa Maya', 'Auxiliar de Auditoría', 4310, 'mujer'],
+            ['Luis Dzul Aké', 'Captura de pólizas', 'Comercializadora del Caribe', 'Becario Contable', 655, 'hombre'],
+            ['Gabriela Torres May', 'Conciliación de impuestos', 'Grupo Contable Mérida', 'Contador Senior', 15875, 'mujer'],
+            ['Andrés Cauich Tun', 'Respaldo de bases de datos', 'Administradora Peninsular', 'Auxiliar de Sistemas', 3492, 'hombre'],
         ];
+
+        // Cada ejemplo trae entre 1 y 4 intervalos (con pausas de 15 minutos) para ver cómo se acomodan
+        return array_map(function (array $person, int $index) use ($now): array {
+            [$name, $activity, $customer, $position, $elapsed, $gender] = $person;
+            $count = [3, 1, 2, 4][$index % 4];
+            $length = intdiv($elapsed, $count);
+            $cursor = $now->copy()->subSeconds($elapsed + ($count - 1) * 900);
+            $intervals = [];
+
+            for ($i = 0; $i < $count; $i++) {
+                $start = $cursor->format('H:i');
+                $cursor->addSeconds($length);
+                $intervals[] = [$start, $i === $count - 1 ? null : $cursor->format('H:i')];
+                $cursor->addSeconds($i < $count - 1 ? 900 : 0);
+            }
+
+            $intervals[$count - 1][0] = $now->copy()->subSeconds($elapsed - $length * ($count - 1))->format('H:i');
+
+            return [
+                'id' => -1 - $index,
+                'user_id' => -1 - $index,
+                'name' => $name,
+                'photo_url' => asset('img/avatars/'.$gender.'-'.($index % 2 + 1).'.png'),
+                'activity' => $activity,
+                'customer' => $customer,
+                'position' => $position,
+                'elapsed_seconds' => $elapsed,
+                ...self::intervalSummary($intervals),
+            ];
+        }, $people, array_keys($people));
     }
 
     private function timezone(): string
