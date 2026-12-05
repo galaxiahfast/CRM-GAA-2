@@ -240,7 +240,8 @@
         [data-attendance-admin] .attn-person-id { text-box: trim-both cap alphabetic; }
         /* El check tiene su propia zona (36px) para marcar sin abrir la ventana; el resto del recuadro abre la configuración del checador */
         [data-attendance-admin] .attendance-pick .attn-pick-check { height: 36px; width: 36px; margin: -10px -10px -10px 0; }
-        [data-attendance-admin] .attendance-pick:focus-visible { outline: 2px solid var(--panel-text); outline-offset: 2px; }
+        [data-attendance-admin] .attendance-pick:focus { outline: none; }
+        [data-attendance-admin] .attendance-pick:focus-visible { background: var(--panel-hover); }
         /* Personas de cada área: tantas columnas como quepan sin apretar el nombre (cada recuadro, mínimo 230px) */
         [data-attendance-admin] .attn-pair-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
         /* Cada persona en su propio recuadro (borde gris, 18px) con 20px entre ellos; la foto con borde */
@@ -346,7 +347,8 @@
         .attn-marks-balloon-list > span { display: flex; justify-content: space-between; gap: 20px; }
         /* Filas de jornadas: toda la fila abre el panel; las quitadas del informe se ven en gris */
         [data-attendance-admin] .attn-results-table tbody tr.attendance-row { cursor: pointer; }
-        [data-attendance-admin] .attn-results-table tbody tr.attendance-row:focus-visible { outline: 2px solid var(--panel-text); outline-offset: -2px; }
+        [data-attendance-admin] .attn-results-table tbody tr.attendance-row:focus { outline: none; }
+        [data-attendance-admin] .attn-results-table tbody tr.attendance-row:focus-visible { background: var(--panel-hover); }
         [data-attendance-admin] .attendance-row-excluded td { color: var(--dash-muted); text-decoration: line-through; }
         /* Panel de la jornada: usa los estilos de la ficha del organigrama; aquí solo lo propio (hora, quitar marca, total) */
         #attendance-edit-modal .attn-suggestion { display: flex; flex-direction: column; gap: 20px; padding: 20px; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 18px; }
@@ -409,7 +411,6 @@
         /* Historial de cambios con la misma tabla que «Ver resultados»: una fila por cambio, centrada. Lo que cambió muestra
            el valor nuevo arriba y, a 20px, el anterior en gris y tachado. Al pasar el puntero en la fila se abre el motivo y quién lo hizo.
            Cada cambio es un tbody, así que la línea gris también separa un cambio del siguiente */
-        [data-attendance-admin] .attn-results-table.attn-history-table tbody + tbody tr:first-child td { box-shadow: inset 0 1px 0 var(--panel-border); }
         [data-attendance-admin] .attn-results-table.attn-history-table .attn-history-muted { color: var(--dash-muted); }
         [data-attendance-admin] .attn-results-table.attn-history-table td.attn-history-person { text-align: left; }
         [data-attendance-admin] .attn-history-table .attn-history-name { display: block; overflow: clip; overflow-clip-margin: 6px; text-overflow: ellipsis; white-space: nowrap; }
@@ -431,9 +432,9 @@
         /* Textos largos del panel justificados para que se vean ordenados */
         #attendance-edit-modal#attendance-edit-modal :is(.org-help, .org-text20) { text-align: justify; }
         /* Tabla de jornadas con las mismas líneas que las tarjetas de «Preparar informe» (encabezado del área y sus filas):
-           una línea gris debajo del encabezado, entre cada fila y arriba del pie de totales; sin fondos de color */
-        [data-attendance-admin] .attn-results-table thead th { box-shadow: inset 0 -1px 0 var(--panel-border); }
-        [data-attendance-admin] .attn-results-table tbody tr + tr td { box-shadow: inset 0 1px 0 var(--panel-border); }
+           una línea gris arriba de cada fila (la de la primera separa el encabezado) y arriba del pie de totales; sin fondos de color.
+           El encabezado no dibuja la suya: al cambiar de página se juntaba con la de la primera fila visible y se veía más gruesa */
+        [data-attendance-admin] .attn-results-table tbody td { box-shadow: inset 0 1px 0 var(--panel-border); }
         [data-attendance-admin] .attn-results-table tfoot td { box-shadow: inset 0 1px 0 var(--panel-border); }
         /* Encabezado, jornadas y pie del mismo alto (90px): 20px arriba y abajo y dos renglones de 15px con 20px entre ellos.
            Las marcas van de dos en dos; las líneas se dibujan por dentro para no sumar alto. */
