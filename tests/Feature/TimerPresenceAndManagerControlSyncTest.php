@@ -388,6 +388,35 @@ class TimerPresenceAndManagerControlSyncTest extends TestCase
         $this->assertDatabaseHas('managercontrol_timer_syncs', ['work_date' => '2026-11-13', 'status' => 'edited']);
     }
 
+    public function test_sending_one_person_never_retires_the_records_of_the_others_and_restores_its_own(): void
+    {
+        [$ana, $customer, $sub] = $this->seedData();
+        $this->linkAll($ana, $customer, $sub);
+        $beto = User::create(['name' => 'Beto', 'last_name' => 'Díaz', 'email' => 'beto@test.mx', 'password' => Hash::make('secret'), 'role_id' => $ana->role_id]);
+        UserOrganizationalProfile::create(['user_id' => $beto->id, 'job_position_id' => $ana->activeOrganizationalProfile->job_position_id,
+            'physical_area_id' => $ana->activeOrganizationalProfile->physical_area_id, 'valid_from' => '2026-01-01', 'is_active' => true]);
+        ManagerControlEmployeeLink::query()->create(['user_id' => $beto->id, 'legacy_employee_id' => 8, 'legacy_employee_name' => 'Beto Díaz']);
+        Carbon::setTestNow('2026-11-14 20:00:00');
+        $mine = $this->entry($ana, $customer, $sub, '2026-11-12', '09:00:00', '11:00:00');
+        $this->entry($beto, $customer, $sub, '2026-11-12', '09:00:00', '10:00:00');
+        app(TimerSync::class)->run(null, null, true);
+        $this->mcRows = [
+            $this->mcRow(9001, '2026-11-12', 2.0, description: 'Registrado desde el Cronómetro del CRM'),
+            $this->mcRow(9002, '2026-11-12', 1.0, description: 'Registrado desde el Cronómetro del CRM'),
+        ];
+
+        $this->writes->calls = [];
+        $this->assertSame(0, app(TimerSync::class)->run(null, null, true, $ana->id)['deleted']);
+        $this->assertSame([], $this->writes->calls);
+
+        // Se quita la actividad (se da de baja) y después vuelve: se crea de nuevo
+        $mine->delete();
+        $this->assertSame(1, app(TimerSync::class)->run(null, null, true, $ana->id)['deleted']);
+        $this->mcRows = [];
+        $this->entry($ana, $customer, $sub, '2026-11-12', '09:00:00', '11:00:00');
+        $this->assertSame(1, app(TimerSync::class)->run(null, null, true, $ana->id)['created']);
+    }
+
     public function test_unlinked_users_customers_or_activities_are_reported_and_not_sent(): void
     {
         [$aux, $customer, $sub] = $this->seedData();

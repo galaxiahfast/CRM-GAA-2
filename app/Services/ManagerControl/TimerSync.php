@@ -125,6 +125,8 @@ class TimerSync
         $sent = DB::table('managercontrol_timer_syncs')
             ->where('status', 'synced')->whereNotNull('legacy_record_id')
             ->whereDate('work_date', '>=', $start)->whereDate('work_date', '<=', $end)
+            // Al enviar lo de una sola persona solo se revisa lo suyo: lo de los demás no está en $groups y no se borró
+            ->when($onlyUserId !== null, fn ($query) => $query->where('user_id', $onlyUserId))
             ->get();
         foreach ($sent as $previous) {
             $workDate = substr((string) $previous->work_date, 0, 10);
@@ -244,7 +246,8 @@ class TimerSync
             'exact_hours' => round($seconds / 3600, 2), 'description' => $description];
         $base = ['legacy_employee_id' => $employeeId, 'legacy_customer_id' => $customerId, 'legacy_activity_id' => $activityId, 'sent_seconds' => $seconds, 'sent_hours' => $sentHours, 'sent_description' => $description, 'message' => null];
 
-        if ($previous === null || $previous->legacy_record_id === null) {
+        // Lo que el CRM dio de baja y vuelve a existir (se regresó el cliente, la actividad o la fecha) se crea de nuevo
+        if ($previous === null || $previous->legacy_record_id === null || $previous->status === 'deleted') {
             return $this->create($key, (int) $employeeId, $data, $base, $apply, $sentHours);
         }
 
