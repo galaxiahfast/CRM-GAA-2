@@ -211,7 +211,7 @@ class RegistroActividades extends Component
                 return 'Escribe exactamente el nombre de la actividad para confirmar.';
             }
 
-            $entry->delete();
+            $entry->forceDelete();
 
             return null;
         });

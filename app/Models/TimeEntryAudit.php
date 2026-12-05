@@ -21,7 +21,8 @@ class TimeEntryAudit extends Model
 
     public function timeEntry()
     {
-        return $this->belongsTo(TimeEntry::class);
+        // Incluye las actividades eliminadas: su historial se sigue mostrando
+        return $this->belongsTo(TimeEntry::class)->withTrashed();
     }
 
     // El administrador que realizó la modificación

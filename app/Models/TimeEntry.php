@@ -3,10 +3,14 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Log;
 
 class TimeEntry extends Model
 {
+    /** Solo se ocultan las que elimina un administrador (con su historial); lo que borra cada quien se borra del todo. */
+    use SoftDeletes;
+
     public const STATUS_IN_PROGRESS = 0;
     public const STATUS_PAUSED = 1;
     public const STATUS_FINISHED = 2;
