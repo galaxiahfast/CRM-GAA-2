@@ -71,6 +71,20 @@ class GestionRelacionesJerarquicas extends Component
         }
     }
 
+    /** Pestañas del panel: conservan el cliente con el que se abrió. */
+    public function setMode(string $mode): void
+    {
+        $this->authorizeManagement();
+        abort_unless(in_array($mode, ['crear', 'editar', 'eliminar'], true), 404);
+
+        $this->mode = $mode;
+        $this->resetAssignmentState();
+
+        if ($this->lockedCustomerId !== null && $mode !== 'crear') {
+            $this->updatedSelectedCustomer($this->lockedCustomerId);
+        }
+    }
+
     public function closeModal(): void
     {
         $this->lockedCustomerId = null;

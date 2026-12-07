@@ -1,0 +1,98 @@
+@once
+<style>
+    /* Panel lateral como el de Cronómetro y Reloj Checador: encabezado en gris, pestañas de carpeta y la hoja en blanco */
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs):not(#_) { --adm-gray: color-mix(in srgb, var(--panel-text, #000) 8%, var(--panel-surface, #fff)); background: var(--adm-gray) !important; }
+    html.module-dark-theme [data-administration-modal] .administration-form-panel:has(.adm-tabs) { --panel-surface: #09090b; --panel-text: #ffffff; }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs):not(#_) > form { background: transparent !important; }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs):not(#_) header { border: 0 !important; background: var(--adm-gray) !important; }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs):not(#_) .adm-tabs { display: flex; flex-shrink: 0; align-items: flex-end; margin: 0; padding: 0; border: 0 !important; background: var(--adm-gray) !important; }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-tab { min-width: 0; flex: 0 1 130px; overflow: hidden; padding: 15px 10px !important; border: 0; border-radius: 20px 20px 0 0; color: var(--panel-text, #000); font-size: 15px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; transition: background-color 220ms ease; }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-tab:nth-child(1) { background: color-mix(in srgb, var(--panel-text, #000) 10%, var(--panel-surface, #fff)); }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-tab:nth-child(2) { background: color-mix(in srgb, var(--panel-text, #000) 13%, var(--panel-surface, #fff)); }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-tab:nth-child(3) { background: color-mix(in srgb, var(--panel-text, #000) 16%, var(--panel-surface, #fff)); }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-tab:nth-child(4) { background: color-mix(in srgb, var(--panel-text, #000) 19%, var(--panel-surface, #fff)); }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-tab:hover { background: color-mix(in srgb, var(--panel-text, #000) 20%, var(--panel-surface, #fff)); }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-tab.is-on { background: var(--panel-surface, #fff); animation: adm-tab-in 220ms ease; }
+    @keyframes adm-tab-in { from { transform: translateY(5px); } }
+    /* En celular cada pestaña toma el ancho de su nombre para que ninguno se corte */
+    @media (max-width: 639px) { [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-tab { flex: 1 1 auto; padding: 15px 4px !important; } }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-sheet:not(#_) { overflow: hidden; border-radius: 18px 18px 0 0; background: var(--panel-surface, #fff) !important; }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) .adm-tabs:has(.adm-tab:first-child.is-on) ~ .adm-sheet:not(#_) { border-top-left-radius: 0; }
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) footer:not(#_) { border: 0 !important; background: var(--panel-surface, #fff) !important; }
+    /* El contenido se desvanece arriba y abajo solo cuando hay más por ver (sigue la posición del desplazamiento) */
+    @@property --adm-fade-top { syntax: '<length>'; inherits: false; initial-value: 0px; }
+    @@property --adm-fade-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
+    @@keyframes adm-fade-top { from { --adm-fade-top: 0px; } to { --adm-fade-top: 30px; } }
+    @@keyframes adm-fade-bottom { from { --adm-fade-bottom: 30px; } to { --adm-fade-bottom: 0px; } }
+    @@supports (animation-timeline: scroll()) {
+        [data-administration-modal] .administration-form-panel .adm-sheet .administration-form-scrollbar:not(#_):not(#_) { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--adm-fade-top), #000 calc(100% - var(--adm-fade-bottom)), transparent 100%) !important; mask-image: linear-gradient(to bottom, transparent 0, #000 var(--adm-fade-top), #000 calc(100% - var(--adm-fade-bottom)), transparent 100%) !important; animation: adm-fade-top linear both, adm-fade-bottom linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0px 30px, calc(100% - 30px) 100%; }
+    }
+    /* Flechas de desplazamiento */
+    [data-administration-modal] .adm-sheet .org-scroll-hint { position: absolute; left: 50%; bottom: 20px; z-index: 5; display: grid; height: 40px; width: 40px; place-items: center; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 9999px; background: var(--panel-surface, #fff); color: var(--panel-text, #000); opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-50%); transition: opacity 200ms ease, visibility 0s linear 200ms; }
+    [data-administration-modal] .adm-sheet .org-scroll-hint.is-up { top: 20px; bottom: auto; }
+    [data-administration-modal] .adm-sheet .org-scroll-hint.is-on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 200ms ease, visibility 0s; }
+
+    /* ===== Contenido minimalista (igual en todos los paneles) =====
+       Siempre 20px entre las pestañas y el contenido: el área que se desplaza empieza 20px abajo y el pie pone los 20px de abajo. */
+    [data-administration-modal] .administration-form-panel:has(.adm-tabs) { --adm-muted: color-mix(in srgb, var(--panel-text, #000) 58%, transparent); --adm-line: var(--panel-border, #a1a1aa); }
+    [data-administration-modal] .adm-sheet > [x-ref="scroller"]:not(#_):not(#_) { top: 20px !important; bottom: 0 !important; }
+    [data-administration-modal] .adm-sheet > [x-ref="scroller"] > div:not(#_):not(#_) { padding-top: 0 !important; padding-bottom: 0 !important; }
+    [data-administration-modal] .adm-sheet > .administration-form-thumb:not(#_) { margin-top: 20px; }
+    /* Campos heredados: el texto no se corta dentro de los 47px */
+    [data-administration-modal] .adm-sheet :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select):not(#_):not(#_) { padding-top: 0 !important; padding-bottom: 0 !important; line-height: normal !important; border-radius: 18px !important; }
+    [data-administration-modal] .adm-sheet select:not(#_):not(#_) { padding-right: 50px !important; }
+
+    [data-administration-modal] .adm-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
+    [data-administration-modal] .adm-block { display: flex; min-width: 0; flex-direction: column; gap: 20px; margin: 0; padding: 0; border: 0; transition: opacity 150ms ease; }
+    [data-administration-modal] .adm-block.is-off { opacity: .5; }
+    [data-administration-modal] .adm-sheet :is(.adm-block, .adm-field, .adm-box, .adm-stack, .adm-move > div) > *:not(#_):not(#_) { margin-top: 0 !important; margin-bottom: 0 !important; }
+    [data-administration-modal] .adm-head { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 15px; }
+    [data-administration-modal] .adm-sheet .adm-title:not(#_) { margin: 0 !important; font-size: 15px !important; font-weight: 600 !important; line-height: 15px !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--panel-text) !important; }
+    [data-administration-modal] .adm-muted { color: var(--adm-muted); line-height: 15px; }
+    [data-administration-modal] .adm-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    @media (max-width: 639px) { [data-administration-modal] .adm-grid2 { grid-template-columns: minmax(0, 1fr); } }
+    [data-administration-modal] .adm-field { display: flex; min-width: 0; flex-direction: column; gap: 15px; }
+    [data-administration-modal] .adm-label { display: block; margin: 0; font-size: 15px; line-height: 15px; color: var(--adm-muted); }
+    [data-administration-modal] .adm-sheet .adm-input:not(#_):not(#_) { display: block; width: 100%; height: 47px !important; min-height: 47px !important; margin: 0 !important; padding: 0 20px !important; border: 1px solid var(--adm-line) !important; border-radius: 18px !important; background: transparent !important; box-shadow: none !important; font-size: 15px !important; color: var(--panel-text) !important; }
+    [data-administration-modal] .adm-sheet textarea.adm-input:not(#_):not(#_) { height: auto !important; min-height: 100px !important; padding: 15px 20px !important; line-height: 20px !important; resize: none; }
+    [data-administration-modal] .adm-sheet .adm-input:focus:not(#_):not(#_) { border-color: var(--panel-text) !important; outline: none !important; }
+    [data-administration-modal] .adm-sheet .adm-input:disabled:not(#_):not(#_) { opacity: .5; cursor: not-allowed; }
+    [data-administration-modal] .adm-sheet fieldset.adm-block:not(#_) { min-width: 0; }
+
+    /* Una sola caja por grupo, con renglones planos adentro (nada de cajas dentro de cajas) */
+    [data-administration-modal] .adm-box { display: flex; min-width: 0; flex-direction: column; gap: 20px; padding: 20px; border: 1px solid var(--adm-line); border-radius: 18px; background: var(--panel-surface, #fff); }
+    [data-administration-modal] .adm-sheet .adm-box-title:not(#_):not(#_) { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin: 0; font-size: 15px; font-weight: 600; line-height: 15px; color: var(--panel-text); }
+    [data-administration-modal] .adm-box-title > span { font-weight: 400; color: var(--adm-muted); }
+    [data-administration-modal] .adm-item { display: flex; min-width: 0; align-items: flex-start; gap: 15px; }
+    [data-administration-modal] .adm-item-text { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 15px; margin: 0; cursor: inherit; }
+    [data-administration-modal] label.adm-item-text { cursor: pointer; }
+    [data-administration-modal] .adm-item-name { display: block; min-width: 0; font-size: 15px; line-height: 15px; color: var(--panel-text); }
+    [data-administration-modal] .adm-item-desc { display: block; min-width: 0; margin-top: -3px; font-size: 15px; line-height: 20px; color: var(--adm-muted); }
+    [data-administration-modal] .adm-clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    [data-administration-modal] .adm-state { flex: none; font-size: 15px; line-height: 15px; color: var(--adm-muted); }
+    [data-administration-modal] .adm-state.is-on { color: #15803d; }
+    html.module-dark-theme [data-administration-modal] .adm-state.is-on { color: #4ade80; }
+    [data-administration-modal] .adm-sheet .adm-check:not(#_):not(#_) { -webkit-appearance: none; appearance: none; flex: none; height: 18px; width: 18px; margin: -1.5px 0 0; padding: 0; border: 1px solid var(--adm-line); border-radius: 5px; background: var(--panel-surface, #fff) center / 12px no-repeat; box-shadow: none; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
+    [data-administration-modal] .adm-sheet .adm-check:checked:not(#_):not(#_) { border-color: var(--panel-text); background-color: var(--panel-text); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 10 3 3 7-7'/%3E%3C/svg%3E"); }
+    html.module-dark-theme [data-administration-modal] .adm-sheet .adm-check:checked:not(#_):not(#_) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 10 3 3 7-7'/%3E%3C/svg%3E"); }
+    [data-administration-modal] .adm-sheet .adm-check:disabled:not(#_):not(#_) { cursor: not-allowed; opacity: .5; }
+    [data-administration-modal] .adm-sheet .adm-check:focus-visible:not(#_) { outline: 1px solid var(--panel-text); outline-offset: 2px; }
+    [data-administration-modal] .adm-link { flex: none; margin: -10px; padding: 10px; border-radius: 10px; font-size: 15px; font-weight: 500; line-height: 15px; color: #15803d; white-space: nowrap; transition: opacity 150ms ease; }
+    html.module-dark-theme [data-administration-modal] .adm-link { color: #4ade80; }
+    [data-administration-modal] .adm-link:hover { opacity: .7; }
+    [data-administration-modal] .adm-icon-btn { display: grid; flex: none; height: 30px; width: 30px; margin: -7.5px -7.5px -7.5px 0; place-items: center; border-radius: 10px; color: var(--adm-muted); transition: color 150ms ease; }
+    [data-administration-modal] .adm-icon-btn:hover, [data-administration-modal] .adm-icon-btn[aria-expanded="true"] { color: var(--panel-text); }
+    [data-administration-modal] .adm-sheet .adm-btn:not(#_) { display: inline-flex; flex: none; height: 47px; align-items: center; justify-content: center; padding: 0 20px; border: 1px solid var(--panel-text); border-radius: 18px; background: var(--panel-text); color: var(--panel-surface, #fff); font-size: 15px; line-height: 15px; white-space: nowrap; transition: opacity 150ms ease; }
+    [data-administration-modal] .adm-sheet .adm-btn:hover:not(#_) { opacity: .85; }
+    [data-administration-modal] .adm-sheet .adm-btn:disabled:not(#_) { opacity: .5; cursor: not-allowed; }
+    /* Listas largas dentro de una caja: hasta 300px con el mismo scroll delgado del panel */
+    [data-administration-modal] .adm-list { position: relative; min-width: 0; }
+    [data-administration-modal] .adm-sheet .adm-list-scroll:not(#_) { display: flex; max-height: 300px; flex-direction: column; gap: 20px; overflow-y: auto; }
+    [data-administration-modal] .adm-sheet .adm-list-scroll > div:not(#_):not(#_):not(#_) { padding: 0 20px 0 0 !important; }
+    [data-administration-modal] .adm-move { display: flex; min-width: 0; align-items: flex-start; gap: 15px; }
+    [data-administration-modal] .adm-move > div { min-width: 0; flex: 1 1 auto; }
+    [data-administration-modal] .adm-empty-line { margin: 0; font-size: 15px; line-height: 15px; color: var(--adm-muted); }
+    /* Botones para elegir el grupo de permisos: 47px, como los demás */
+    [data-administration-modal] .adm-sheet .role-choice:not(#_):not(#_) { display: flex; min-height: 47px; height: 47px; align-items: center; justify-content: space-between; gap: 15px; padding: 0 20px; border-radius: 18px !important; font-size: 15px; line-height: 15px; }
+</style>
+@endonce

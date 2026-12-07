@@ -61,7 +61,7 @@
     @if ($showModal)
         @teleport('body')
             <div>
-                <x-administration-form-modal
+                <x-administration-form-modal :tabs="[ ['label' => 'Editar', 'click' => 'setActiveTab(\'editar\')', 'active' => $activeTab === 'editar'], ['label' => 'Agregar', 'click' => 'setActiveTab(\'crear\')', 'active' => $activeTab === 'crear'], ['label' => 'Eliminar', 'click' => 'setActiveTab(\'eliminar\')', 'active' => $activeTab === 'eliminar'], ]"
                     submit="save"
                     cancel-action="closeModal"
                     modal-id="customer-catalog-management"

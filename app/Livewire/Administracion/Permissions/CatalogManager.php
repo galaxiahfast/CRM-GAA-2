@@ -68,6 +68,20 @@ class CatalogManager extends Component
         }
     }
 
+    /** Pestañas del panel: conservan el grupo con el que se abrió. */
+    public function setActiveTab(string $tab): void
+    {
+        $this->authorizeManagement();
+        abort_unless(in_array($tab, ['crear', 'editar', 'eliminar'], true), 404);
+
+        $this->activeTab = $tab;
+        $this->resetFormState();
+
+        if ($this->lockedRecordId !== null && $tab !== 'crear') {
+            $this->updatedSelectedGroupId($this->lockedRecordId);
+        }
+    }
+
     public function closeModal(): void
     {
         $this->lockedRecordId = null;
