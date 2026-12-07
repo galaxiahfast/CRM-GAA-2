@@ -318,12 +318,13 @@ HTML);
         $this->assertNotFalse($backupPosition);
         $this->assertNotFalse($technicalPosition);
         $this->assertNotFalse($supportPosition);
-        $this->assertGreaterThan($activitiesPosition, $managementPosition);
-        $this->assertGreaterThan($managementPosition, $documentsPosition);
+        // Gestión de Respaldos va en Documentos, después de los reportes
+        $this->assertGreaterThan($activitiesPosition, $documentsPosition);
         $this->assertGreaterThan($documentsPosition, $deliveryPosition);
         $this->assertGreaterThan($deliveryPosition, $technicalPosition);
         $this->assertGreaterThan($technicalPosition, $backupPosition);
-        $this->assertGreaterThan($backupPosition, $supportPosition);
+        $this->assertGreaterThan($backupPosition, $managementPosition);
+        $this->assertGreaterThan($managementPosition, $supportPosition);
     }
 
     public function test_pdf_service_generates_a_valid_pdf(): void

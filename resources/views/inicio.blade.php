@@ -101,9 +101,6 @@
     if ($isTimeAdmin || $canProductivity) {
         $monitoring[] = ['Gráficos Generales', 'Revisa el avance y las horas por persona y cliente.', route('time.dashboard'), 'chart'];
     }
-    if (Gate::allows('access-system-backups')) {
-        $monitoring[] = ['Gestión de Respaldos', 'Sube, consulta y exporta respaldos.', route('activity-backups.index'), 'database'];
-    }
     if ($monitoring !== []) {
         $sections['Monitoreo'] = $monitoring;
     }
@@ -135,6 +132,9 @@
     if (Gate::allows('manage-backup-reports')) {
         $documents[] = ['Reporte de Respaldos', 'Revisa el estado de los respaldos por servidor.', route('soporte.reportes-respaldos'), 'server'];
     }
+    if (Gate::allows('access-system-backups')) {
+        $documents[] = ['Gestión de Respaldos', 'Sube, consulta y exporta respaldos.', route('activity-backups.index'), 'database'];
+    }
     if ($documents !== []) {
         $sections['Documentos'] = $documents;
     }
@@ -153,7 +153,7 @@
 @php
     $sectionMeta = [
         'General' => ['dashboard', 'Estructura de la organización y avance de los clientes.'],
-        'Monitoreo' => ['clock', 'Asistencia, actividades, horas y respaldos del equipo.'],
+        'Monitoreo' => ['clock', 'Asistencia, actividades y horas del equipo.'],
         'Información' => ['users', 'Colaboradores, permisos y conciliaciones de los clientes.'],
         'Documentos' => ['report', 'Hojas de entrega, reportes de soporte y respaldos.'],
         'Soporte' => ['ticket', 'Preguntas frecuentes, chat de soporte y tu cuenta.'],

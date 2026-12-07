@@ -168,7 +168,7 @@ return [
         [
             'key' => 'backups.manage',
             'name' => 'Gestión de Respaldos',
-            'module' => 'Monitoreo',
+            'module' => 'Documentos',
             'description' => 'Consulta, genera y administra respaldos del sistema.',
             'visual' => 'backups',
             'sort_order' => 110,
