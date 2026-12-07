@@ -68,6 +68,18 @@ class GestionRoles extends Component
         }
     }
 
+    /** Pestañas «Editar» y «Eliminar» del panel (lo escrito para confirmar la baja no se arrastra). */
+    public function setActiveTab(string $tab): void
+    {
+        $this->authorizeRoleManagement();
+        abort_unless(in_array($tab, ['edit', 'delete'], true), 404);
+
+        $this->activeTab = $tab;
+        $this->deleteConfirmationName = '';
+        $this->deleteConfirmationWord = '';
+        $this->resetValidation();
+    }
+
     public function updatedSearch()
     {
         $this->loadRoles();

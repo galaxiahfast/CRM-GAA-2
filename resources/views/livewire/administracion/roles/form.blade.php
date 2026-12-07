@@ -3,12 +3,20 @@
         && in_array($role, ['Administrador', 'Coordinador', 'Contador', 'Auxiliar'], true);
     $modalTitle = $mode === 'edit' ? 'Editar rol' : 'Crear nuevo rol';
     $inputClasses = 'mt-[15px] block w-full rounded-lg border border-[#B7CEEA] bg-transparent px-[20px] py-[15px] text-[15px] leading-[30px] text-[#102A52] shadow-none outline-none focus:border-[#B7CEEA] focus:outline-none focus:ring-0';
+    // El mismo orden de pestañas que las demás ventanas (solo dentro de Administración)
+    $drawerTabs = $embedded ? [
+        ['label' => 'Editar', 'click' => "\$parent.openRoleManagement('editar')", 'active' => $mode === 'edit'],
+        ['label' => 'Agregar', 'click' => "\$parent.openRoleManagement('crear')", 'active' => $mode === 'create'],
+        ['label' => 'Eliminar', 'click' => "\$parent.openRoleManagement('eliminar')", 'active' => false],
+    ] : [];
 @endphp
 
 <x-administration-form-modal
+    subtitle="Define los accesos de cada rol y a quién se asigna."
     submit="save"
     cancel-action="cancel"
     modal-id="role-form"
+    :tabs="$drawerTabs"
     :title="$modalTitle"
     :carousel-style="true"
 >
@@ -63,55 +71,45 @@
     @endunless
 
     <x-slot name="form">
-        <section class="rounded-xl border border-[#CAD7E7] bg-transparent p-[20px]">
-            <div class="mb-[10px]">
-                <h2 class="text-[13px] font-bold uppercase leading-5 tracking-[.12em] text-[#1A3A6B]">Información del rol</h2>
-            </div>
-
-            <div class="grid grid-cols-1 gap-[15px]">
-                <div class="min-w-0">
-                    <label for="role" class="block text-[15px] leading-[30px] text-[#102A52]">Rol</label>
-                    <input
-                        id="role"
-                        type="text"
-                        maxlength="255"
-                        wire:model.defer="role"
-                        class="{{ $inputClasses }} {{ $isProtectedSystemRole ? 'cursor-not-allowed opacity-60' : '' }}"
-                        @readonly($isProtectedSystemRole)
-                    >
-                    <x-input-error for="role" class="mt-[15px] text-[15px]" />
+        <div class="adm-stack">
+            <section class="adm-block">
+                <h2 class="adm-title">Información del rol</h2>
+                <div class="adm-field">
+                    <label for="role" class="adm-label">Rol</label>
+                    <input id="role" type="text" maxlength="255" wire:model.defer="role" class="adm-input {{ $isProtectedSystemRole ? 'cursor-not-allowed opacity-60' : '' }}" @readonly($isProtectedSystemRole)>
+                    <x-input-error for="role" class="text-[15px]" />
                 </div>
-
-                <div class="min-w-0">
-                    <label for="description" class="block text-[15px] leading-[30px] text-[#102A52]">Descripción</label>
-                    <textarea id="description" maxlength="255" rows="4" wire:model.defer="description" class="mt-[15px] block w-full resize-none rounded-lg border border-[#B7CEEA] bg-transparent px-[20px] py-[15px] text-[15px] text-[#102A52] shadow-none focus:border-[#B7CEEA] focus:outline-none focus:ring-0"></textarea>
-                    <div class="mt-[15px] flex items-start justify-between gap-[20px]">
-                        <x-input-error for="description" class="text-[15px]" />
-                        <span class="ml-auto shrink-0 text-[15px] text-[#102A52]">Máximo 255 caracteres</span>
+                <div class="adm-field">
+                    <div class="adm-head">
+                        <label for="description" class="adm-label">Descripción</label>
+                        <span class="adm-muted">Máximo 255 caracteres</span>
                     </div>
+                    <textarea id="description" maxlength="255" rows="4" wire:model.defer="description" class="adm-input"></textarea>
+                    <x-input-error for="description" class="text-[15px]" />
                 </div>
-            </div>
-        </section>
+            </section>
 
-        <section class="mt-[20px] rounded-xl border border-[#CAD7E7] bg-transparent p-[20px]">
-            <div class="min-w-0">
-                <h2 class="text-[13px] font-bold uppercase leading-5 tracking-[.12em] text-[#1A3A6B]">Permisos del rol</h2>
-            </div>
+            <section class="adm-block">
+                <div class="adm-head">
+                    <h2 class="adm-title">Grupo de permisos</h2>
+                    <span class="adm-muted">{{ count($permissionIds) }} {{ count($permissionIds) === 1 ? 'acceso' : 'accesos' }}</span>
+                </div>
+                <div class="adm-grid2">
+                    @foreach ($permissionGroups as $group)
+                        <button type="button" wire:key="role-permission-group-{{ $group->id }}" wire:click="selectPermissionGroup({{ $group->id }})" aria-pressed="{{ (int) $permissionGroupId === (int) $group->id ? 'true' : 'false' }}" class="role-choice focus:outline-none focus:ring-0">
+                            <span class="min-w-0 truncate" title="{{ $group->name }}">{{ $group->name }}</span>
+                            <span class="role-choice-count" aria-label="{{ $group->permissions_count }} apartados">{{ $group->permissions_count }}</span>
+                        </button>
+                    @endforeach
+                </div>
+                <x-input-error for="permissionGroupId" class="text-[15px]" />
+            </section>
 
-            <div class="mt-[15px] grid grid-cols-1 gap-[20px] md:grid-cols-2">
-                @foreach ($permissionGroups as $group)
-                    <button type="button" wire:key="role-permission-group-{{ $group->id }}" wire:click="selectPermissionGroup({{ $group->id }})" aria-pressed="{{ (int) $permissionGroupId === (int) $group->id ? 'true' : 'false' }}" class="role-choice focus:outline-none focus:ring-0">
-                        <span class="min-w-0 truncate" title="{{ $group->name }}">{{ $group->name }}</span>
-                        <span class="role-choice-count" aria-label="{{ $group->permissions_count }} apartados">{{ $group->permissions_count }}</span>
-                    </button>
-                @endforeach
-            </div>
-            <x-input-error for="permissionGroupId" class="mt-[15px] text-[15px]" />
-
-            <div class="mt-[20px]">
+            <section class="adm-block">
+                <h2 class="adm-title">Accesos del rol</h2>
                 <x-role-permission-preview :permissions="$availablePermissions" :selected-ids="$permissionIds" />
-            </div>
-        </section>
+            </section>
+        </div>
     </x-slot>
 
     <x-slot name="actions">
