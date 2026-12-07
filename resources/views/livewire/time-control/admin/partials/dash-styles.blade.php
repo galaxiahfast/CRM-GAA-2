@@ -152,8 +152,8 @@
         [data-attendance-admin] .dash-head > .dash-meta { margin-top: -50px; }
         @media (max-width: 767px) { [data-attendance-admin] .dash-head { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; } [data-attendance-admin] .dash-head > .dash-meta { margin-top: 0; } }
         [data-attendance-admin] .dash-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
-        [data-attendance-admin] .dash-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
-        [data-attendance-admin] .dash-chip { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 50px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1; color: var(--panel-text); white-space: nowrap; transition: border-color 150ms ease, background-color 150ms ease; }
+        [data-attendance-admin] .dash-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; }
+        [data-attendance-admin] .dash-chip { display: inline-flex; align-items: center; justify-content: center; gap: 15px; min-height: 50px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1; color: var(--panel-text); white-space: nowrap; transition: border-color 150ms ease, background-color 150ms ease; }
         [data-attendance-admin] button.dash-chip:hover:not(:disabled):not(.is-on) { background: var(--panel-hover); }
         [data-attendance-admin] .dash-chip.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
         [data-attendance-admin] .dash-chip:disabled { opacity: .4; cursor: default; }
@@ -174,7 +174,7 @@
         [data-attendance-admin] .dash-field:focus { outline: none !important; box-shadow: none !important; }
         [data-attendance-admin] .dash-field::placeholder { color: var(--dash-muted); }
         /* Botón principal en negro (blanco en oscuro), 50px y esquinas de 18px, como «Guardar» del organigrama */
-        [data-attendance-admin] .dash-primary { display: inline-flex; min-height: 50px; width: 100%; align-items: center; justify-content: center; gap: 10px; padding: 0 20px; border: 1px solid var(--panel-text); border-radius: 18px; background: var(--panel-text); color: var(--panel-surface); font-size: 15px; line-height: 1; transition: opacity 150ms ease; }
+        [data-attendance-admin] .dash-primary { display: inline-flex; min-height: 50px; width: 100%; align-items: center; justify-content: center; gap: 15px; padding: 0 20px; border: 1px solid var(--panel-text); border-radius: 18px; background: var(--panel-text); color: var(--panel-surface); font-size: 15px; line-height: 1; transition: opacity 150ms ease; }
         [data-attendance-admin] .dash-primary:hover:not(:disabled) { opacity: .85; }
         [data-attendance-admin] .dash-primary:disabled { opacity: .5; cursor: wait; }
         /* Calendario flotante como las listas de Inicio */
@@ -218,6 +218,9 @@
         [data-attendance-admin] .attn-area-row { display: flex; align-items: center; gap: 20px; padding: 20px; border-bottom: 1px solid var(--panel-border); }
         [data-attendance-admin] .attendance-pick:has(input:checked) { background: var(--panel-hover); }
         /* El lápiz para cambiar el ID solo aparece al pasar el puntero por la persona */
+        [data-attendance-admin] .dash-head.dash-head-wrap { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; }
+        [data-attendance-admin] .dash-head.dash-head-wrap > .dash-meta { margin-top: 0; }
+        @media (min-width: 768px) { [data-attendance-admin] .dash-head-wrap p.dash-muted { white-space: nowrap; } }
         [data-attendance-admin] .dash-head.dash-head-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
         [data-attendance-admin] .dash-head.dash-head-stack > .dash-meta { margin-top: 0; }
         /* Resumen del costado: tres renglones con la etiqueta en gris y el valor a la derecha, separados por líneas finas */
@@ -482,7 +485,7 @@
         [data-attendance-admin] .attn-people-grid .attn-turn:nth-child(6n)::before { animation-delay: 7.5s; }
         @media (prefers-reduced-motion: reduce) { [data-attendance-admin] .attn-people-grid .attn-turn::before { animation: none; } }
         [data-attendance-admin] .attn-person-card.is-empty { visibility: hidden; }
-        @media (max-width: 767px) { [data-attendance-admin] .attn-person-bar { grid-template-columns: 47px minmax(0, 1fr) 47px; } [data-attendance-admin] .attn-person-card:not(.is-on) { display: none; } }
+        @media (max-width: 767px) { [data-attendance-admin] .attn-person-bar { grid-template-columns: 47px minmax(0, 1fr) 47px; } [data-attendance-admin] .attn-person-bar .attn-person-card:not(.is-on) { display: none; } }
         /* Una persona: su tarjeta a todo el ancho. Dos: lado a lado. Tres o más: flechas y tres tarjetas */
         [data-attendance-admin] .attn-person-bar.is-single { grid-template-columns: minmax(0, 1fr); }
         [data-attendance-admin] .attn-person-bar.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -492,7 +495,7 @@
         [data-attendance-admin] .attn-people-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
         [data-attendance-admin] .attn-people-grid .attn-person-card.is-empty { visibility: visible; min-height: 82px; border-style: dashed; background: transparent; }
         [data-attendance-admin] .attn-pages { display: flex; justify-content: center; }
-        [data-attendance-admin] .attn-pages-buttons { display: flex; max-width: 100%; align-items: center; justify-content: safe center; gap: 10px; overflow-x: auto; }
+        [data-attendance-admin] .attn-pages-buttons { display: flex; max-width: 100%; align-items: center; justify-content: safe center; gap: 15px; overflow-x: auto; }
         [data-attendance-admin] .attn-pages .dash-chip.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
         [data-attendance-admin] .attn-page-btn { display: grid; height: 47px; min-width: 47px; place-items: center; padding: 15px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); font-size: 15px; line-height: 15px; font-variant-numeric: tabular-nums; transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease; }
         [data-attendance-admin] .attn-page-btn:not(:disabled):hover { background: var(--panel-hover); }
@@ -512,5 +515,8 @@
         [data-attendance-admin] .attn-person-card .attn-person-current-name { display: block; max-width: 100%; overflow: clip; overflow-clip-margin: 6px; text-overflow: ellipsis; white-space: nowrap; }
         /* Columna angosta: «Anterior» y «Siguiente» pasan a flechas y los números se compactan */
         [data-attendance-admin] .attn-page-arrow { display: none; }
-        @container (max-width: 519px) { [data-attendance-admin] .attn-top-people .attn-page-word { display: none; } [data-attendance-admin] .attn-top-people .attn-page-arrow { display: inline; } [data-attendance-admin] .attn-top-people .attn-pages-buttons { gap: 5px; } [data-attendance-admin] .attn-top-people .attn-pages .dash-chip { min-width: 36px; padding-inline: 8px; justify-content: center; } [data-attendance-admin] .attn-top-people .attn-person-card { gap: 10px; padding-inline: 15px; } }
+        @container (max-width: 489px) { [data-attendance-admin] .attn-top-people .attn-pages-buttons { gap: 5px; } }
+        @container (max-width: 409px) { [data-attendance-admin] .attn-top-people .attn-pages .dash-chip { min-width: 36px !important; padding-inline: 8px !important; } }
+        @media (max-width: 479px) { [data-attendance-admin] .attn-pages-buttons { gap: 5px; } [data-attendance-admin] .attn-pages .dash-chip { min-width: 36px !important; padding-inline: 8px !important; } }
+        @container (max-width: 519px) { [data-attendance-admin] .attn-top-people .attn-page-word { display: none; } [data-attendance-admin] .attn-top-people .attn-page-arrow { display: inline; } [data-attendance-admin] .attn-top-people .attn-pages .dash-chip { min-width: 36px; padding-inline: 8px; justify-content: center; } [data-attendance-admin] .attn-top-people .attn-person-card { gap: 10px; padding-inline: 15px; } }
     </style>

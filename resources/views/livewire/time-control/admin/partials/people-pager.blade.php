@@ -5,7 +5,7 @@
         <button type="button" @click="page = Math.max(0, page - 1)" :disabled="page === 0" class="dash-chip attn-page-step shrink-0 focus:outline-none focus:ring-0" aria-label="Página anterior"><span class="attn-page-word">Anterior</span><span class="attn-page-arrow" aria-hidden="true">‹</span></button>
         <template x-for="item in pageList" :key="item">
             <span class="contents">
-                <span x-show="item < 0" class="px-[5px] text-[var(--dash-muted)]" aria-hidden="true">…</span>
+                <span x-show="item < 0" class="text-[var(--dash-muted)]" aria-hidden="true">…</span>
                 <button type="button" x-show="item >= 0" @click="page = item" :class="page === item ? 'is-on' : ''" :aria-current="page === item ? 'page' : null"
                         class="dash-chip min-w-[50px] shrink-0 tabular-nums focus:outline-none focus:ring-0" :aria-label="'Página ' + (item + 1)" x-text="item + 1"></button>
             </span>

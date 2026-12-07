@@ -44,31 +44,13 @@
     @include('partials.loop-video-assets')
     @include('livewire.time-control.admin.partials.dash-styles')
 
+    @include('livewire.time-control.admin.partials.table-actions-styles')
+
     <style>
         /* Tabla de actividades: textos largos en un renglón con «…» */
         [data-crono-admin] .crono-clip { display: block; overflow: clip; overflow-clip-margin: 6px; text-overflow: ellipsis; white-space: nowrap; }
         [data-crono-admin] .attn-results-table tbody tr.crono-readonly { cursor: help; }
         @media print { [data-crono-admin] .attn-results-table tbody tr.attendance-row { display: table-row !important; } [data-crono-admin] :is(.crono-edit-cell, .crono-edit-col) { display: none !important; } }
-        /* Botón para editar cada actividad: cuadrado de 47px (el relleno de la celda baja para que la fila mida lo mismo) */
-        [data-crono-admin] .attn-results-table td.crono-edit-cell { padding-top: 24px; padding-bottom: 24px; }
-        [data-crono-admin] .crono-edit-btn { display: inline-grid; box-sizing: border-box; height: 47px; width: 47px; place-items: center; padding: 15px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); transition: background-color 150ms ease, opacity 150ms ease; }
-        [data-crono-admin] .crono-edit-btn:hover:not(:disabled) { background: var(--panel-hover); }
-        [data-crono-admin] .crono-edit-btn:disabled { cursor: not-allowed; opacity: .4; }
-        /* Globo de cada actividad: compacto, con 15px entre los datos */
-        .attn-marks-balloon.crono-balloon { pointer-events: none; } /* es solo informativo: no tapa el ratón y al pasar a otro renglón se quita */
-        .attn-marks-balloon.crono-balloon .crono-balloon-line { display: block; margin-block: -10px; line-height: 35px; overflow-wrap: anywhere; } /* 35px = renglón de 15px + 20px: aunque baje de renglón conserva los 20px */
-        /* Editar y eliminar, juntos en la misma celda */
-        [data-crono-admin] .crono-actions { display: inline-flex; gap: 20px; }
-        /* Todas las celdas con 20px por los cuatro lados; lo que se recorta es el contenido («…») */
-        [data-crono-admin] .attn-results-table :is(th, td) { box-sizing: border-box; padding: 20px !important; }
-        [data-crono-admin] .attn-results-table :is(thead, tbody, tfoot) tr { height: auto !important; }
-        [data-crono-admin] .attn-results-table td .crono-clip { max-width: 100%; }
-        /* Encabezado y pie del mismo alto que las filas, con sus títulos centrados */
-        [data-crono-admin] .attn-results-table :is(thead, tfoot) tr { height: 87px !important; }
-        [data-crono-admin] .attn-results-table.attn-history-table thead tr { height: 90px !important; }
-        [data-crono-admin] .attn-results-table :is(thead th, tfoot td) { text-align: center !important; vertical-align: middle; }
-        [data-crono-admin] .crono-edit-btn.is-delete { color: #b91c1c; }
-        [data-crono-admin] .crono-add { display: inline-flex; align-items: center; gap: 10px; }
         /* Panel lateral de la persona: el mismo diseño que la ficha del Organigrama (encabezado y pestañas en gris,
            contenido en blanco, campos de 47px, botones del pie de 160px y esquinas de 18px, sin líneas) */
         .crono-drawer { animation: crono-fade 240ms ease both; }
@@ -214,8 +196,8 @@
                         </div>
                     </div>
 
-                    <div class="mb-[20px] flex items-center gap-[20px]">
-                        <div class="relative min-w-0 flex-1" @click.outside="filterMenu = false" @keydown.escape.stop="filterMenu = false">
+                    <div class="mb-[20px] flex flex-wrap items-center gap-[15px]">
+                        <div class="relative min-w-0 flex-1 basis-[260px]" @click.outside="filterMenu = false" @keydown.escape.stop="filterMenu = false">
                             <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
                             <input type="search" x-model="reportSearch" autocomplete="off" placeholder="Buscar persona, ID o área..." aria-label="Buscar colaborador, ID o área" class="dash-field w-full pl-[50px] pr-[60px] leading-none focus:ring-0">
                             <button type="button" @click="filterMenu = ! filterMenu" :aria-expanded="filterMenu" aria-haspopup="listbox" title="Filtrar y seleccionar" aria-label="Filtrar y seleccionar"
@@ -580,6 +562,12 @@
                 owners: @js($historyRows->pluck('person')),
                 kind: 'all',
                 kinds: @js($historyRows->pluck('kinds')),
+                activities: @js($historyRows->pluck('activity')),
+                days: @js($historyRows->pluck('date')),
+                {{-- Cuánto tiempo sumó o quitó cada cambio, en segundos --}}
+                deltas: @js($historyRows->map(fn (array $change) => collect([$change['duration_after'], $change['duration_before']])
+                    ->map(fn (string $clock) => collect(explode(':', $clock))->reduce(fn (int $total, string $part) => $total * 60 + (int) $part, 0))
+                    ->pipe(fn ($seconds) => $seconds[0] - $seconds[1]))),
                 matches(index) { return (this.person === null || this.owners[index] === this.person) && (this.kind === 'all' || this.kinds[index].includes(this.kind)) && (this.q === '' || this.searches[index].includes(this.q.toLowerCase())); },
                 page: 0,
                 pages: {{ max(1, $historyPeoplePages->count()) }},
@@ -662,7 +650,24 @@
 
                 <section aria-label="Historial de cambios" class="min-w-0" x-data="{
                     page: 0,
-                    perPage: 4,
+                    perPage: 5,
+                    // Pie de la tabla: cuenta lo que dejan ver la búsqueda y los filtros (todas las páginas)
+                    get totals() {
+                        const list = this.matching;
+                        const unique = (values) => new Set(list.map(index => values[index])).size;
+                        const word = (amount, one, many) => amount + ' ' + (amount === 1 ? one : many);
+                        const seconds = list.reduce((sum, index) => sum + this.deltas[index], 0);
+                        const size = Math.abs(seconds);
+                        const clock = [Math.floor(size / 3600), Math.floor((size % 3600) / 60), size % 60].map(part => String(part).padStart(2, '0')).join(':');
+
+                        return [
+                            word(unique(this.owners), 'persona', 'personas'),
+                            word(unique(this.activities), 'actividad', 'actividades'),
+                            word(list.length, 'cambio', 'cambios'),
+                            (seconds < 0 ? '−' : (seconds > 0 ? '+' : '')) + clock,
+                            word(unique(this.days), 'jornada', 'jornadas'),
+                        ];
+                    },
                     init() { ['q', 'person', 'kind'].forEach(name => this.$watch(name, () => this.page = 0)); },
                     get matching() { return this.owners.map((owner, index) => index).filter(index => this.matches(index)); },
                     get pages() { return Math.max(1, Math.ceil(this.matching.length / this.perPage)); },
@@ -719,7 +724,7 @@
                                             $timeChanged = $change['duration_before'] !== $change['duration_after'];
                                         @endphp
                                         <tbody class="attn-history-card" wire:key="crono-history-{{ $loop->index }}-{{ md5($change['search'].$change['changed_at']) }}"
-                                               x-data="{ {{ $rowBalloonState }} }" x-show="onPage({{ $loop->index }})" @if ($loop->index > 3) x-cloak @endif>
+                                               x-data="{ {{ $rowBalloonState }} }" x-show="onPage({{ $loop->index }})" @if ($loop->index > 4) x-cloak @endif>
                                             <tr class="attendance-row" tabindex="0" @mouseenter="show($el)" @mouseleave="hide()" @focus="show($el)" @blur="hide()" @scroll.window="close()"
                                                 aria-label="Cambio de {{ $change['employee_name'] }}: {{ $change['comment'] }}">
                                                 <td class="attn-history-person">
@@ -778,6 +783,13 @@
                                         <tbody x-cloak x-show="! owners.some((owner, index) => matches(index))">
                                             <tr><td colspan="5" class="attn-results-empty">Ningún cambio coincide con la búsqueda.</td></tr>
                                         </tbody>
+                                        <tfoot class="attn-history-totals" x-cloak x-show="matching.length > 0">
+                                            <tr>
+                                                <template x-for="(total, column) in totals" :key="column">
+                                                    <td class="tabular-nums" :title="column === 3 ? 'Tiempo que sumaron o quitaron estos cambios' : null" x-html="total.replace(/[0-9]/g, digit => '<span class=attn-dg>' + digit + '</span>')"></td>
+                                                </template>
+                                            </tr>
+                                        </tfoot>
                                     @endif
                                 </table>
                             </div>

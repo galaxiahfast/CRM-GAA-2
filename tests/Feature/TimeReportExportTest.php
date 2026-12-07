@@ -116,6 +116,8 @@ class TimeReportExportTest extends TestCase
             ->assertSet('reportSection', 'online')
             ->assertSeeLivewire(\App\Livewire\TimeControl\Admin\ActiveTimers::class)
             ->call('showHistorySection')
+            ->assertSeeHtml('perPage: 5')
+            ->assertSeeHtml('class="attn-history-totals"')
             ->assertSet('reportSection', 'history')
             ->assertSet('changeHistoryIsExample', true)
             ->assertSee('Vista de ejemplo.')
