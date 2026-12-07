@@ -9,6 +9,94 @@
         selectedCatalog: sessionStorage.getItem('administration-directory-catalog') || @js($initialCatalog),
         expandedItem: null,
         query: '',
+        page: 0,
+        // Como en Panel General: columnas de 240px como mínimo y tres renglones por página
+        columns: 4,
+        get perPage() { return this.columns * 3; },
+        nouns: { users: 'usuario', roles: 'rol', positions: 'puesto', areas: 'área', permissions: 'grupo de permisos', customers: 'cliente', assignments: 'asignación', activities: 'actividad' },
+        plurals: { users: 'usuarios', roles: 'roles', positions: 'puestos', areas: 'áreas', permissions: 'grupos', customers: 'clientes', assignments: 'asignaciones', activities: 'actividades' },
+        get countLabel() {
+            const total = this.filteredItems.length;
+            const one = this.selectedCatalog === 'permissions' ? 'grupo' : this.nouns[this.selectedCatalog];
+
+            return total + ' ' + (total === 1 ? one : this.plurals[this.selectedCatalog]);
+        },
+        get pages() {
+            return Math.max(1, Math.ceil(this.filteredItems.length / this.perPage));
+        },
+        get pageItems() {
+            return this.filteredItems.slice(this.page * this.perPage, (this.page + 1) * this.perPage);
+        },
+        @include('livewire.time-control.admin.partials.people-page-list')
+        value(item, source) {
+            return item.details.find((detail) => detail.label === source)?.value || '—';
+        },
+        // «CONTABILIDAD MÉRIDA» → «Contabilidad Mérida»
+        nice(text) {
+            return String(text ?? '').toLocaleLowerCase('es').replace(/(^|\s|\()(\p{L})/gu, (all, before, letter) => before + letter.toLocaleUpperCase('es'));
+        },
+        plural(total, one, many) {
+            return total + ' ' + (Number(total) === 1 ? one : many);
+        },
+        // Cuánto del registro está lleno (para el aro)
+        completeness(values) {
+            const missing = /^(SIN |—|0$|ACTIVIDAD OPERATIVA$)/;
+
+            return Math.round(values.filter((value) => value && ! missing.test(value)).length * 100 / values.length);
+        },
+        // Qué parte del total representa un conteo
+        share(count, total) {
+            return total > 0 ? Math.min(100, Math.round(Number(count) * 100 / total)) : 0;
+        },
+        // Aro de la tarjeta (porcentaje y centro) y los datos que se recorren con las flechas
+        card(item) {
+            const v = (source) => this.value(item, source);
+            const users = this.catalogs.users?.items.length ?? 0;
+            const quality = (percent, center, texts) => ({ percent, center, color: percent < 30 ? 'red' : percent < 50 ? 'orange' : percent < 80 ? '#eab308' : percent < 100 ? '#32CD32' : 'green', texts });
+            const count = (total, base, texts) => ({ percent: this.share(total, base), center: total, color: 'green', texts });
+
+            switch (this.selectedCatalog) {
+                case 'users': {
+                    const percent = this.completeness([v('Rol'), v('Puesto'), v('Área'), v('Reloj')]);
+
+                    return quality(percent, null, ['Perfil ' + percent + '% completo', 'Puesto: ' + this.nice(v('Puesto')), 'Área: ' + this.nice(v('Área')), 'Rol: ' + this.nice(v('Rol')), 'Reloj: ' + v('Reloj')]);
+                }
+                case 'customers': {
+                    const percent = this.completeness([item.subtitle, v('RFC'), v('Teléfono'), v('Responsables'), v('Servicios')]);
+
+                    return quality(percent, this.initials(item.title), ['Datos ' + percent + '% completos', this.plural(v('Servicios'), 'servicio', 'servicios'), 'Responsable: ' + this.nice(v('Responsables')), 'Teléfono: ' + this.nice(v('Teléfono'))]);
+                }
+                case 'assignments': {
+                    const percent = this.completeness([v('Responsables'), v('Auxiliares'), v('Servicios')]);
+
+                    return quality(percent, this.initials(item.title), ['Asignación ' + percent + '% completa', 'Responsable: ' + this.nice(v('Responsables')), 'Auxiliar: ' + this.nice(v('Auxiliares')), this.plural(v('Servicios'), 'servicio', 'servicios')]);
+                }
+                case 'activities': {
+                    const percent = this.completeness([v('Categoría'), v('Clave'), item.subtitle]);
+
+                    return quality(percent, this.initials(item.title), ['Datos ' + percent + '% completos', this.nice(v('Categoría')), 'Clave: ' + v('Clave')]);
+                }
+                case 'roles':
+                    return count(v('Usuarios'), users, [this.plural(v('Usuarios'), 'usuario', 'usuarios'), 'Grupo: ' + this.nice(v('Grupo de permisos')), 'Perfil: ' + this.nice(v('Perfil'))]);
+                case 'positions':
+                    return count(v('Colaboradores activos'), users, [this.plural(v('Colaboradores activos'), 'colaborador', 'colaboradores'), this.nice(v('Modalidad'))]);
+                case 'areas':
+                    return count(v('Colaboradores activos'), users, [this.plural(v('Colaboradores activos'), 'colaborador', 'colaboradores'), this.plural(v('Relaciones'), 'relación', 'relaciones')]);
+                default: {
+                    const most = Math.max(...this.activeCatalog.items.map((other) => Number(this.value(other, 'Permisos')) || 0));
+
+                    return count(v('Permisos'), most, [this.plural(v('Permisos'), 'permiso', 'permisos'), this.plural(v('Roles vinculados'), 'rol vinculado', 'roles vinculados'), this.nice(v('Tipo'))]);
+                }
+            }
+        },
+        cardSubtitle(item) {
+            return this.selectedCatalog === 'customers' ? this.value(item, 'RFC') : item.subtitle;
+        },
+        openLabel() {
+            const noun = this.selectedCatalog === 'permissions' ? 'grupo' : this.nouns[this.selectedCatalog];
+
+            return (['users', 'customers'].includes(this.selectedCatalog) ? 'Ver ' : 'Editar ') + noun;
+        },
         roleUserQuery: '',
         assignedRoleUserIds: [],
         availableRoleUserIds: [],
@@ -22,6 +110,7 @@
                 this.selectedCatalog = @js($initialCatalog);
             }
             sessionStorage.setItem('administration-directory-catalog', this.selectedCatalog);
+            this.$watch('query', () => this.page = 0);
         },
         normalize(value) {
             return String(value ?? '')
@@ -34,6 +123,7 @@
             sessionStorage.setItem('administration-directory-catalog', catalog);
             this.expandedItem = null;
             this.query = '';
+            this.page = 0;
             this.resetRoleAssignment();
         },
         toggleItem(item) {
@@ -109,23 +199,35 @@
         },
         manage(action, item = null) {
             const recordId = item?.id ?? null;
-            if (this.selectedCatalog === 'users') {
-                this.$wire.openUserManagement(action, recordId);
-            } else if (this.selectedCatalog === 'roles') {
-                this.$wire.openRoleManagement(action, recordId);
-            } else if (this.selectedCatalog === 'positions') {
-                this.$wire.openJobPositionModal(action, recordId);
-            } else if (this.selectedCatalog === 'areas') {
-                this.$wire.openPhysicalAreaModal(action, recordId);
-            } else if (this.selectedCatalog === 'permissions') {
-                this.$wire.openPermissionsModal(action, recordId);
-            } else if (this.selectedCatalog === 'customers') {
-                this.$wire.openCustomerManagement(action, recordId);
-            } else if (this.selectedCatalog === 'assignments') {
-                this.$wire.openAssignmentModal(action, recordId);
-            } else if (this.selectedCatalog === 'activities') {
-                this.$wire.openActivityManagement(action, recordId);
-            }
+            const methods = { users: 'openUserManagement', roles: 'openRoleManagement', positions: 'openJobPositionModal', areas: 'openPhysicalAreaModal', permissions: 'openPermissionsModal', customers: 'openCustomerManagement', assignments: 'openAssignmentModal', activities: 'openActivityManagement' };
+            const method = methods[this.selectedCatalog];
+            if (! method) return;
+            this.openGhost();
+            Promise.resolve(this.$wire[method](action, recordId)).finally(() => {
+                requestAnimationFrame(() => requestAnimationFrame(() => { if (! this.drawerOpen()) this.closeGhost(); }));
+            });
+        },
+        // Panel vacío que se desliza en cuanto se hace clic; el de verdad lo reemplaza sin volver a animarse
+        ghost: false,
+        ghostWatcher: null,
+        drawerOpen() {
+            return [...document.querySelectorAll('[data-administration-modal]')].some((modal) => modal.getClientRects().length > 0);
+        },
+        openGhost() {
+            this.ghost = true;
+            document.documentElement.dataset.admInstant = '1';
+            this.ghostWatcher?.disconnect();
+            this.ghostWatcher = new MutationObserver(() => {
+                if (this.ghost && this.drawerOpen()) this.ghost = false;
+                if (! this.ghost && ! document.querySelector('[data-administration-modal]')) this.closeGhost();
+            });
+            this.ghostWatcher.observe(document.body, { childList: true, subtree: true });
+        },
+        closeGhost() {
+            this.ghost = false;
+            this.ghostWatcher?.disconnect();
+            this.ghostWatcher = null;
+            delete document.documentElement.dataset.admInstant;
         },
         get activeCatalog() {
             return this.catalogs[this.selectedCatalog] ?? { label: '', description: '', items: [] };
@@ -145,123 +247,135 @@
             return words.slice(0, 2).map((word) => word.charAt(0)).join('') || '?';
         },
     }"
-    class="administration-directory panel-surface panel-border min-w-0 overflow-hidden rounded-xl border"
+    data-attendance-admin
+    data-admin-directory
+    class="flex w-full min-w-0 flex-col gap-[50px]"
     aria-label="Directorio de administración"
 >
-    <div class="grid min-w-0 xl:grid-cols-[240px_minmax(0,1fr)]">
-        <aside class="panel-surface panel-border min-w-0 border-b xl:border-b-0 xl:border-r">
-            <div class="panel-header panel-border flex min-h-[86px] items-center border-b p-[20px] xl:min-h-[95px] xl:justify-center">
-                <span class="panel-accent leading-none">Secciones administrativas</span>
-            </div>
-
-            <nav aria-label="Catálogos organizacionales" class="grid grid-cols-2 sm:grid-cols-4 xl:block">
+    {{-- Título y secciones --}}
+    <section class="dash-hero">
+        <div class="min-w-0">
+            <h1 class="dash-title">Administración</h1>
+            <p class="dash-sub">Colaboradores, roles, permisos y estructura organizacional</p>
+        </div>
+        <nav class="adm-sections" aria-label="Secciones administrativas" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+            <button type="button" @click="open = ! open" :aria-expanded="open" aria-haspopup="listbox" class="dash-chip adm-section-btn focus:outline-none focus:ring-0">
+                <span class="adm-clip" x-text="activeCatalog.label">{{ $organizationDirectory[$initialCatalog]['label'] ?? '' }}</span>
+                <svg class="h-[15px] w-[15px] shrink-0 transition-transform duration-150" :class="{ 'rotate-180': open }" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 9 6 6 6-6" /></svg>
+            </button>
+            <div x-show="open" x-cloak x-transition.opacity.duration.150ms class="attn-filter-menu adm-section-menu" role="listbox" aria-label="Sección">
                 @foreach ($organizationDirectory as $catalogKey => $catalog)
-                    <button
-                        type="button"
-                        @click="selectCatalog(@js($catalogKey))"
-                        class="administration-catalog-button panel-border flex min-h-[64px] w-full min-w-0 items-center gap-[10px] border-b px-[20px] text-left focus:outline-none focus:ring-0 xl:h-[76px]"
-                        :aria-current="selectedCatalog === @js($catalogKey) ? 'page' : null"
-                    >
-                        <span class="flex h-[17px] w-[17px] shrink-0 items-center justify-center">
-                            @switch($catalogKey)
-                                @case('users') <x-feathericon-users class="h-[17px] w-[17px]" /> @break
-                                @case('roles') <x-feathericon-lock class="h-[17px] w-[17px]" /> @break
-                                @case('positions') <x-feathericon-briefcase class="h-[17px] w-[17px]" /> @break
-                                @case('areas') <x-feathericon-home class="h-[17px] w-[17px]" /> @break
-                                @case('permissions') <x-feathericon-shield class="h-[17px] w-[17px]" /> @break
-                                @case('customers') <x-feathericon-user-check class="h-[17px] w-[17px]" /> @break
-                                @case('assignments') <x-feathericon-git-merge class="h-[17px] w-[17px]" /> @break
-                                @default <x-feathericon-clock class="h-[17px] w-[17px]" />
-                            @endswitch
-                        </span>
-                        <span class="min-w-0 flex-1 truncate leading-none">{{ $catalog['label'] }}</span>
+                    <button type="button" role="option" :aria-selected="selectedCatalog === @js($catalogKey)" @click="selectCatalog(@js($catalogKey)); open = false" class="attn-filter-option focus:outline-none focus:ring-0">
+                        <span>{{ $catalog['label'] }}</span>
+                        <svg x-show="selectedCatalog === @js($catalogKey)" x-cloak class="h-[15px] w-[15px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg>
                     </button>
                 @endforeach
-            </nav>
-        </aside>
+            </div>
+        </nav>
+    </section>
 
-        <div class="relative flex min-h-0 min-w-0 flex-col">
-            <header class="panel-header panel-border flex min-h-[86px] flex-wrap items-center gap-[20px] border-b p-[20px] xl:min-h-[95px]">
-                <div class="min-w-0">
-                    <div class="panel-accent flex items-center gap-[10px]">
-                        <h2 class="leading-none" x-text="activeCatalog.label"></h2>
-                        <span class="leading-none" x-text="`(${filteredItems.length})`"></span>
-                    </div>
-                    <p class="mt-[15px] leading-[1.5]" x-text="activeCatalog.description"></p>
-                </div>
-
-                <div class="ml-auto flex items-center" aria-label="Acciones del catálogo seleccionado">
-                    <button type="button" @click="manage('crear')" class="panel-accent inline-flex items-center gap-[10px] rounded-xl px-[10px] py-[15px] leading-none focus:outline-none focus:ring-0" :title="`Agregar en ${activeCatalog.label}`">
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 5v14M5 12h14" /></svg>
-                        <span x-text="'Agregar ' + ({ users: 'usuario', roles: 'rol', positions: 'puesto', areas: 'área', permissions: 'grupo de permisos', customers: 'cliente', assignments: 'asignación', activities: 'actividad' }[selectedCatalog] ?? '')"></span>
-                    </button>
-                </div>
-
-                <label class="relative block w-full sm:max-w-[280px]">
-                    <span class="sr-only">Buscar en el catálogo seleccionado</span>
-                    <svg class="panel-muted pointer-events-none absolute left-[15px] top-1/2 h-4 w-4 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
-                    <input
-                        type="search"
-                        x-model.debounce.120ms="query"
-                        class="panel-field w-full rounded-xl border py-[15px] pl-[45px] pr-[20px] leading-none shadow-none outline-none focus:outline-none focus:ring-0"
-                        :placeholder="`Buscar en ${activeCatalog.label.toLocaleLowerCase()}...`"
-                        autocomplete="off"
-                    >
-                </label>
-            </header>
-
-            <div x-data="backupOverlayScroll()" x-effect="$nextTick(() => update())" class="relative min-h-0 xl:h-[608px]">
-                <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-record-scroll relative xl:absolute xl:inset-x-0 xl:top-0 xl:bottom-[-1px] xl:overflow-y-auto">
-                <template x-for="item in filteredItems" :key="`${selectedCatalog}-${item.id}`">
-                    <article class="home-row panel-surface panel-border overflow-hidden border-b last:border-b-0">
-                        {{-- El artículo aporta el borde inferior de 1 px; 75 + 1 mantiene
-                             cada renglón alineado con los botones laterales de 76 px. --}}
-                        <div class="flex min-h-[75px] min-w-0 items-center gap-[20px] p-[20px] xl:h-[75px]">
-                            <div class="flex min-w-0 flex-1 items-center gap-[10px] text-left">
-                                <span
-                                    class="panel-header panel-border panel-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-full border"
-                                    x-text="initials(item.title)"
-                                ></span>
-                                <span class="min-w-0 flex-1">
-                                    <span class="panel-accent block truncate leading-none" x-text="item.title" :title="item.title"></span>
-                                    <span class="mt-[10px] block truncate leading-none" x-text="item.subtitle" :title="item.subtitle"></span>
-                                </span>
-                            </div>
-
-                            <div class="panel-border flex shrink-0 items-center gap-[10px] self-stretch border-l pl-[20px]">
-                                <button
-                                    type="button"
-                                    @click.stop="manage('editar', item)"
-                                    class="panel-icon-button flex h-9 w-9 items-center justify-center rounded-lg focus:outline-none focus:ring-0"
-                                    :aria-label="`Editar ${item.title}`"
-                                    :title="`Editar ${item.title}`"
-                                >
-                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m15 5 4 4L8 20H4v-4L15 5z" /></svg>
-                                </button>
-                                <button
-                                    type="button"
-                                    @click.stop="manage('eliminar', item)"
-                                    class="panel-icon-button administration-delete-button flex h-9 w-9 items-center justify-center rounded-lg focus:outline-none focus:ring-0"
-                                    :aria-label="`Eliminar ${item.title}`"
-                                    :title="`Eliminar ${item.title}`"
-                                >
-                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5 7h14M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5" /></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </article>
-                </template>
-
-                <div x-show="filteredItems.length === 0" class="flex min-h-[420px] flex-col items-center justify-center p-[20px] text-center">
-                    <span class="panel-header panel-border panel-accent flex h-12 w-12 items-center justify-center rounded-full border">
-                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
-                    </span>
-                    <p class="panel-accent mt-[20px] leading-none">No encontramos registros</p>
-                    <p class="mt-[15px] leading-none">Prueba con otro nombre, correo o dato.</p>
-                </div>
-                </div>
-                <span x-show="visible" x-cloak class="administration-record-scroll-thumb hidden xl:block" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+    <section class="min-w-0">
+        <div class="dash-head dash-head-wrap">
+            <div class="min-w-0">
+                <h2 class="dash-h2" x-text="activeCatalog.label"></h2>
+                <p class="dash-muted" x-text="activeCatalog.description"></p>
+            </div>
+            <div class="dash-meta" aria-label="Acciones de la sección">
+                <span class="dash-chip adm-count" aria-live="polite" x-text="countLabel"></span>
+                <button type="button" @click="manage('crear')" class="dash-chip is-on adm-add focus:outline-none focus:ring-0">
+                    <x-hugeicons-add-01 class="h-[15px] w-[15px]" aria-hidden="true" />
+                    <span x-text="'Agregar ' + (nouns[selectedCatalog] ?? '')"></span>
+                </button>
             </div>
         </div>
-    </div>
+
+        <div class="flex flex-col gap-[20px]">
+            <label class="relative block">
+                <span class="sr-only">Buscar en la sección</span>
+                <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                <input type="search" x-model.debounce.120ms="query" autocomplete="off" :placeholder="'Buscar en ' + activeCatalog.label.toLocaleLowerCase() + '...'" class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+            </label>
+
+            {{-- Tarjetas como las de clientes de Panel General: aro que se llena, flechas para recorrer los datos, nombre y enlace verde --}}
+            <div class="adm-cards-box" x-init="new ResizeObserver(() => { columns = Math.max(1, Math.floor(($el.clientWidth + 20) / 260)); if (page > pages - 1) page = pages - 1; }).observe($el)">
+                <ul class="adm-cards" :style="'--cols:' + columns" :aria-label="activeCatalog.label">
+                    <template x-for="(item, index) in pageItems" :key="selectedCatalog + '-' + item.id">
+                        <li class="adm-card" :style="'--d:' + (index * 40)" x-data="{
+                            slide: 0,
+                            grow: 0,
+                            frame: null,
+                            get info() { return this.card(this.item) },
+                            // Como el aro de Panel General: se llena poco a poco y el número sube al mismo tiempo
+                            init() {
+                                const percent = this.info.percent;
+                                if (! percent) { this.grow = 1; return; }
+                                const duration = 800 + percent * 16;
+                                const begin = performance.now() + 150 + index * 40;
+                                const step = (now) => {
+                                    const progress = Math.max(0, Math.min(1, (now - begin) / duration));
+                                    this.grow = 1 - Math.pow(1 - progress, 3);
+                                    this.frame = progress < 1 ? requestAnimationFrame(step) : null;
+                                };
+                                this.frame = requestAnimationFrame(step);
+                            },
+                            destroy() { if (this.frame) cancelAnimationFrame(this.frame); },
+                            get center() { return typeof this.info.center === 'number' || /^\d+$/.test(String(this.info.center ?? '')) ? Math.round(Number(this.info.center) * this.grow) : this.info.center; },
+                            get slideText() {
+                                const text = this.info.texts[this.slide];
+                                if (this.slide !== 0) return text;
+                                const percent = this.info.percent;
+                                return text.includes(percent + '%') ? text.replace(percent + '%', Math.round(percent * this.grow) + '%') : text.replace(/^\d+/, (n) => Math.round(Number(n) * this.grow));
+                            },
+                        }" @click="manage('editar', item)">
+                            <div class="adm-visual">
+                                <div class="adm-ring" :class="{ 'is-zero': info.percent === 0 }">
+                                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                                        <circle class="adm-ring-track" cx="50" cy="50" r="46" />
+                                        <circle class="adm-ring-fill" cx="50" cy="50" r="46" :stroke="info.color" :style="'stroke-dashoffset:' + (289 * (1 - info.percent * grow / 100)) + '; opacity:' + (info.percent * grow > 0.5 ? 1 : 0)" />
+                                    </svg>
+                                    <template x-if="item.avatar">
+                                        <img :src="item.avatar" alt="" class="adm-ring-photo" loading="lazy">
+                                    </template>
+                                    <template x-if="! item.avatar">
+                                        <span class="adm-ring-text" x-text="center"></span>
+                                    </template>
+                                </div>
+                                <span class="adm-clip adm-sub adm-slide" :title="info.texts[slide]" x-text="slideText"></span>
+                                <button type="button" @click.stop="slide = (slide + info.texts.length - 1) % info.texts.length" :aria-label="'Dato anterior de ' + item.title" class="adm-arrow is-prev focus:outline-none focus-visible:ring-1">
+                                    <svg width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 1 1 8l7 7" /></svg>
+                                </button>
+                                <button type="button" @click.stop="slide = (slide + 1) % info.texts.length" :aria-label="'Dato siguiente de ' + item.title" class="adm-arrow is-next focus:outline-none focus-visible:ring-1">
+                                    <svg width="9" height="16" viewBox="0 0 9 16" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m1 1 7 7-7 7" /></svg>
+                                </button>
+                            </div>
+                            <div class="adm-card-text">
+                                <span class="adm-clip adm-name" :title="item.title" x-text="item.title"></span>
+                                <span class="adm-clip adm-sub" :title="cardSubtitle(item)" x-text="cardSubtitle(item)"></span>
+                            </div>
+                            <div class="adm-card-foot">
+                                <button type="button" @click.stop="manage('editar', item)" :aria-label="'Editar ' + item.title" class="adm-open focus:outline-none focus-visible:ring-1" x-text="openLabel()"></button>
+                            </div>
+                        </li>
+                    </template>
+                </ul>
+                <p x-show="filteredItems.length === 0" x-cloak class="adm-empty">No encontramos registros. Prueba con otro nombre o dato.</p>
+            </div>
+
+            @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de la sección'])
+        </div>
+    </section>
+    {{-- Mientras llega el panel de verdad, este ya está a la vista: no se siente la espera --}}
+    <template x-teleport="body">
+        <div x-show="ghost" x-cloak class="adm-ghost" aria-hidden="true">
+            <div class="adm-ghost-panel">
+                <div class="adm-ghost-head"><span style="width: 45%"></span><span class="is-soft" style="width: 70%"></span></div>
+                <div class="adm-ghost-tabs"><span></span><span></span><span></span></div>
+                <div class="adm-ghost-sheet">
+                    <span style="width: 35%"></span><span class="is-field"></span>
+                    <span style="width: 30%"></span><span class="is-field"></span>
+                    <span style="width: 40%"></span><span class="is-field"></span>
+                </div>
+            </div>
+        </div>
+    </template>
 </section>

@@ -200,7 +200,7 @@ class ReferenceDataCache
                 ])
                 ->orderBy('name')
                 ->orderBy('last_name')
-                ->get(['id', 'name', 'last_name', 'email', 'employee_id', 'role_id']);
+                ->get(['id', 'name', 'last_name', 'email', 'employee_id', 'role_id', 'gender', 'profile_photo_path']);
 
             $roles = Role::query()
                 ->with('permissionGroup:id,name')
@@ -260,6 +260,7 @@ class ReferenceDataCache
                             'id' => (int) $user->id,
                             'title' => mb_strtoupper(trim($user->name.' '.$user->last_name)),
                             'subtitle' => mb_strtolower((string) $user->email),
+                            'avatar' => $user->avatarUrl(),
                             'details' => [
                                 ['label' => 'Rol', 'value' => mb_strtoupper($user->role?->role ?? 'SIN ROL')],
                                 ['label' => 'Puesto', 'value' => mb_strtoupper($profile?->jobPosition?->name ?? 'SIN PUESTO')],
@@ -353,7 +354,7 @@ class ReferenceDataCache
                             : 'SIN CORREO REGISTRADO',
                         'details' => [
                             ['label' => 'RFC', 'value' => mb_strtoupper((string) ($customer->rfc ?: 'SIN RFC'))],
-                            ['label' => 'Teléfono', 'value' => trim(($customer->codePhone ? '+'.$customer->codePhone.' ' : '').($customer->phone ?: 'SIN TELÉFONO'))],
+                            ['label' => 'Teléfono', 'value' => $customer->phone ? trim(($customer->codePhone ? '+'.$customer->codePhone.' ' : '').$customer->phone) : 'SIN TELÉFONO'],
                             ['label' => 'Responsables', 'value' => $customer->accountants->map(fn (User $user) => mb_strtoupper(trim($user->name.' '.$user->last_name)))->implode(', ') ?: 'SIN ASIGNAR'],
                             ['label' => 'Servicios', 'value' => (string) $customer->services->count()],
                         ],
