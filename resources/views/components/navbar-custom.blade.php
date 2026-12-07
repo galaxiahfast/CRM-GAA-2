@@ -144,7 +144,7 @@
 }">
 
     <!-- ===================== BARRA SUPERIOR ===================== -->
-    <nav id="main-nav" class="fixed right-0 top-0 z-[90] flex h-[123px] items-center bg-[#1a3a6b] {{ request()->routeIs('activity-backups.*', 'bank-reconciliation.*', 'confirmaciones.*', 'profile.show') ? 'px-[50px]' : (request()->routeIs('inicio', 'time.index', 'time.reports', 'testing.managercontrol.*', 'testing.own-hours.*', 'time.dashboard', 'time.admin.attendance', 'time.attendance', 'administracion.*', 'organigrama.*', 'soporte.ticket', 'soporte.reportes-tecnicos*', 'soporte.reportes-respaldos', 'soporte.preguntas', 'profiles.show', 'dashboard', 'customers.view') ? 'px-[20px] sm:px-[30px] xl:px-[50px]' : 'px-[20px]') }}">
+    <nav id="main-nav" class="fixed right-0 top-0 z-[90] flex h-[123px] items-center bg-[#1a3a6b] {{ request()->routeIs('activity-backups.*', 'bank-reconciliation.*', 'confirmaciones.*', 'profile.show') ? 'px-[50px]' : (request()->routeIs('inicio', 'time.index', 'time.reports', 'testing.managercontrol.*', 'testing.own-hours.*', 'time.dashboard', 'time.admin.dashboard', 'time.admin.attendance', 'time.attendance', 'administracion.*', 'organigrama.*', 'soporte.ticket', 'soporte.reportes-tecnicos*', 'soporte.reportes-respaldos', 'soporte.preguntas', 'profiles.show', 'dashboard', 'customers.view') ? 'px-[20px] sm:px-[30px] xl:px-[50px]' : 'px-[20px]') }}">
         <div class="flex w-full items-center justify-between gap-[30px]">
             <button type="button" @click="collapsed = !collapsed" :aria-expanded="!collapsed" class="mobile-menu-button" aria-label="Menú de navegación" title="Menú de navegación">
                 <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -166,8 +166,6 @@
             @elseif (request()->routeIs('time.dashboard'))
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
                     <span>Monitoreo</span>
-                    <span class="text-white">›</span>
-                    <span>Control de Actividades</span>
                     <span class="text-white">›</span>
                     <span class="text-white">Gráficos Generales</span>
                 </div>
@@ -193,6 +191,12 @@
                     <span class="text-white">›</span>
                     <span class="text-white">Manager Control</span>
                 </div>
+            @elseif (request()->routeIs('time.admin.dashboard'))
+                <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
+                    <span>Monitoreo</span>
+                    <span class="text-white">›</span>
+                    <span class="text-white">Cronómetro</span>
+                </div>
             @elseif (request()->routeIs('time.admin.attendance', 'time.attendance'))
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
                     <span>Monitoreo</span>
@@ -201,7 +205,7 @@
                 </div>
             @elseif (request()->routeIs('activity-backups.*'))
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
-                    <span>Monitoreo</span>
+                    <span>Documentos</span>
                     <span class="text-white">›</span>
                     <span class="text-white">Gestión de Respaldos</span>
                 </div>
@@ -431,6 +435,9 @@
             #logo-sidebar { top: 123px !important; height: calc(100dvh - 123px) !important; width: 100% !important; box-shadow: none; }
             #logo-sidebar[data-collapsed="true"] { display: none; }
         }
+        @media (max-width: 479px) {
+            #main-nav > div > div.min-w-0 { display: none; }
+        }
     </style>
 
     <aside
@@ -620,13 +627,24 @@
                     </li>
                     @endif
                     <x-sidebar-managercontrol />
-                    @if ($isTimeAdmin || $canTimeActivities || $canTimeProductivity)
+                    @if ($isTimeAdmin || $canTimeProductivity)
+                    <li class="relative pt-[20px] px-[15px] pb-0 m-0">
+                        <a href="{{ route('time.dashboard') }}"
+                            :class="collapsed ? 'justify-start px-[15px] py-[15px]' : 'justify-start p-[15px]'"
+                            class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('time.dashboard') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
+                            <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.dashboard') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20V11m5.5 9V4m5 16v-7m5.5 7V8" /></svg>
+                            <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Gráficos Generales</span>
+                        </a>
+                    </li>
+                    @endif
+                    {{-- El submenú solo aparece si le queda algo dentro (al administrador ya no) --}}
+                    @if ((! $isTimeAdmin && $canTimeActivities) || (! auth()->user()->isAdmin() && auth()->user()->can('view-legacy-own-hours')))
                     <li x-data="{ open: window.sidebarOpenGet('time-activities'), init() { this.$watch('open', (value) => window.sidebarOpenSet('time-activities', value)); } }" class="relative pt-[20px] px-[15px] pb-0 m-0">
                         <button @click="open = !open"
                             :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-between p-[15px]'"
-                            class="flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 cursor-pointer font-medium {{ request()->routeIs('time.index', 'time.reports', 'time.dashboard') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
+                            class="flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 cursor-pointer font-medium {{ request()->routeIs('time.index', 'time.reports') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
                             <div class="flex items-center">
-                                <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.index', 'time.reports', 'time.dashboard') ? 'text-green-600' : 'text-gray-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4" /></svg>
+                                <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.index', 'time.reports') ? 'text-green-600' : 'text-gray-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4" /></svg>
                                 <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Control de Actividades</span>
                             </div>
                             <div class="ml-[15px] shrink-0">
@@ -676,18 +694,6 @@
                                 </li>
 @endunless
 @endcan
-@if ($isTimeAdmin || $canTimeProductivity)
-<li class="pt-[20px] pl-[27px] pr-0 pb-0 m-0 w-full" :class="collapsed ? 'pl-[15px]' : 'pl-[37px]'">
-                                    <a href="{{ route('time.dashboard') }}"
-                                        :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
-                                        class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('time.dashboard') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
-                                        <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.dashboard') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
-                                        </svg>
-                                        <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Gráficos Generales</span>
-                                    </a>
-                                </li>
-@endif
                             </ul>
                         </div>
                     </li>
@@ -698,19 +704,6 @@
                     <x-sidebar-managercontrol />
                 @endunless
 
-                @can('access-system-backups')
-                    <li class="relative pt-[20px] px-[15px] pb-0 m-0">
-                        <a href="{{ route('activity-backups.index') }}"
-                            :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
-                            class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 font-medium {{ request()->routeIs('activity-backups.*') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
-                            <svg class="w-5 h-5 shrink-0 transition-colors {{ request()->routeIs('activity-backups.*') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <ellipse cx="12" cy="5" rx="8" ry="3" />
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 5v7c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12v7c0 1.66 3.58 3 8 3s8-1.34 8-3v-7" />
-                            </svg>
-                            <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Gestión de Respaldos</span>
-                        </a>
-                    </li>
-                @endcan
 
 
                 <!-- ========================================================== -->
@@ -838,6 +831,20 @@
                         </div>
                     </li>
                     @endcanany
+
+                @can('access-system-backups')
+                    <li class="relative pt-[20px] px-[15px] pb-0 m-0">
+                        <a href="{{ route('activity-backups.index') }}" data-sidebar-label="Gestión de Respaldos"
+                            :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
+                            class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('activity-backups.*') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
+                            <svg class="w-5 h-5 shrink-0 transition-colors {{ request()->routeIs('activity-backups.*') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <ellipse cx="12" cy="5" rx="8" ry="3" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 5v7c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12v7c0 1.66 3.58 3 8 3s8-1.34 8-3v-7" />
+                            </svg>
+                            <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Gestión de Respaldos</span>
+                        </a>
+                    </li>
+                @endcan
 
                 <!-- ========================================================== -->
                 <!-- SECCIÓN: SOPORTE (oculta en modo compacto)                 -->

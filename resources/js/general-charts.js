@@ -80,6 +80,39 @@ const tabularAxesPlugin = {
     },
 };
 
+// ===== Márgenes parejos =====
+// Chart.js deja huecos propios alrededor de lo que dibuja (más abajo y a la izquierda que arriba y a la derecha). Aquí cada eje
+// mide justo lo que ocupa su texto, para que la gráfica quede a la misma distancia de los cuatro bordes de la tarjeta.
+const TICK_GAP = 15;
+
+// Techo del eje en un número redondo: la última línea de la cuadrícula queda en el borde de la gráfica.
+const niceScale = (peakHours, headroom) => {
+    const target = Math.max(peakHours * headroom, 1);
+    const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((value) => target / value <= 10) ?? 1000;
+
+    return { max: Math.ceil(target / step) * step, step };
+};
+
+const widestLabel = (scale, family, tabular) => {
+    const { ctx } = scale;
+    const font = `400 15px ${family}`;
+    const digitFont = `400 15px ${DIGIT_FONT_STACK}`;
+    ctx.save();
+    const widths = scale.ticks.map((tick) => {
+        const label = String(tick.label ?? '');
+        if (tabular) return tabularWidth(ctx, label, font, digitFont);
+        ctx.font = font;
+
+        return ctx.measureText(label).width;
+    });
+    ctx.restore();
+
+    return Math.ceil(Math.max(0, ...widths));
+};
+
+// Eje de abajo: el hueco hasta las barras y la altura de las cifras, sin sobrante.
+const fitBottomAxis = (scale) => { scale.height = TICK_GAP + 13; };
+
 // Globo del valor dentro del lienzo: arriba para barras verticales y a la derecha para horizontales.
 const hoverLabelPlugin = {
     id: 'hoverLabel',
@@ -167,7 +200,7 @@ const hoverLabelPlugin = {
         ctx.fillStyle = chart.$hoverText || '#000000';
         ctx.font = `400 ${fontSize}px ${chart.$tabularFont || 'sans-serif'}`;
         ctx.fillText(title, boxX + padding, boxY + padding + fontSize / 2);
-        ctx.fillStyle = chart.$hoverAccent || '#1A3A6B';
+        ctx.fillStyle = chart.$hoverAccent || '#000000';
         ctx.font = valueFont;
         ctx.fillText(value, boxX + padding, boxY + padding + fontSize + lineGap + fontSize / 2);
         ctx.restore();
@@ -185,7 +218,7 @@ const averageLabelPlugin = {
         const y = scales.y.getPixelForValue(average / 3600);
         ctx.save();
         ctx.font = `400 15px ${chart.$tabularFont || 'sans-serif'}`;
-        ctx.fillStyle = chart.$averageColor || '#15803d';
+        ctx.fillStyle = chart.$averageColor || '#6b6b6b';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'alphabetic';
         ctx.fillText('Promedio', chartArea.right, Math.max(chartArea.top + 12, y - 8));
@@ -255,25 +288,33 @@ document.addEventListener('alpine:init', () => {
             const style = getComputedStyle(el);
             const read = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
 
+            const dark = document.documentElement.classList.contains('module-dark-theme');
+            const text = read('--panel-text', '#000000');
+
+            // Todo en negro (blanco en el tema oscuro), como los botones del diseño; la barra señalada y los días por
+            // revisar van en gris.
             return {
-                accent: read('--panel-accent', '#1A3A6B'),
-                // Las barras van siempre en este azul fuerte, también en el tema oscuro (no el azul claro de
-                // --panel-accent ahí, que se ve débil para una barra de color sólido).
-                bar: '#1A3A6B',
-                text: read('--panel-text', '#000000'),
+                accent: text,
+                bar: text,
+                hover: dark ? '#a1a1aa' : '#52525b',
+                muted: dark ? '#52525b' : '#c4c4cb',
+                text,
                 border: read('--panel-border', '#d4d4d8'),
                 surface: read('--panel-surface', '#ffffff'),
-                green: read('--prod-green', '#15803d'),
+                average: read('--dash-muted', '#6b6b6b'),
                 font: style.fontFamily || 'Poppins, sans-serif',
             };
         };
+
+        const barColors = (c) => (config.review ? config.values.map((value, i) => (config.review[i] ? c.muted : c.bar)) : c.bar);
 
         // Repinta un gráfico ya creado con los colores del tema actual (claro/oscuro), sin destruirlo.
         const applyColors = (c) => {
             if (!chart) return;
 
-            chart.data.datasets[0].backgroundColor = c.bar;
-            if (chart.data.datasets[1]) chart.data.datasets[1].borderColor = c.green;
+            chart.data.datasets[0].backgroundColor = barColors(c);
+            chart.data.datasets[0].hoverBackgroundColor = c.hover;
+            if (chart.data.datasets[1]) chart.data.datasets[1].borderColor = c.average;
 
             const axes = chart.$tabularAxes || {};
             ['x', 'y'].forEach((key) => {
@@ -292,7 +333,7 @@ document.addEventListener('alpine:init', () => {
             chart.$hoverBorder = c.border;
             chart.$hoverText = c.text;
             chart.$hoverAccent = c.accent;
-            chart.$averageColor = c.green;
+            chart.$averageColor = c.average;
             chart.update();
         };
 
@@ -314,6 +355,7 @@ document.addEventListener('alpine:init', () => {
             const tabularTicks = { ...ticks, color: 'transparent' };
 
             if (config.kind === 'day') {
+                const dayScale = niceScale(Math.max(config.average, ...config.values) / 3600, 1.2);
                 chart = new Chart(canvas, {
                     data: {
                         labels: config.labels,
@@ -322,7 +364,8 @@ document.addEventListener('alpine:init', () => {
                                 type: 'bar',
                                 label: 'Tiempo',
                                 data: config.values.map((s) => s / 3600),
-                                backgroundColor: c.bar,
+                                backgroundColor: barColors(c),
+                                hoverBackgroundColor: c.hover,
                                 borderRadius: 6,
                                 maxBarThickness: 48,
                                 order: 2,
@@ -331,7 +374,7 @@ document.addEventListener('alpine:init', () => {
                                 type: 'line',
                                 label: 'Promedio',
                                 data: config.values.map(() => config.average / 3600),
-                                borderColor: c.green,
+                                borderColor: c.average,
                                 borderWidth: 2,
                                 borderDash: [6, 6],
                                 pointRadius: 0,
@@ -351,8 +394,18 @@ document.addEventListener('alpine:init', () => {
                             tooltip: { enabled: false },
                         },
                         scales: {
-                            x: { grid: { display: false }, border: { color: c.border }, ticks: { ...tabularTicks, maxRotation: 0, autoSkip: true } },
-                            y: { beginAtZero: true, grace: '30%', grid, border: { display: false }, ticks: { ...tabularTicks, callback: (value) => `${Number(value).toFixed(1)}h` } },
+                            x: { grid: { display: false }, border: { color: c.border }, ticks: { ...tabularTicks, maxRotation: 0, autoSkip: true }, afterFit: fitBottomAxis },
+                            y: {
+                                beginAtZero: true,
+                                max: dayScale.max,
+                                grid,
+                                border: { display: false },
+                                ticks: { ...tabularTicks, stepSize: dayScale.step, callback: (value) => `${Number(value).toFixed(1)}h` },
+                                afterFit: (scale) => {
+                                    scale.width = widestLabel(scale, c.font, true) + TICK_GAP;
+                                    scale.paddingTop = 6;
+                                },
+                            },
                         },
                     },
                     plugins: [tabularAxesPlugin, averageLabelPlugin, hoverLabelPlugin],
@@ -364,7 +417,7 @@ document.addEventListener('alpine:init', () => {
                 chart.$hoverBorder = c.border;
                 chart.$hoverText = c.text;
                 chart.$hoverAccent = c.accent;
-                chart.$averageColor = c.green;
+                chart.$averageColor = c.average;
                 chart.$config = config;
                 attachManualHover(chart, 'x');
                 drawing = false;
@@ -373,6 +426,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             // Ranking por cliente o por actividad: barras horizontales con el tiempo y el porcentaje del total
+            const rankScale = niceScale(Math.max(0, ...config.values) / 3600, 1.1);
             chart = new Chart(canvas, {
                 type: 'bar',
                 data: {
@@ -381,6 +435,7 @@ document.addEventListener('alpine:init', () => {
                         label: 'Tiempo',
                         data: config.values.map((s) => s / 3600),
                         backgroundColor: c.bar,
+                        hoverBackgroundColor: c.hover,
                         borderRadius: 6,
                         maxBarThickness: 32,
                     }],
@@ -396,8 +451,29 @@ document.addEventListener('alpine:init', () => {
                         tooltip: { enabled: false },
                     },
                     scales: {
-                        x: { beginAtZero: true, grace: '20%', grid, border: { display: false }, ticks: { ...tabularTicks, callback: (value) => `${Number(value).toFixed(1)}h` } },
-                        y: { grid: { display: false }, border: { color: c.border }, ticks: { ...ticks, autoSkip: false, callback(value) { return shorten(this.getLabelForValue(value), 28); } } },
+                        x: {
+                            beginAtZero: true,
+                            max: rankScale.max,
+                            grid,
+                            border: { display: false },
+                            ticks: { ...tabularTicks, stepSize: rankScale.step, callback: (value) => `${Number(value).toFixed(1)}h` },
+                            afterFit: (scale) => {
+                                fitBottomAxis(scale);
+                                // La última cifra va centrada en el borde: solo se reserva su mitad
+                                const last = String(scale.ticks.at(-1)?.label ?? '');
+                                scale.paddingRight = Math.ceil(tabularWidth(scale.ctx, last, `400 15px ${c.font}`, `400 15px ${DIGIT_FONT_STACK}`) / 2);
+                            },
+                        },
+                        y: {
+                            // tickLength 0: si no, Chart.js separa el nombre 8px de más y le corta las primeras letras
+                            grid: { display: false, tickLength: 0 },
+                            border: { color: c.border },
+                            ticks: { ...ticks, autoSkip: false, callback(value) { return shorten(this.getLabelForValue(value), 28); } },
+                            afterFit: (scale) => {
+                                scale.width = widestLabel(scale, c.font, false) + TICK_GAP;
+                                scale.paddingTop = 0;
+                            },
+                        },
                     },
                 },
                 plugins: [tabularAxesPlugin, hoverLabelPlugin],
@@ -419,7 +495,10 @@ document.addEventListener('alpine:init', () => {
 
             init() {
                 sizeObserver = new ResizeObserver(() => {
-                    if (!chart && this.$el.clientWidth > 0 && this.$el.clientHeight > 0) draw(this.$el, this.$refs.canvas);
+                    if (this.$el.clientWidth === 0 || this.$el.clientHeight === 0) return;
+                    if (!chart) draw(this.$el, this.$refs.canvas);
+                    // Al angostar la ventana (o al abrir las herramientas del navegador) se vuelve a medir enseguida
+                    else chart.resize();
                 });
                 sizeObserver.observe(this.$el);
                 // El primer aviso del ResizeObserver a veces no llega (p. ej. si la pestaña ya estaba visible al

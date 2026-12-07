@@ -386,12 +386,12 @@ return [
                 ],
                 'panel_control' => [
                     'question' => '¿Cómo consulto un periodo en los Gráficos Generales?',
-                    'answer' => 'En “Filtros de productividad” elige la fecha inicial y la final y presiona Buscar. Si eres administrador, también seleccionas al colaborador.',
+                    'answer' => 'En la pestaña Cronómetro, Reloj Checador o Manager Control elige las fechas Desde y Hasta y presiona Consultar periodo. Si eres administrador, primero eliges al colaborador. Lo consultado queda en Historial de consultas.',
                     'steps' => [
-                        'Entra a Monitoreo › Control de Actividades › Gráficos Generales.',
-                        'Si eres administrador, busca al colaborador por ID, nombre o correo.',
-                        'Define la Fecha inicial y la Fecha final.',
-                        'Presiona Buscar.',
+                        'Entra a Monitoreo › Gráficos Generales.',
+                        'Si eres administrador, busca al colaborador por nombre o ID y selecciónalo.',
+                        'Define las fechas Desde y Hasta.',
+                        'Presiona Consultar periodo.',
                     ],
                 ],
             ],
@@ -399,7 +399,7 @@ return [
         'gestion_respaldos' => [
             'label' => 'Gestión de Respaldos',
             'icon' => 'respaldo',
-            'menu' => 'Monitoreo › Gestión de Respaldos',
+            'menu' => 'Documentos › Gestión de Respaldos',
             'summary' => 'Gestión de Respaldos compara los respaldos de CONTPAQi que están en el servidor con los que ya se copiaron a la memoria externa. Permite respaldar empresas, revisar el estado de cada una, consultar el historial y descargar la guía técnica de configuración.',
             'items' => [
                 'carpeta_destino' => [
@@ -613,7 +613,7 @@ return [
                     'steps' => [
                         'Recorre la lista de categorías de la primera columna.',
                         'Cada categoría indica cuántas preguntas contiene.',
-                        'Monitoreo reúne en una sola categoría Control de Actividades (Cronómetro, Gráficos Generales y Productividad) y Control de Horas (Reloj Checador y Cronómetro del equipo).',
+                        'Monitoreo reúne en una sola categoría Gráficos Generales, Control de Actividades (Cronómetro y Productividad) y Control de Horas (Reloj Checador y Cronómetro del equipo).',
                         'Algunos apartados, como Administración u Hoja de Entrega, solo están disponibles según tu rol, aunque su guía aparece aquí.',
                     ],
                 ],

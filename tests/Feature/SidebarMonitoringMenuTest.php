@@ -9,9 +9,8 @@ use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /**
- * Menú lateral: la sección "Monitoreo" reúne dos apartados desplegables.
- * Primero Control de Horas (Reloj Checador) y después Control de Actividades
- * (Cronómetro, Productividad y Gráficos Generales, en ese orden).
+ * Menú lateral: en "Monitoreo" van Cronómetro, Reloj Checador, Manager Control y Gráficos Generales; después, el apartado
+ * desplegable Control de Actividades para quien tiene algo dentro.
  */
 class SidebarMonitoringMenuTest extends TestCase
 {
@@ -69,40 +68,35 @@ class SidebarMonitoringMenuTest extends TestCase
         $this->assertNotFalse($clock);
         $this->assertLessThan($activities, $clock);
 
-        // Control de Actividades: Cronómetro y Productividad (una sola página) y después Gráficos Generales
-        $stopwatch = strpos($html, '>Cronómetro<', $activities);
-        $panel = strpos($html, '>Gráficos Generales<', $activities);
-        $this->assertNotFalse($stopwatch);
+        // Gráficos Generales va fuera del apartado, antes; dentro queda Cronómetro (con Productividad en la misma página)
+        $panel = strpos($html, '>Gráficos Generales<');
         $this->assertNotFalse($panel);
-        $this->assertLessThan($panel, $stopwatch);
+        $this->assertLessThan($activities, $panel);
+        $this->assertNotFalse(strpos($html, '>Cronómetro<', $activities));
         $this->assertStringNotContainsString('>Productividad<', $html);
 
         // Cada apartado se abre y se cierra por separado y recuerda su estado
         $this->assertStringContainsString("sidebarOpenGet('time-activities')", $html);
     }
 
-    public function test_administrators_keep_their_items_split_between_the_two_groups(): void
+    public function test_administrators_see_the_charts_next_to_managercontrol_and_no_empty_group(): void
     {
         $html = $this->sidebar($this->userWithRole('Administrador', 'admin-groups@datamid.test'));
 
-        $activities = strpos($html, '>Control de Actividades<');
-        $this->assertNotFalse($activities);
-
+        // Cronómetro del equipo, Reloj Checador, Manager Control y Gráficos Generales, en ese orden y al mismo nivel
+        $stopwatch = strpos($html, '>Cronómetro<', strpos($html, '>Monitoreo<'));
         $clock = strpos($html, '>Reloj Checador<');
-        // El cronómetro del equipo es el primero de Monitoreo
-        $supervision = strpos($html, '>Cronómetro<', strpos($html, '>Monitoreo<'));
-        $panel = strpos($html, '>Gráficos Generales<', $activities);
-        $this->assertNotFalse($clock);
-        $this->assertNotFalse($supervision);
-        $this->assertLessThan($activities, $clock);
-        $this->assertLessThan($clock, $supervision);
-        $this->assertStringNotContainsString('Supervisión de Horas', $html);
-        // Manager Control va justo después del Reloj Checador
         $manager = strpos($html, '>Manager Control<');
-        $this->assertNotFalse($manager);
-        $this->assertLessThan($manager, $clock);
-        $this->assertLessThan($activities, $manager);
+        $panel = strpos($html, '>Gráficos Generales<');
+        $this->assertNotFalse($stopwatch);
         $this->assertNotFalse($panel);
+        $this->assertLessThan($clock, $stopwatch);
+        $this->assertLessThan($manager, $clock);
+        $this->assertLessThan($panel, $manager);
+
+        // Al administrador no le queda nada dentro del apartado: no se muestra vacío
+        $this->assertStringNotContainsString('>Control de Actividades<', $html);
+        $this->assertStringNotContainsString('Supervisión de Horas', $html);
     }
 
     public function test_the_backup_management_link_is_only_for_administrators(): void

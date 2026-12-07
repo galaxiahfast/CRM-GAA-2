@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\TimeControl\GeneralCharts;
+use App\Models\GeneralChartQuery;
 use App\Models\Customer;
 use App\Models\JobPosition;
 use App\Models\PhysicalArea;
@@ -67,7 +68,7 @@ class GeneralChartsTest extends TestCase
         $entry->intervals()->create(['started_at' => $date, 'ended_at' => $date->copy()->addSeconds($seconds)]);
     }
 
-    public function test_the_page_shows_one_card_for_the_stopwatch_and_one_for_managercontrol(): void
+    public function test_the_page_has_one_tab_for_each_source_and_one_for_the_history(): void
     {
         $this->fakeManagerControl([
             ['record_id' => 1, 'work_date' => now()->toDateString(), 'customer' => 'Cliente MC', 'activity' => 'Nómina', 'description' => '', 'hours' => '1.5', 'customer_id' => 5, 'activity_id' => 6],
@@ -77,14 +78,16 @@ class GeneralChartsTest extends TestCase
         $this->entry($user, 1, 3600);
         $this->entry($user, 0, 1800, 'Cliente Dos', 'Impuestos');
 
-        $html = Livewire::actingAs($user)->test(GeneralCharts::class)->assertOk()->html();
+        $component = Livewire::actingAs($user)->test(GeneralCharts::class)->assertOk();
+        $html = $component->html();
 
         $this->assertSame(1, substr_count($html, '<h1'));
         $this->assertStringContainsString('Gráficos Generales', $html);
-        $this->assertLessThan(strpos($html, '>Manager Control</h2>'), strpos($html, '>Cronómetro</h2>'));
-        // Totales del periodo con el formato del resto del módulo
-        $this->assertStringContainsString('gc-cron-total', $html);
-        $this->assertStringContainsString('ANA GRAFICAS', $html);
+        foreach (['Cronómetro', 'Reloj Checador', 'Manager Control', 'Historial de consultas'] as $tab) {
+            $component->assertSee($tab);
+        }
+        $this->assertStringNotContainsString('Tutorial rápido', $html);
+        $component->call('showSection', 'mc')->assertSee('ANA GRAFICAS');
         // Sin zoom, sin descargar PDF ni imprimir
         $this->assertStringNotContainsString('dashboardZoomRange', $html);
         $this->assertStringNotContainsString('Imprimir', $html);
@@ -99,7 +102,7 @@ class GeneralChartsTest extends TestCase
         $this->entry($user, 0, 1800, 'Cliente Dos', 'Impuestos');
 
         $component = Livewire::actingAs($user)->test(GeneralCharts::class);
-        $cron = $component->viewData('cron');
+        $cron = $component->viewData('data');
 
         $this->assertSame(5400, $cron['total']);
         $this->assertCount(15, $cron['day']['values']);
@@ -109,9 +112,54 @@ class GeneralChartsTest extends TestCase
 
         // El filtro por cliente solo afecta a la gráfica por día
         $client = (string) Customer::query()->where('name', 'Cliente Dos')->value('id');
-        $filtered = $component->set('cronClient', $client)->viewData('cron');
+        $filtered = $component->set('cronClient', $client)->viewData('data');
         $this->assertSame(1800, $filtered['day']['total']);
         $this->assertSame(5400, $filtered['total']);
+    }
+
+    public function test_each_consultation_is_saved_once(): void
+    {
+        $this->fakeManagerControl();
+        $user = $this->user('Auxiliar', 'historial@datamid.test');
+        $this->entry($user, 1, 3600);
+
+        $component = Livewire::actingAs($user)->test(GeneralCharts::class);
+        $this->assertSame(0, GeneralChartQuery::query()->count());
+
+        // Repetir la misma consulta no la duplica
+        $component->call('apply')->call('apply')->assertSet('historyFailed', false);
+        $this->assertSame(1, GeneralChartQuery::query()->count());
+        $query = GeneralChartQuery::query()->first();
+        $this->assertSame(3600, $query->cron_seconds);
+        // Sin ID del checador ni colaborador de ManagerControl: esos totales quedan vacíos
+        $this->assertNull($query->clock_seconds);
+        $this->assertNull($query->mc_seconds);
+
+        $from = Carbon::parse($component->get('to'))->subDays(2)->toDateString();
+        $component->set('from', $from)->call('apply');
+        $this->assertSame(2, GeneralChartQuery::query()->count());
+
+        $component->call('showSection', 'history')->assertSee('Historial de consultas')->assertViewHas('history', fn (array $rows) => count($rows) === 2);
+    }
+
+    public function test_non_admins_do_not_see_the_consultations_of_others(): void
+    {
+        $this->fakeManagerControl();
+        $other = $this->user('Auxiliar', 'ajeno@datamid.test');
+        $user = $this->user('Auxiliar', 'curioso@datamid.test');
+        GeneralChartQuery::query()->create(['user_id' => $other->id, 'subject_user_id' => $other->id, 'date_from' => '2026-01-01', 'date_to' => '2026-01-02']);
+
+        $component = Livewire::actingAs($user)->test(GeneralCharts::class)->call('showSection', 'history');
+        $this->assertSame([], $component->viewData('history'));
+    }
+
+    public function test_the_clock_tab_explains_when_the_user_has_no_clock_id(): void
+    {
+        $this->fakeManagerControl();
+        $user = $this->user('Auxiliar', 'sin-reloj@datamid.test');
+
+        Livewire::actingAs($user)->test(GeneralCharts::class)->call('showSection', 'clock')
+            ->assertSee('Tu usuario no tiene ID del reloj checador asignado.');
     }
 
     public function test_managercontrol_card_explains_when_the_user_has_no_collaborator(): void
@@ -119,7 +167,7 @@ class GeneralChartsTest extends TestCase
         $this->fakeManagerControl();
         $user = $this->user('Auxiliar', 'sin-mc@datamid.test');
 
-        Livewire::actingAs($user)->test(GeneralCharts::class)
+        Livewire::actingAs($user)->test(GeneralCharts::class)->call('showSection', 'mc')
             ->assertSee('Tu usuario no tiene un colaborador de ManagerControl asignado.');
     }
 
@@ -132,7 +180,7 @@ class GeneralChartsTest extends TestCase
 
         $component = Livewire::actingAs($user)->test(GeneralCharts::class)->set('userId', (string) $other->id);
 
-        $this->assertSame(0, $component->viewData('cron')['total']);
+        $this->assertSame(0, $component->viewData('data')['total']);
     }
 
     public function test_the_route_opens_the_new_page(): void

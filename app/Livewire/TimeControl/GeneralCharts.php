@@ -2,6 +2,7 @@
 
 namespace App\Livewire\TimeControl;
 
+use App\Models\GeneralChartQuery;
 use App\Models\TimeEntry;
 use App\Models\User;
 use App\Services\ManagerControl\ClockComparison;
@@ -14,24 +15,25 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 /**
- * Gráficos Generales: dos tarjetas con el mismo diseño que Cronómetro y Manager Control.
- * La primera grafica el tiempo del Cronómetro (CRM) y la segunda el de ManagerControl; cada una tiene su propio periodo
- * y muestra una gráfica a la vez (por día, por cliente o por actividad). Solo lee datos: no modifica nada.
+ * Gráficos Generales: una sola pantalla con las gráficas del Cronómetro, del Reloj Checador y de ManagerControl (una pestaña por
+ * fuente, con la misma persona y el mismo periodo) y el historial de las consultas hechas. Los datos de las tres fuentes solo se
+ * leen; lo único que se guarda es el historial de consultas.
  */
 class GeneralCharts extends Component
 {
+    private const SECTIONS = ['cron', 'clock', 'mc', 'history'];
+
     /** Colaborador del CRM que se grafica (solo lo elige el administrador; los demás se ven a sí mismos). */
     public string $userId = '';
 
-    public string $cronFrom = '';
+    /** Pestaña visible. */
+    public string $section = 'cron';
 
-    public string $cronTo = '';
+    public string $from = '';
 
-    public string $mcFrom = '';
+    public string $to = '';
 
-    public string $mcTo = '';
-
-    // Filtros de la gráfica «Por día» de cada tarjeta (vacío = todos).
+    // Filtros de la gráfica «Por día» del Cronómetro y de ManagerControl (vacío = todos).
     public string $cronClient = '';
 
     public string $cronActivity = '';
@@ -43,19 +45,20 @@ class GeneralCharts extends Component
     /** Cambia con cada consulta para que el aviso emergente de error vuelva a mostrarse. */
     public int $errorSeq = 0;
 
+    /** No se pudo guardar la consulta en el historial: se avisa en pantalla. */
+    public bool $historyFailed = false;
+
     public function mount(): void
     {
         abort_unless(Gate::allows('view-time-productivity'), 403);
 
-        $to = $this->today();
-        $from = $this->defaultFrom();
-        $this->cronFrom = $this->mcFrom = $from;
-        $this->cronTo = $this->mcTo = $to;
+        $this->from = $this->defaultFrom();
+        $this->to = $this->today();
 
         // El administrador empieza con el colaborador que más tiempo registró en el periodo.
         if ($this->isAdmin()) {
             $busiest = TimeEntry::query()
-                ->whereDate('entry_date', '>=', $from)->whereDate('entry_date', '<=', $to)
+                ->whereDate('entry_date', '>=', $this->from)->whereDate('entry_date', '<=', $this->to)
                 ->selectRaw('user_id, SUM(total_duration_seconds) AS seconds')
                 ->groupBy('user_id')
                 ->orderByDesc('seconds')
@@ -64,74 +67,157 @@ class GeneralCharts extends Component
         }
     }
 
-    public function updatedCronFrom(): void
+    public function updatedFrom(): void
     {
-        $this->cronFrom = $this->validDate($this->cronFrom, $this->defaultFrom());
+        $this->from = $this->validDate($this->from, $this->defaultFrom());
     }
 
-    public function updatedCronTo(): void
+    public function updatedTo(): void
     {
-        $this->cronTo = $this->validDate($this->cronTo, $this->today());
+        $this->to = $this->validDate($this->to, $this->today());
     }
 
-    public function updatedMcFrom(): void
+    public function showSection(string $section): void
     {
-        $this->mcFrom = $this->validDate($this->mcFrom, $this->defaultFrom());
+        $this->section = in_array($section, self::SECTIONS, true) ? $section : 'cron';
+        $this->historyFailed = false;
+        $this->errorSeq++;
     }
 
-    public function updatedMcTo(): void
-    {
-        $this->mcTo = $this->validDate($this->mcTo, $this->today());
-    }
-
-    /** Al cambiar de colaborador se limpian los filtros (los clientes y actividades son otros). */
+    /** Al cambiar de colaborador se limpian los filtros (los clientes y actividades son otros) y queda en el historial. */
     public function updatedUserId(): void
     {
         if (! $this->isAdmin()) {
             $this->userId = '';
+
+            return;
         }
-        $this->cronClient = $this->cronActivity = $this->mcClient = $this->mcActivity = '';
-        $this->errorSeq++;
+        $this->resetFilters();
+        $this->remember();
     }
 
-    public function applyCron(): void
+    public function apply(): void
     {
-        if ($this->cronFrom > $this->cronTo) {
-            [$this->cronFrom, $this->cronTo] = [$this->cronTo, $this->cronFrom];
+        if ($this->from > $this->to) {
+            [$this->from, $this->to] = [$this->to, $this->from];
         }
-        $this->cronClient = $this->cronActivity = '';
-        $this->errorSeq++;
-    }
-
-    public function applyMc(): void
-    {
-        if ($this->mcFrom > $this->mcTo) {
-            [$this->mcFrom, $this->mcTo] = [$this->mcTo, $this->mcFrom];
-        }
-        $this->mcClient = $this->mcActivity = '';
-        $this->errorSeq++;
+        $this->resetFilters();
         $employeeId = $this->mcEmployee()['employee']['id'] ?? null;
         if ($employeeId !== null) {
-            Cache::forget($this->mcCacheKey((int) $employeeId, $this->mcFrom, $this->mcTo));
+            Cache::forget($this->mcCacheKey((int) $employeeId));
         }
+        $this->remember();
     }
 
     public function render()
     {
         $subject = $this->subject();
         $users = $this->isAdmin()
-            ? User::query()->orderBy('name')->orderBy('last_name')->get(['id', 'name', 'last_name'])
-                ->map(fn (User $user) => ['value' => (string) $user->id, 'label' => trim($user->name.' '.($user->last_name ?? ''))])
+            // Sin los bots del CRM: no registran tiempo
+            ? User::query()->where('email', 'not like', '%@sistema.local')->orderBy('name')->orderBy('last_name')
+                ->get(['id', 'name', 'last_name', 'employee_id', 'profile_photo_path', 'gender'])
+                ->map(fn (User $user) => [
+                    'value' => (string) $user->id,
+                    'label' => trim($user->name.' '.($user->last_name ?? '')),
+                    'code' => filled($user->employee_id) ? 'ID '.$user->employee_id : 'Sin ID',
+                    'avatar' => (string) $user->avatarUrl(),
+                ])
+                ->values()
                 ->all()
             : [];
+
+        $mcAllowed = $this->mcAllowed();
+        if ($this->section === 'mc' && ! $mcAllowed) {
+            $this->section = 'cron';
+        }
 
         return view('livewire.time-control.general-charts', [
             'isAdmin' => $this->isAdmin(),
             'users' => $users,
             'subject' => $subject,
-            'cron' => $this->cronData($subject),
-            'mc' => $this->mcData($subject),
+            'mcAllowed' => $mcAllowed,
+            // Solo se consulta la fuente que se está viendo
+            'data' => match ($this->section) {
+                'clock' => $this->clockData($subject),
+                'mc' => $this->mcData(),
+                'history' => null,
+                default => $this->cronData($subject),
+            },
+            'history' => $this->section === 'history' ? $this->historyRows() : [],
         ])->layout('layouts.app');
+    }
+
+    private function resetFilters(): void
+    {
+        $this->cronClient = $this->cronActivity = $this->mcClient = $this->mcActivity = '';
+        $this->historyFailed = false;
+        $this->errorSeq++;
+    }
+
+    /** Guarda la consulta. Repetir la misma que la anterior solo actualiza su fecha y sus totales. */
+    private function remember(): void
+    {
+        $subject = $this->subject();
+        if ($subject === null) {
+            return;
+        }
+
+        try {
+            $clock = $this->clockDays($subject);
+            $mc = $this->mcData();
+            $values = [
+                'user_id' => (int) auth()->id(),
+                'subject_user_id' => $subject->id,
+                'date_from' => $this->from,
+                'date_to' => $this->to,
+                'cron_seconds' => (int) array_sum(array_column($this->cronRows($subject), 'seconds')),
+                'clock_seconds' => $clock['state'] === 'ok' ? (int) array_sum(array_column($clock['days'], 'seconds')) : null,
+                'mc_seconds' => $mc['state'] === 'ok' ? $mc['total'] : null,
+            ];
+            $last = GeneralChartQuery::query()->where('user_id', auth()->id())->latest('updated_at')->latest('id')->first();
+            if ($last && (int) $last->subject_user_id === $subject->id && $last->date_from->toDateString() === $this->from && $last->date_to->toDateString() === $this->to) {
+                $last->fill($values)->touch();
+
+                return;
+            }
+            GeneralChartQuery::query()->create($values);
+        } catch (\Throwable $e) {
+            report($e);
+            $this->historyFailed = true;
+        }
+    }
+
+    /** El administrador ve todas las consultas; los demás, solo las suyas. */
+    private function visibleQueries()
+    {
+        return GeneralChartQuery::query()->when(! $this->isAdmin(), fn ($query) => $query->where('user_id', auth()->id())->where('subject_user_id', auth()->id()));
+    }
+
+    /** Las 100 consultas más recientes, listas para la tabla. */
+    private function historyRows(): array
+    {
+        $name = fn (?User $user) => $user ? trim($user->name.' '.($user->last_name ?? '')) : 'Usuario no disponible';
+
+        return $this->visibleQueries()->with(['viewer', 'subject'])->latest('updated_at')->latest('id')->limit(100)->get()
+            ->map(function (GeneralChartQuery $query) use ($name) {
+                $when = $query->updated_at->copy()->setTimezone($this->timezone());
+
+                return [
+                    'id' => $query->id,
+                    'person' => $name($query->subject),
+                    'code' => filled($query->subject?->employee_id) ? 'ID '.$query->subject->employee_id : 'Sin ID',
+                    'avatar' => (string) $query->subject?->avatarUrl(),
+                    'subject' => (int) $query->subject_user_id,
+                    'viewer' => $name($query->viewer),
+                    'when' => $when->format('d/m/Y H:i'),
+                    'from' => $query->date_from->format('d/m/Y'),
+                    'to' => $query->date_to->format('d/m/Y'),
+                    'cron' => $query->cron_seconds,
+                    'clock' => $query->clock_seconds,
+                    'mc' => $query->mc_seconds,
+                ];
+            })
+            ->all();
     }
 
     /** Usuario del CRM que se grafica: el propio, o el que eligió el administrador. */
@@ -144,12 +230,12 @@ class GeneralCharts extends Component
         return ctype_digit($this->userId) ? User::query()->find((int) $this->userId) : null;
     }
 
-    /** @return array{rows: list<array{date: string, client_key: string, client: string, activity_key: string, activity: string, seconds: int}>} */
+    /** @return list<array{date: string, client_key: string, client: string, activity_key: string, activity: string, seconds: int}> */
     private function cronRows(User $user): array
     {
         return TimeEntry::query()
             ->where('user_id', $user->id)
-            ->whereDate('entry_date', '>=', $this->cronFrom)->whereDate('entry_date', '<=', $this->cronTo)
+            ->whereDate('entry_date', '>=', $this->from)->whereDate('entry_date', '<=', $this->to)
             ->with(['intervals', 'customer', 'subService'])
             ->get()
             ->map(fn (TimeEntry $entry) => [
@@ -166,22 +252,19 @@ class GeneralCharts extends Component
     private function cronData(?User $user): array
     {
         $rows = $user ? $this->cronRows($user) : [];
-        $clock = $user ? $this->clockDays($user, $this->cronFrom, $this->cronTo) : ['state' => 'no_user', 'days' => []];
 
-        return $this->charts($rows, $this->cronFrom, $this->cronTo, $this->cronClient, $this->cronActivity, $clock, 'Cronómetro')
-            + ['state' => $user ? 'ok' : 'no_user'];
+        return $this->charts($rows, $this->cronClient, $this->cronActivity) + ['state' => $user ? 'ok' : 'no_user'];
     }
 
     /**
-     * Lo que marca el reloj checador cada día (mismo cálculo que el módulo Reloj Checador), para comparar con el
-     * tiempo capturado en el Cronómetro o en ManagerControl. Solo lectura.
+     * Lo que marca el reloj checador cada día (mismo cálculo que el módulo Reloj Checador). Solo lectura.
      *
      * @return array{state: string, days: array<string, array{seconds: int, review: bool, marks: int}>}
      */
-    private function clockDays(?User $user, string $from, string $to): array
+    private function clockDays(?User $user): array
     {
         try {
-            return app(ClockComparison::class)->days($user, $from, $to);
+            return app(ClockComparison::class)->days($user, $this->from, $this->to);
         } catch (\Throwable $e) {
             report($e);
 
@@ -189,12 +272,42 @@ class GeneralCharts extends Component
         }
     }
 
+    /** Gráficas del Reloj Checador: tiempo por día (los días por revisar se marcan) y por semana. */
+    private function clockData(?User $user): array
+    {
+        $clock = $this->clockDays($user);
+        $days = $clock['days'];
+        $rows = array_map(fn (string $date) => ['date' => $date, 'seconds' => $days[$date]['seconds']], array_keys($days));
+        $day = $this->perDay(collect($rows));
+        $day['review'] = array_map(fn (string $date) => (bool) ($days[$date]['review'] ?? false), $day['isoDates']);
+
+        $weeks = [];
+        foreach ($day['isoDates'] as $index => $date) {
+            $monday = Carbon::parse($date)->startOfWeek(Carbon::MONDAY);
+            $weeks[$monday->toDateString()] ??= ['label' => 'Semana del '.$monday->format('d/m'), 'seconds' => 0];
+            $weeks[$monday->toDateString()]['seconds'] += $day['values'][$index];
+        }
+
+        return [
+            'state' => $clock['state'],
+            'total' => $day['total'],
+            'day' => $day,
+            'weeks' => ['kind' => 'rank', 'labels' => array_column($weeks, 'label'), 'values' => array_column($weeks, 'seconds'), 'total' => $day['total']],
+            'worked' => count(array_filter($days, fn (array $row) => $row['marks'] > 0)),
+            'review' => count(array_filter($day['review'])),
+        ];
+    }
+
+    private function mcAllowed(): bool
+    {
+        return $this->isAdmin() ? Gate::allows('view-legacy-managercontrol') : Gate::allows('view-legacy-own-hours');
+    }
+
     /** @return array{status: string, employee: ?array{id: int, name: string}} */
     private function mcEmployee(): array
     {
         $subject = $this->subject();
-        $allowed = $this->isAdmin() ? Gate::allows('view-legacy-managercontrol') : Gate::allows('view-legacy-own-hours');
-        if (! $allowed) {
+        if (! $this->mcAllowed()) {
             return ['status' => 'no_access', 'employee' => null];
         }
         if ($subject === null) {
@@ -210,23 +323,22 @@ class GeneralCharts extends Component
         }
     }
 
-    private function mcCacheKey(int $employeeId, string $from, string $to): string
+    private function mcCacheKey(int $employeeId): string
     {
-        return 'general-charts:mc:'.hash('sha256', serialize([config('managercontrol.host'), config('managercontrol.database'), $employeeId, $from, $to]));
+        return 'general-charts:mc:'.hash('sha256', serialize([config('managercontrol.host'), config('managercontrol.database'), $employeeId, $this->from, $this->to]));
     }
 
-    private function mcData(?User $user): array
+    private function mcData(): array
     {
         $match = $this->mcEmployee();
         $employee = $match['employee'] ?? null;
         $state = $employee ? 'ok' : ($match['status'] === 'no_access' || $match['status'] === 'no_user' || $match['status'] === 'error' ? $match['status'] : 'no_employee');
         $rows = [];
-        $clock = ['state' => 'no_user', 'days' => []];
 
         if ($employee) {
             try {
-                $legacy = Cache::remember($this->mcCacheKey((int) $employee['id'], $this->mcFrom, $this->mcTo), now()->addSeconds(60),
-                    fn (): array => app(ManagerControlRepository::class)->workedHours((int) $employee['id'], $this->mcFrom, $this->mcTo));
+                $legacy = Cache::remember($this->mcCacheKey((int) $employee['id']), now()->addSeconds(60),
+                    fn (): array => app(ManagerControlRepository::class)->workedHours((int) $employee['id'], $this->from, $this->to));
                 $rows = array_map(fn (array $row) => [
                     'date' => $row['date'],
                     'client_key' => $row['customer'],
@@ -235,25 +347,21 @@ class GeneralCharts extends Component
                     'activity' => $row['activity'],
                     'seconds' => (int) $row['seconds'],
                 ], $legacy);
-                $clockUser = app(ClockComparison::class)->userForLegacyEmployee((int) $employee['id']);
-                $clock = $this->clockDays($clockUser, $this->mcFrom, $this->mcTo);
             } catch (ManagerControlException $e) {
                 report($e);
                 $state = 'error';
             }
         }
 
-        return $this->charts($rows, $this->mcFrom, $this->mcTo, $this->mcClient, $this->mcActivity, $clock, 'ManagerControl')
-            + ['state' => $state, 'employee' => $employee['name'] ?? null];
+        return $this->charts($rows, $this->mcClient, $this->mcActivity) + ['state' => $state, 'employee' => $employee['name'] ?? null];
     }
 
     /**
-     * Las tres gráficas de una tarjeta y las opciones de sus filtros.
+     * Las tres gráficas del Cronómetro o de ManagerControl y las opciones de sus filtros.
      *
      * @param  list<array{date: string, client_key: string, client: string, activity_key: string, activity: string, seconds: int}>  $rows
-     * @param  array{state: string, days: array<string, array{seconds: int, review: bool, marks: int}>}  $clock
      */
-    private function charts(array $rows, string $from, string $to, string $client, string $activity, array $clock, string $sourceLabel): array
+    private function charts(array $rows, string $client, string $activity): array
     {
         $rows = collect($rows);
         $total = (int) $rows->sum('seconds');
@@ -265,42 +373,42 @@ class GeneralCharts extends Component
             ->map(fn ($group, $key) => ['value' => (string) $key, 'label' => $group->first()['activity'], 'seconds' => (int) $group->sum('seconds')])
             ->sortByDesc('seconds')->values();
 
-        // «Por día»: todos los días del periodo (también los que no tienen tiempo), filtrados por cliente y actividad.
+        // Los filtros por cliente y actividad solo afectan a la gráfica «Por día»
         $filtered = $rows
             ->when($client !== '', fn ($c) => $c->where('client_key', $client))
             ->when($activity !== '', fn ($c) => $c->where('activity_key', $activity));
-        $byDate = $filtered->groupBy('date')->map(fn ($group) => (int) $group->sum('seconds'));
-        $labels = [];
-        $values = [];
-        $dates = [];
-        $isoDates = [];
-        for ($day = Carbon::parse($from); $day->lte(Carbon::parse($to)); $day->addDay()) {
-            $labels[] = $day->format('d/m');
-            $dates[] = ucfirst($day->copy()->locale('es')->translatedFormat('D d/m/y'));
-            $isoDates[] = $day->toDateString();
-            $values[] = (int) ($byDate[$day->toDateString()] ?? 0);
-        }
-        $filteredTotal = array_sum($values);
 
         return [
             'total' => $total,
-            'day' => [
-                'kind' => 'day',
-                'labels' => $labels,
-                'titles' => $dates,
-                'isoDates' => $isoDates,
-                'values' => $values,
-                'average' => count($values) > 0 ? (int) round($filteredTotal / count($values)) : 0,
-                'total' => $filteredTotal,
-                // Comparación con el reloj checador, igual que en Manager Control (se calcula aquí una sola vez).
-                'clockState' => $clock['state'],
-                'clockDays' => $clock['days'],
-                'sourceLabel' => $sourceLabel,
-            ],
+            'day' => $this->perDay($filtered),
             'clients' => $this->ranking($clients, $total),
             'activities' => $this->ranking($activities, $total),
             'clientOptions' => $clients->map(fn ($c) => ['value' => $c['value'], 'label' => $c['label']])->all(),
             'activityOptions' => $activities->map(fn ($a) => ['value' => $a['value'], 'label' => $a['label']])->all(),
+        ];
+    }
+
+    /** Todos los días del periodo (también los que no tienen tiempo) y su promedio. */
+    private function perDay($rows): array
+    {
+        $byDate = $rows->groupBy('date')->map(fn ($group) => (int) $group->sum('seconds'));
+        $labels = [];
+        $values = [];
+        $isoDates = [];
+        for ($day = Carbon::parse($this->from); $day->lte(Carbon::parse($this->to)); $day->addDay()) {
+            $labels[] = $day->format('d/m');
+            $isoDates[] = $day->toDateString();
+            $values[] = (int) ($byDate[$day->toDateString()] ?? 0);
+        }
+        $total = array_sum($values);
+
+        return [
+            'kind' => 'day',
+            'labels' => $labels,
+            'isoDates' => $isoDates,
+            'values' => $values,
+            'average' => count($values) > 0 ? (int) round($total / count($values)) : 0,
+            'total' => $total,
         ];
     }
 
@@ -336,8 +444,13 @@ class GeneralCharts extends Component
 
     private function today(): string
     {
+        return Carbon::now($this->timezone())->toDateString();
+    }
+
+    private function timezone(): string
+    {
         $timezone = (string) config('app.timezone', 'America/Mexico_City');
 
-        return Carbon::now($timezone === 'UTC' ? 'America/Mexico_City' : $timezone)->toDateString();
+        return $timezone === 'UTC' ? 'America/Mexico_City' : $timezone;
     }
 }
