@@ -3,28 +3,26 @@
     'selectedIds' => [],
 ])
 
-{{-- Vista de solo lectura: qué apartados incluye el rol. Sin cajas de ícono ni controles que no hacen nada. --}}
-<div class="role-access-list">
+{{-- Solo lectura: qué apartados incluye el rol. Una caja por módulo con renglones planos. --}}
+<div class="role-access-list adm-stack">
     @forelse ($permissions->groupBy(fn ($permission) => $permission->module ?: 'General') as $module => $modulePermissions)
-        <fieldset class="role-access-group">
-            <legend>{{ $module }}</legend>
-
-            <ul>
-                @foreach ($modulePermissions as $permission)
-                    @php($included = in_array((int) $permission->id, $selectedIds, true))
-                    <li wire:key="role-access-{{ $permission->id }}" @class(['role-access-row', 'is-included' => $included])>
-                        <div class="min-w-0">
-                            <p class="role-access-name" title="{{ $permission->name }}">{{ $permission->name }}</p>
-                            @if ($permission->description)
-                                <p class="role-access-description">{{ $permission->description }}</p>
-                            @endif
-                        </div>
-                        <span class="role-access-state">{{ $included ? 'Incluido' : 'Sin acceso' }}</span>
-                    </li>
-                @endforeach
-            </ul>
-        </fieldset>
+        @php($includedCount = $modulePermissions->filter(fn ($permission) => in_array((int) $permission->id, $selectedIds, true))->count())
+        <div class="adm-box">
+            <p class="adm-box-title">{{ $module }} <span>{{ $includedCount }} de {{ $modulePermissions->count() }}</span></p>
+            @foreach ($modulePermissions as $permission)
+                @php($included = in_array((int) $permission->id, $selectedIds, true))
+                <div wire:key="role-access-{{ $permission->id }}" class="adm-item">
+                    <span class="adm-item-text">
+                        <span class="adm-item-name" title="{{ $permission->name }}">{{ $permission->name }}</span>
+                        @if ($permission->description)
+                            <span class="adm-item-desc">{{ $permission->description }}</span>
+                        @endif
+                    </span>
+                    <span @class(['adm-state', 'is-on' => $included])>{{ $included ? 'Incluido' : 'Sin acceso' }}</span>
+                </div>
+            @endforeach
+        </div>
     @empty
-        <p class="role-access-empty">No hay permisos activos en el catálogo.</p>
+        <p class="adm-empty-line">No hay permisos activos en el catálogo.</p>
     @endforelse
 </div>

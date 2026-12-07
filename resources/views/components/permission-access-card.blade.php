@@ -22,7 +22,7 @@
     $inputId = 'permission-access-'.$permission->id.'-'.($editable ? 'editable' : 'preview');
 @endphp
 
-<article
+<div
     {{ $attributes }}
     x-data="{
         previewId: @js($key.'-'.$permission->id),
@@ -59,60 +59,25 @@
     @permission-preview-open.window="if ($event.detail !== previewId) { previewPinned = false; previewOpen = false }"
     @scroll.window="if (previewOpen) positionPreview()"
     @resize.window="if (previewOpen) positionPreview()"
-    @class([
-        'permission-access-card relative min-w-0 rounded-xl border p-3.5 transition-colors',
-        'border-[#1A3A6B] bg-[#EAF2FC]' => $selected,
-        'border-[#D7E2F0] bg-white/65' => ! $selected,
-        'has-[:checked]:border-[#1A3A6B] has-[:checked]:bg-[#EAF2FC]' => $editable,
-    ])
+    class="adm-item adm-perm"
 >
-    <div class="flex min-w-0 items-start gap-3">
-        @if ($editable)
-            <input id="{{ $inputId }}" type="checkbox" value="{{ $permission->id }}" wire:model="permissionIds" class="mt-1 h-4 w-4 shrink-0 rounded border-[#9CB9DC] text-[#1A3A6B] focus:ring-0">
-        @else
-            <span class="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded border {{ $selected ? 'border-[#1A3A6B] bg-[#1A3A6B] text-white' : 'border-[#B7C5D8] bg-white text-transparent' }}">
-                <svg class="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m5 10 3 3 7-7" /></svg>
-            </span>
-        @endif
+    @if ($editable)
+        <input id="{{ $inputId }}" type="checkbox" value="{{ $permission->id }}" wire:model="permissionIds" class="adm-check">
+    @else
+        <input id="{{ $inputId }}" type="checkbox" class="adm-check" @checked($selected) disabled aria-label="{{ $selected ? 'Incluido' : 'Sin acceso' }}">
+    @endif
 
-        <label for="{{ $inputId }}" class="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#B7CEEA] bg-[#EEF5FF] text-[#1A3A6B]">
-                @if ($visual === 'users')
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></svg>
-                @elseif ($visual === 'roles')
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 3 5 6v5c0 4.4 2.8 8.3 7 10 4.2-1.7 7-5.6 7-10V6l-7-3Zm-3 8 2 2 4-4" /></svg>
-                @elseif ($visual === 'permissions')
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 11V8a5 5 0 0 1 10 0v3m-9 0h8a2 2 0 0 1 2 2v7H6v-7a2 2 0 0 1 2-2Z" /></svg>
-                @elseif ($visual === 'organization')
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 21V8l8-4 8 4v13M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01" /></svg>
-                @elseif ($visual === 'assignments')
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7h10M7 17h10M5 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm14 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4" /></svg>
-                @elseif ($visual === 'customers')
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2m7.5-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M18 8v6m3-3h-6" /></svg>
-                @elseif ($visual === 'activities')
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5h6m-7-2h8a2 2 0 0 1 2 2v16H6V5a2 2 0 0 1 2-2Zm1 7h6m-6 4h6m-6 4h4" /></svg>
-                @elseif ($visual === 'clock')
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
-                @elseif ($visual === 'analytics')
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 19V9m5 10V5m5 14v-7m5 7V3" /></svg>
-                @else
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h6v6h-6v-6Z" /></svg>
-                @endif
-            </span>
+    <label for="{{ $inputId }}" class="adm-item-text">
+        <span class="adm-item-name" title="{{ $permission->name }}">{{ $permission->name }}</span>
+        <span class="adm-item-desc">{{ $permission->description ?: $permission->key }}</span>
+    </label>
 
-            <span class="min-w-0 flex-1">
-                <strong class="block truncate text-[13px] font-semibold uppercase text-[#102A52]" title="{{ $permission->name }}">{{ $permission->name }}</strong>
-                <span class="mt-1 block text-[11px] leading-[1.45] text-[#55749D]">{{ $permission->description ?: $permission->key }}</span>
-            </span>
-        </label>
-
-        <button type="button" @click.stop="togglePreview()" :aria-expanded="previewOpen" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#55749D] hover:bg-[#DCE9F8] hover:text-[#1A3A6B] focus:outline-none" aria-label="Vista previa de {{ $permission->name }}">
-            <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" /><circle cx="12" cy="12" r="2.5" stroke-width="1.8" /></svg>
-        </button>
-    </div>
+    <button type="button" @click.stop="togglePreview()" :aria-expanded="previewOpen" class="adm-icon-btn focus:outline-none focus-visible:ring-1" aria-label="Vista previa de {{ $permission->name }}">
+        <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" /><circle cx="12" cy="12" r="2.5" stroke-width="1.8" /></svg>
+    </button>
 
     <template x-teleport="body">
-    <div x-cloak x-show="previewOpen" :style="previewStyle" class="fixed z-[10050] rounded-xl border border-[#AFC7E3] bg-[#F8FBFF] p-3 shadow-[0_18px_45px_rgba(16,42,82,0.2)]" aria-label="Miniatura de {{ $permission->name }}">
+    <div x-cloak x-show="previewOpen" :style="previewStyle" class="fixed z-[10050] rounded-[18px] border border-zinc-300 bg-white p-[20px] shadow-[0_0_30px_rgba(15,23,42,.12)] grayscale" aria-label="Miniatura de {{ $permission->name }}">
         <div class="mb-2 flex items-center justify-between gap-2"><span class="text-[9px] font-bold uppercase tracking-[.12em] text-[#1A3A6B]">Vista previa</span><span class="h-1.5 w-12 rounded-full bg-[#D6E4F4]"></span></div>
 
         @if (in_array($visual, ['users', 'customers', 'roles'], true))
@@ -137,4 +102,4 @@
         @endif
     </div>
     </template>
-</article>
+</div>

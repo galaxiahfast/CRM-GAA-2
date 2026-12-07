@@ -23,56 +23,62 @@
     @if ($showModal)
         @teleport('body')
         <div>
-            <x-administration-form-modal submit="save" cancel-action="closeModal" modal-id="permission-catalog-management" :title="$title" subtitle="Define grupos reutilizables y asígnalos después a los roles." :carousel-style="true">
+            <x-administration-form-modal :tabs="[ ['label' => 'Editar', 'click' => 'setActiveTab(\'editar\')', 'active' => $activeTab === 'editar'], ['label' => 'Agregar', 'click' => 'setActiveTab(\'crear\')', 'active' => $activeTab === 'crear'], ['label' => 'Eliminar', 'click' => 'setActiveTab(\'eliminar\')', 'active' => $activeTab === 'eliminar'], ]" submit="save" cancel-action="closeModal" modal-id="permission-catalog-management" :title="$title" subtitle="Define grupos reutilizables y asígnalos después a los roles." :carousel-style="true">
                 <x-slot name="icon"><x-feathericon-shield class="h-6 w-6" /></x-slot>
                 <x-slot name="form">
-                    <div class="space-y-5">
-                        @if ($notice)<div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">{{ $notice }}</div>@endif
+                    <div class="adm-stack">
+                        @if ($notice)<p class="role-notice">{{ $notice }}</p>@endif
 
                         @if (in_array($activeTab, ['editar', 'eliminar'], true))
-                            <section class="rounded-xl border border-[#CAD7E7] bg-transparent p-5">
-                                <h2 class="mb-[10px] text-[13px] font-bold uppercase tracking-[.12em] text-[#1A3A6B]">Seleccionar grupo de permisos</h2>
-                                <label for="permission-group-picker" class="block text-[15px] font-medium text-gray-700">Grupo</label>
+                            <section class="adm-block">
+                                <h2 class="adm-title">Seleccionar grupo de permisos</h2>
                                 <x-administration-search-picker input-id="permission-group-picker" model="selectedGroupId" :selected="$selectedGroupId" :disabled="$lockedRecordId !== null" :items="$groupOptions" placeholder="Buscar grupo por nombre..." empty-message="No se encontraron grupos." placement="bottom" />
-                                <x-input-error for="selectedGroupId" class="mt-2" />
+                                <x-input-error for="selectedGroupId" class="text-[15px]" />
                             </section>
                         @endif
 
-                        <section class="rounded-xl border p-5 {{ $fieldsDisabled ? 'border-[#D5DDE8] bg-[#F1F3F6] opacity-75' : 'border-[#CAD7E7] bg-transparent' }}">
-                            <h2 class="mb-[10px] text-[13px] font-bold uppercase tracking-[.12em] {{ $fieldsDisabled ? 'text-[#8290A3]' : 'text-[#1A3A6B]' }}">Información del grupo</h2>
-                            <fieldset class="grid grid-cols-1 gap-[15px]" @disabled($fieldsDisabled || $activeTab === 'eliminar')>
-                                <div><label for="permission-group-name" class="block text-[15px] font-medium text-gray-700">Nombre</label><input id="permission-group-name" wire:model.defer="name" class="{{ $input }}" autocomplete="off"><x-input-error for="name" class="mt-2" /></div>
-                                <div><label for="permission-group-description" class="block text-[15px] font-medium text-gray-700">Descripción</label><textarea id="permission-group-description" wire:model.defer="description" rows="3" maxlength="255" class="mt-[10px] block w-full resize-none rounded-lg border border-[#B7CEEA] bg-transparent px-3 py-3 text-[15px] text-[#102A52] focus:border-[#B7CEEA] focus:outline-none focus:ring-0 disabled:bg-[#E8EBF0]"></textarea><x-input-error for="description" class="mt-2" /></div>
-                            </fieldset>
+                        <fieldset @class(['adm-block', 'is-off' => $fieldsDisabled]) @disabled($fieldsDisabled || $activeTab === 'eliminar')>
+                            <h2 class="adm-title">Información del grupo</h2>
+                            <div class="adm-field">
+                                <label for="permission-group-name" class="adm-label">Nombre</label>
+                                <input id="permission-group-name" wire:model.defer="name" class="adm-input" autocomplete="off">
+                                <x-input-error for="name" class="text-[15px]" />
+                            </div>
+                            <div class="adm-field">
+                                <label for="permission-group-description" class="adm-label">Descripción</label>
+                                <textarea id="permission-group-description" wire:model.defer="description" rows="3" maxlength="255" class="adm-input"></textarea>
+                                <x-input-error for="description" class="text-[15px]" />
+                            </div>
                             @if ($activeTab === 'eliminar' && $selectedGroup)
-                                <div class="grid grid-cols-2 gap-[10px] text-center"><div class="rounded-lg bg-[#E8EEF7] p-3"><strong class="block text-xl text-[#102A52]">{{ $selectedGroup->permissions_count }}</strong><span class="text-[11px] uppercase text-[#55749D]">Apartados</span></div><div class="rounded-lg bg-[#E8EEF7] p-3"><strong class="block text-xl text-[#102A52]">{{ $selectedGroup->roles_count }}</strong><span class="text-[11px] uppercase text-[#55749D]">Roles asignados</span></div></div>
+                                <p class="adm-muted">{{ $selectedGroup->permissions_count }} {{ (int) $selectedGroup->permissions_count === 1 ? 'apartado' : 'apartados' }} · {{ $selectedGroup->roles_count }} {{ (int) $selectedGroup->roles_count === 1 ? 'rol asignado' : 'roles asignados' }}</p>
                             @endif
-                        </section>
+                        </fieldset>
 
-                        <section class="rounded-xl border p-5 {{ $fieldsDisabled ? 'border-[#D5DDE8] bg-[#F1F3F6] opacity-75' : 'border-[#CAD7E7] bg-transparent' }}">
-                            <div class="flex items-center justify-between gap-3"><h2 class="text-[13px] font-bold uppercase tracking-[.12em] {{ $fieldsDisabled ? 'text-[#8290A3]' : 'text-[#1A3A6B]' }}">Apartados incluidos</h2><span class="rounded-full bg-[#DCE9F8] px-3 py-1 text-[11px] font-semibold text-[#1A3A6B]">{{ count($permissionIds) }} seleccionados</span></div>
-                            <fieldset class="mt-[10px] grid grid-cols-1 gap-[20px]" @disabled($fieldsDisabled || $activeTab === 'eliminar')>
-                                @foreach ($availablePermissions->groupBy(fn ($permission) => $permission->module ?: 'General') as $module => $modulePermissions)
-                                    <div class="rounded-xl border border-[#CAD7E7] bg-white/50 p-4">
-                                        <h3 class="mb-[10px] text-[11px] font-bold uppercase tracking-[.1em] text-[#55749D]">{{ $module }}</h3>
-                                        <div class="space-y-2">
-                                            @foreach ($modulePermissions as $permission)
-                                                <x-permission-access-card wire:key="permission-catalog-access-{{ $permission->id }}" :permission="$permission" :selected="in_array((int) $permission->id, $permissionIds, true)" :editable="$activeTab !== 'eliminar'" />
-                                            @endforeach
-                                        </div>
-                                    </div>
-                                @endforeach
-                            </fieldset>
-                            <x-input-error for="permissionIds" class="mt-2" />
-                        </section>
+                        <fieldset @class(['adm-block', 'is-off' => $fieldsDisabled]) @disabled($fieldsDisabled || $activeTab === 'eliminar')>
+                            <div class="adm-head">
+                                <h2 class="adm-title">Apartados incluidos</h2>
+                                <span class="adm-muted">{{ count($permissionIds) }} {{ count($permissionIds) === 1 ? 'seleccionado' : 'seleccionados' }}</span>
+                            </div>
+                            @foreach ($availablePermissions->groupBy(fn ($permission) => $permission->module ?: 'General') as $module => $modulePermissions)
+                                <div class="adm-box" wire:key="permission-module-{{ \Illuminate\Support\Str::slug($module) }}">
+                                    <p class="adm-box-title">{{ $module }} <span>{{ $modulePermissions->count() }} {{ $modulePermissions->count() === 1 ? 'apartado' : 'apartados' }}</span></p>
+                                    @foreach ($modulePermissions as $permission)
+                                        <x-permission-access-card wire:key="permission-catalog-access-{{ $permission->id }}" :permission="$permission" :selected="in_array((int) $permission->id, $permissionIds, true)" :editable="$activeTab !== 'eliminar'" />
+                                    @endforeach
+                                </div>
+                            @endforeach
+                            <x-input-error for="permissionIds" class="text-[15px]" />
+                        </fieldset>
 
                         @if ($activeTab === 'eliminar')
-                            <section class="rounded-xl border p-5 {{ $fieldsDisabled ? 'border-[#D5DDE8] bg-[#F1F3F6] opacity-75' : 'border-[#CAD7E7] bg-transparent' }}">
-                                <h2 class="mb-[10px] text-[13px] font-bold uppercase tracking-[.12em] {{ $fieldsDisabled ? 'text-[#8290A3]' : 'text-[#1A3A6B]' }}">Confirmación</h2>
-                                <label for="permission-group-delete-confirmation" class="block text-[15px] font-medium text-gray-700">Escribe manualmente el nombre del grupo</label>
-                                <input id="permission-group-delete-confirmation" wire:model.defer="deleteConfirmation" class="{{ $input }}" autocomplete="off" onpaste="return false" @disabled($fieldsDisabled || $selectedGroup?->is_system || ($selectedGroup?->roles_count ?? 0) > 0)>
-                                @if ($selectedGroup?->is_system)<p class="mt-2 text-[13px] text-amber-700">Este grupo base está protegido.</p>@elseif (($selectedGroup?->roles_count ?? 0) > 0)<p class="mt-2 text-[13px] text-amber-700">Primero debes desasignarlo de sus roles.</p>@endif
-                                <x-input-error for="deleteConfirmation" class="mt-2" />
+                            <section @class(['adm-block', 'is-off' => $fieldsDisabled])>
+                                <h2 class="adm-title">Confirmación</h2>
+                                <div class="adm-field">
+                                    <label for="permission-group-delete-confirmation" class="adm-label">Escribe el nombre del grupo</label>
+                                    <input id="permission-group-delete-confirmation" wire:model.defer="deleteConfirmation" class="adm-input" autocomplete="off" onpaste="return false" @disabled($fieldsDisabled || $selectedGroup?->is_system || ($selectedGroup?->roles_count ?? 0) > 0)>
+                                    @if ($selectedGroup?->is_system)<p class="role-notice is-warning">Este grupo base está protegido.</p>@elseif (($selectedGroup?->roles_count ?? 0) > 0)<p class="role-notice is-warning">Primero debes desasignarlo de sus roles.</p>@endif
+                                    <x-input-error for="deleteConfirmation" class="text-[15px]" />
+                                </div>
                             </section>
                         @endif
                     </div>
