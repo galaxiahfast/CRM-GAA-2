@@ -9,8 +9,8 @@
     $peoplePagerList = view('livewire.time-control.admin.partials.people-page-list')->render();
     $rowBalloonState = view('livewire.time-control.admin.partials.row-balloon-state')->render();
     $readOnlyTitle = 'Solo lectura: agregar, editar y dar de baja se activará cuando se den los permisos de escritura en ManagerControl.';
-    $tabs = ['records' => 'Registro de horas', 'productivity' => 'Productividad'] + ($ownMode ? [] : ['links' => 'Asignar usuarios']);
-    $pencil = 'm16.9 4.6 2.5 2.5M4 20l4.2-1 10.9-10.9a1.8 1.8 0 0 0-2.5-2.5L5.7 16.5 4 20Z';
+    $tabs = ['prepare' => 'Preparar informe', 'records' => 'Ver resultados', 'productivity' => 'Productividad', 'history' => 'Historial de cambios'] + ($ownMode ? [] : ['links' => 'Asignar usuarios']);
+    $reportPeople = collect($employees)->filter(fn ($employee) => $selectedEmployeeIds === [] || in_array((int) $employee['id'], $selectedEmployeeIds, true))->values();
 @endphp
 
 <div
@@ -24,6 +24,7 @@
     <x-panel-styles />
     @include('partials.loop-video-assets')
     @include('livewire.time-control.admin.partials.dash-styles')
+    @include('livewire.time-control.admin.partials.table-actions-styles')
 
     <style>
         [data-mc-admin] { --prod-green: #15803d; }
@@ -43,17 +44,14 @@
         [data-productivity].prod-calendar[data-mc-calendar] { z-index: 200500; max-height: none; overflow: visible; }
         [data-productivity].prod-calendar .prod-calendar-day.is-marked { color: var(--prod-green); border-color: var(--prod-green); background-color: color-mix(in srgb, var(--prod-green) 12%, var(--panel-surface)); }
         [data-productivity].prod-calendar .prod-calendar-day.is-marked.is-selected { background-color: color-mix(in srgb, var(--prod-green) 28%, var(--panel-surface)); }
-        /* Botones cuadrados de 47px para editar y dar de baja; la celda baja su relleno para que la fila mida lo mismo */
-        [data-mc-admin] .attn-results-table td.mc-actions { padding-top: 24px; padding-bottom: 24px; }
-        [data-mc-admin] .mc-icon-btn { display: inline-grid; box-sizing: border-box; height: 47px; width: 47px; place-items: center; padding: 15px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); transition: background-color 150ms ease, opacity 150ms ease; }
-        [data-mc-admin] button.mc-icon-btn:hover:not(:disabled) { background: var(--panel-hover); }
-        [data-mc-admin] .mc-icon-btn:disabled { cursor: not-allowed; opacity: .4; }
         /* Cada día es un grupo: línea gris entre un día y el siguiente; sus actividades se ven al hacer clic en el encabezado */
         [data-mc-admin] .attn-results-table tbody + tbody tr:first-child td { box-shadow: inset 0 1px 0 var(--panel-border); }
         [data-mc-admin] .attn-results-table tr.prod-day-head { cursor: pointer; }
         [data-mc-admin] .attn-results-table tr.prod-day-head:hover, [data-mc-admin] .attn-results-table tr.mc-activity:hover { background: var(--panel-hover); }
         [data-mc-admin] .attn-results-table tr.mc-activity { background: color-mix(in srgb, var(--panel-text) 3%, transparent); }
-        [data-mc-admin] .attn-results-table :is(th, td).mc-left { text-align: left; }
+        /* Preparar informe: las personas en recuadros (mínimo 230px), sin el relleno extra de la lista por áreas */
+        [data-mc-admin] .attn-pair-grid.mc-pick-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); padding: 0; }
+        [data-mc-admin] .mc-pick-grid .attn-person-card { border-radius: 18px; }
         [data-mc-admin] .mc-clip { display: block; overflow: clip; overflow-clip-margin: 6px; text-overflow: ellipsis; white-space: nowrap; }
         /* Distribuciones: nombre y tiempo en un renglón y, 20px abajo, la barra con su porcentaje */
         [data-mc-admin] .mc-dist-row { display: flex; min-height: 90px; flex-direction: column; justify-content: center; gap: 20px; padding: 20px; border-top: 1px solid var(--panel-border); font-size: 15px; line-height: 15px; }
@@ -125,6 +123,24 @@
         [data-mc-modal] .mc-modal-primary:hover { background-color: var(--panel-text); opacity: .85; }
         [data-mc-modal] .mc-modal-outline { border-color: var(--panel-border); color: var(--panel-text); }
         [data-mc-modal] .mc-modal-outline:hover { background-color: var(--panel-hover); }
+        /* Panel lateral, como el del Cronómetro y el del Reloj Checador: encabezado y pestañas en gris, contenido en blanco,
+           sin líneas, campos y botones de 47px y entra deslizándose desde la derecha */
+        [data-mc-modal] .mc-drawer { --mc-line: #a1a1aa; --mc-side: color-mix(in srgb, var(--panel-text) 8%, var(--panel-surface)); width: min(600px, 100vw); border: 1px solid var(--mc-line); border-right-width: 0; border-radius: 18px 0 0 18px; background: var(--panel-surface); animation: mc-slide 420ms cubic-bezier(.16, 1, .3, 1) both; }
+        html.module-dark-theme [data-mc-modal] .mc-drawer { --mc-line: #52525b; }
+        @keyframes mc-slide { from { transform: translate3d(100%, 0, 0); } }
+        @media (prefers-reduced-motion: reduce) { [data-mc-modal] .mc-drawer { animation: none; } }
+        [data-mc-modal] .mc-drawer > header, [data-mc-modal] .mc-drawer form > header { gap: 20px; border: 0; background: var(--mc-side); }
+        [data-mc-modal] .mc-drawer header p { color: color-mix(in srgb, var(--panel-text) 58%, transparent); }
+        [data-mc-modal] .mc-drawer .mc-modal-close { height: 50px; width: 50px; border: 1px solid var(--mc-line); border-radius: 18px; background: var(--panel-surface); }
+        [data-mc-modal] .mc-drawer .mc-tabs { display: flex; flex-shrink: 0; align-items: flex-end; background: var(--mc-side); }
+        [data-mc-modal] .mc-drawer .mc-tab { width: 130px; padding: 15px 20px; border-radius: 20px 20px 0 0; background: color-mix(in srgb, var(--panel-text) 10%, var(--panel-surface)); font-size: 15px; line-height: 20px; white-space: nowrap; transition: background-color 220ms ease; }
+        [data-mc-modal] .mc-drawer .mc-tab:nth-child(2) { background: color-mix(in srgb, var(--panel-text) 13%, var(--panel-surface)); }
+        [data-mc-modal] .mc-drawer .mc-tab:nth-child(3) { background: color-mix(in srgb, var(--panel-text) 16%, var(--panel-surface)); }
+        [data-mc-modal] .mc-drawer .mc-tab.is-on { background: var(--panel-surface); }
+        [data-mc-modal] .mc-drawer footer { border: 0; }
+        [data-mc-modal] .mc-drawer footer :is(.mc-modal-primary, .mc-modal-outline) { width: auto; min-width: 160px; flex: none; height: 47px; white-space: nowrap; }
+        [data-mc-modal] .mc-drawer .panel-field:not(textarea) { height: 47px; }
+        [data-mc-modal] .mc-drawer footer .mc-modal-primary.is-danger { border-color: #dc2626; background-color: #dc2626; color: #fff; }
     </style>
 
     <div class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
@@ -136,8 +152,8 @@
             <nav class="dash-meta" aria-label="Secciones de Manager Control">
                 @foreach ($tabs as $tabKey => $tabLabel)
                     <button type="button" wire:key="mc-tab-{{ $tabKey }}"
-                            @if ($tabKey === 'links') @click="$wire.showSection('links')" @else @click="section = '{{ $tabKey }}'" @endif
-                            :class="section === '{{ $tabKey }}' ? 'is-on' : ''" :aria-selected="section === '{{ $tabKey }}'"
+                            @if (in_array($tabKey, ['links', 'history'], true)) @click="$wire.showSection('{{ $tabKey }}')" @else @click="section = '{{ $tabKey }}'" @endif
+                            :class="{ 'is-on': section === '{{ $tabKey }}' }" :aria-selected="section === '{{ $tabKey }}'"
                             class="dash-chip {{ $section === $tabKey ? 'is-on' : '' }} focus:outline-none focus:ring-0">{{ $tabLabel }}</button>
                 @endforeach
             </nav>
@@ -149,8 +165,141 @@
             <div class="dash-card" role="status" data-testid="write-notice"><span class="dash-t dash-card-text !mt-0">{{ $writeNotice }}</span></div>
         @endif
 
+        {{-- ===== PREPARAR INFORME: personas a la izquierda; periodo al costado (como Cronómetro y Reloj Checador) ===== --}}
+        <div x-show="section === 'prepare'" @if ($section !== 'prepare') x-cloak @endif wire:key="mc-prepare-{{ count($employees) }}"
+             x-data="{
+                selectedIds: @js($selectedEmployeeIds),
+                people: @js(array_values($employees)),
+                q: '',
+                filter: 'all',
+                filterMenu: false,
+                page: 0,
+                norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
+                get matches() {
+                    const words = this.norm(this.q).split(/\s+/).filter(Boolean);
+
+                    return this.people.filter(person => words.every(word => this.norm(person.name + ' ' + person.id).includes(word))
+                        && (this.filter === 'all' || (this.filter === 'on') === this.selectedIds.includes(Number(person.id))));
+                },
+                get pages() { return Math.max(1, Math.ceil(this.matches.length / 12)); },
+                get shown() { return this.matches.slice(this.page * 12, this.page * 12 + 12); },
+                has(id) { return this.selectedIds.includes(Number(id)); },
+                toggle(id) { id = Number(id); this.selectedIds = this.selectedIds.includes(id) ? this.selectedIds.filter(value => value !== id) : [...this.selectedIds, id]; },
+                initials(name) { return String(name).trim().split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase(); },
+                {{ $peoplePagerList }}
+             }">
+            <div class="grid items-start gap-[50px] {{ $ownMode ? '' : 'xl:grid-cols-[minmax(0,1fr)_440px]' }}">
+                @unless ($ownMode)
+                    <section aria-label="Personas del informe" class="min-w-0">
+                        <div class="dash-head">
+                            <div class="min-w-0">
+                                <h2 class="dash-h2">Personas</h2>
+                                <p class="dash-muted">Marca a quién quieres incluir en el informe.</p>
+                            </div>
+                        </div>
+                        <div class="mb-[20px] flex flex-wrap items-center gap-[15px]">
+                            <div class="relative min-w-0 flex-1 basis-[260px]" @click.outside="filterMenu = false" @keydown.escape.stop="filterMenu = false">
+                                <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                                <input type="search" x-model="q" @input="page = 0" autocomplete="off" placeholder="Buscar persona o ID..." aria-label="Buscar persona o ID" class="dash-field w-full pl-[50px] pr-[60px] leading-none focus:ring-0">
+                                <button type="button" @click="filterMenu = ! filterMenu" :aria-expanded="filterMenu" aria-haspopup="listbox" title="Filtrar y seleccionar" aria-label="Filtrar y seleccionar" class="attn-filter-btn focus:outline-none focus:ring-0" :class="filter !== 'all' ? 'is-active' : ''">
+                                    <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></svg>
+                                </button>
+                                <div x-show="filterMenu" x-cloak x-transition.opacity.duration.150ms class="attn-filter-menu" role="listbox" aria-label="Filtrar y seleccionar">
+                                    <span class="attn-filter-label">Mostrar</span>
+                                    @foreach (['all' => 'Todos', 'on' => 'Marcados', 'off' => 'Sin marcar'] as $filterKey => $filterLabel)
+                                        <button type="button" role="option" :aria-selected="filter === '{{ $filterKey }}'" @click="filter = '{{ $filterKey }}'; page = 0; filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>{{ $filterLabel }}</span></button>
+                                    @endforeach
+                                    <span class="attn-filter-label">Seleccionar</span>
+                                    <button type="button" @click="selectedIds = people.map(person => Number(person.id)); filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Marcar a todos</span></button>
+                                    <button type="button" @click="selectedIds = []; filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Quitar a todos</span></button>
+                                </div>
+                            </div>
+                            <span class="dash-chip shrink-0" x-text="selectedIds.length + ' de ' + people.length + ' marcadas'"></span>
+                        </div>
+                        <div class="flex flex-col gap-[20px]">
+                            <div class="attn-pair-grid mc-pick-grid">
+                                <template x-for="person in shown" :key="person.id">
+                                    <button type="button" role="checkbox" :aria-checked="has(person.id)" @click="toggle(person.id)" :title="person.name" :class="has(person.id) ? 'is-on' : ''" class="attn-person-card focus:outline-none focus:ring-0">
+                                        <span class="mc-initials" x-text="initials(person.name)" aria-hidden="true"></span>
+                                        <span class="flex min-w-0 flex-1 flex-col gap-[20px] text-left">
+                                            <span class="attn-person-current-name truncate" x-text="person.name"></span>
+                                            <span class="attn-person-current-id truncate" x-text="'ID ' + person.id"></span>
+                                        </span>
+                                        <span class="dash-check shrink-0" :class="has(person.id) ? 'is-on' : ''" aria-hidden="true">
+                                            <svg x-show="has(person.id)" class="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor"><path d="m4 10 4 4 8-8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" /></svg>
+                                        </span>
+                                    </button>
+                                </template>
+                            </div>
+                            <p x-show="matches.length === 0" x-cloak class="dash-muted">No hay personas que coincidan.</p>
+                            @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de personas'])
+                        </div>
+                    </section>
+                @endunless
+
+                <section aria-label="Periodo del informe" class="min-w-0 {{ $ownMode ? 'max-w-[440px]' : 'xl:sticky xl:top-[20px]' }}">
+                    <div class="dash-head dash-head-stack">
+                        <div class="min-w-0">
+                            <h2 class="dash-h2">Periodo</h2>
+                            <p class="dash-muted">Elige las fechas y genera los resultados.</p>
+                        </div>
+                    </div>
+                    <form @submit.prevent="$wire.generateReport([...selectedIds])" class="flex flex-col gap-[20px]">
+                        <div class="dash-card attn-tile flex flex-col gap-[20px]" style="--d: 0" x-data="{
+                            iso(date) { return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0'); },
+                            range(key) {
+                                const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                                if (key === 'week') { const from = new Date(today); from.setDate(today.getDate() - ((today.getDay() + 6) % 7)); return [from, today]; }
+                                if (key === 'fortnight') { const from = new Date(today); from.setDate(today.getDate() - 14); return [from, today]; }
+                                if (key === 'month') return [new Date(today.getFullYear(), today.getMonth(), 1), today];
+                                return [new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0)];
+                            },
+                            apply(key) { const [from, to] = this.range(key); $wire.set('from', this.iso(from)); $wire.set('to', this.iso(to)); },
+                            isActive(key) { const [from, to] = this.range(key); return $wire.from === this.iso(from) && $wire.to === this.iso(to); },
+                        }">
+                            <div class="grid grid-cols-2 gap-[20px]">
+                                @foreach (['week' => ['Esta semana', 'Del lunes a hoy'], 'fortnight' => ['Quincena', 'Los últimos 15 días'], 'month' => ['Este mes', 'Del día 1 a hoy'], 'last-month' => ['Mes pasado', 'El mes completo']] as $rangeKey => [$rangeTitle, $rangeNote])
+                                    <button type="button" @click="apply('{{ $rangeKey }}')" :aria-pressed="isActive('{{ $rangeKey }}')" :class="isActive('{{ $rangeKey }}') ? 'is-on' : ''" style="--i: {{ $loop->index }}" class="attn-range attn-turn focus:outline-none focus:ring-0">
+                                        <span class="attn-range-title">{{ $rangeTitle }}</span>
+                                        <span class="attn-range-note">{{ $rangeNote }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                            <div class="flex flex-col gap-[20px]">
+                                <label for="mc-from" class="dash-label">Desde</label>
+                                <x-date-picker input-id="mc-from" model="from" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
+                            </div>
+                            <div class="flex flex-col gap-[20px]">
+                                <label for="mc-to" class="dash-label">Hasta</label>
+                                <x-date-picker input-id="mc-to" model="to" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
+                            </div>
+                            <button type="submit" wire:loading.attr="disabled" wire:target="generateReport" @unless ($ownMode) :disabled="selectedIds.length === 0" @endunless class="dash-primary focus:outline-none focus:ring-0">Generar informe</button>
+                            @unless ($ownMode)
+                                <span class="dash-t dash-card-text !mt-0 text-center" x-cloak x-show="selectedIds.length === 0">Marca al menos a una persona.</span>
+                            @endunless
+                        </div>
+                        <div class="dash-card attn-tile" style="--d: 60">
+                            <div class="grid grid-cols-2 gap-[20px]" x-data="{
+                                parse(value) { const [y, m, d] = String(value || '').split('-').map(Number); return y ? new Date(y, m - 1, d) : null; },
+                                get days() { const from = this.parse($wire.from), to = this.parse($wire.to); return from && to && to >= from ? Math.round((to - from) / 86400000) + 1 : 0; },
+                            }">
+                                <div class="dash-card attn-vcard">
+                                    <span class="attn-tile-label">Personas</span>
+                                    <span class="attn-tile-value">@if ($ownMode) 1 @else <span x-text="selectedIds.length">{{ count($selectedEmployeeIds) }}</span><span class="attn-tile-of"> de {{ count($employees) }}</span> @endif</span>
+                                </div>
+                                <div class="dash-card attn-vcard">
+                                    <span class="attn-tile-label">Días</span>
+                                    <span class="attn-tile-value" x-text="days"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </section>
+            </div>
+        </div>
+
         {{-- ===== Descargas y colaboradores ===== --}}
-        <div class="attn-top" x-show="section !== 'links'" @if ($section === 'links') x-cloak @endif>
+        <div class="attn-top" x-show="section === 'records' || section === 'productivity'" @if (! in_array($section, ['records', 'productivity'], true)) x-cloak @endif>
             <section aria-label="Descargar y capturar" class="attn-top-downloads">
                 <div class="dash-head">
                     <div class="min-w-0">
@@ -197,10 +346,10 @@
                             <p class="dash-muted">Elige a una persona para ver y editar sus horas.</p>
                         </div>
                     </div>
-                    <div class="attn-people" wire:key="mc-people-{{ count($employees) }}" x-data="{
+                    <div class="attn-people" wire:key="mc-people-{{ md5($reportPeople->pluck('id')->implode(',')) }}" x-data="{
                         q: '',
-                        people: @js(array_values($employees)),
-                        page: {{ max(0, intdiv((int) max(0, (int) collect($employees)->values()->search(fn ($employee) => (string) $employee['id'] === $employeeId)), 6)) }},
+                        people: @js($reportPeople->all()),
+                        page: {{ max(0, intdiv((int) max(0, (int) $reportPeople->search(fn ($employee) => (string) $employee['id'] === $employeeId)), 6)) }},
                         norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); },
                         get matches() { const words = this.norm(this.q).split(/\s+/).filter(Boolean); return this.people.filter(person => words.every(word => this.norm(person.name + ' ' + person.id).includes(word))); },
                         get pages() { return Math.max(1, Math.ceil(this.matches.length / 6)); },
@@ -235,30 +384,23 @@
 
         {{-- ===== REGISTRO DE HORAS POR DÍA ===== --}}
         <section aria-label="Registro de horas de ManagerControl" class="min-w-0" x-show="section === 'records'" @if ($section !== 'records') x-cloak @endif>
-            <div class="dash-head">
+            <div class="dash-head dash-head-wrap">
                 <div class="min-w-0">
                     <h2 class="dash-h2">Registro de horas por día</h2>
                     <p class="dash-muted">Del {{ $longDate($appliedDetailFrom) }} al {{ $longDate($appliedDetailTo) }}. Haz clic en un día para editarlo.</p>
                 </div>
                 <div class="dash-meta">
                     <span class="dash-chip tabular-nums">Tiempo: {{ $fmt($detail->totalSeconds) }}</span>
+                    <button type="button" wire:key="mc-add-chip-{{ $canWrite ? 'on' : 'off' }}" @if ($canWrite) wire:click="openCreate" @else disabled title="{{ $writeEnabled ? 'Elige un colaborador para agregar una actividad' : $readOnlyTitle }}" @endif
+                            class="dash-chip crono-add focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-40" data-testid="add-activity-chip">
+                        <x-hugeicons-add-01 class="h-[15px] w-[15px]" aria-hidden="true" />
+                        <span>Agregar actividad</span>
+                    </button>
                     @if ($canWrite && $detailLoaded && $clock['state'] === 'ok' && $clock['days'] !== [])
                         <button type="button" wire:click="askBalancePeriod" wire:loading.attr="disabled" wire:target="askBalancePeriod" class="dash-chip focus:outline-none focus:ring-0" data-testid="clock-balance-period" title="Reparte la diferencia de cada día entre sus actividades para que las horas decimales del periodo sean las del reloj checador">Cuadrar periodo con el reloj checador</button>
                     @endif
                 </div>
             </div>
-
-            <form wire:submit="applyDetailFilters" class="mb-[20px] grid items-end gap-[20px] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_220px]">
-                <div class="flex min-w-0 flex-col gap-[20px]">
-                    <label for="mc-detail-from" class="dash-label">Desde</label>
-                    <x-date-picker input-id="mc-detail-from" model="detailFrom" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
-                </div>
-                <div class="flex min-w-0 flex-col gap-[20px]">
-                    <label for="mc-detail-to" class="dash-label">Hasta</label>
-                    <x-date-picker input-id="mc-detail-to" model="detailTo" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
-                </div>
-                <button type="submit" wire:loading.attr="disabled" wire:target="applyDetailFilters" class="dash-primary focus:outline-none focus:ring-0">Consultar periodo</button>
-            </form>
 
             @php $dayDates = array_keys($detail->byDay); @endphp
             <div class="flex flex-col gap-[20px]" wire:key="mc-days-{{ $employeeId }}-{{ $appliedDetailFrom }}-{{ $appliedDetailTo }}-{{ count($dayDates) }}"
@@ -274,14 +416,14 @@
                 <div class="dash-card attn-results-card min-w-0 !p-0">
                     <div class="attendance-scrollbar attn-results-scroll overflow-x-auto">
                         <table class="attn-results-table" aria-label="Registro de horas por día">
-                            <colgroup><col style="width: 27%;"><col style="width: 22%;"><col style="width: 23%;"><col style="width: 15%;"><col style="width: 13%;"></colgroup>
+                            <colgroup><col style="width: 27%;"><col style="width: 22%;"><col style="width: 23%;"><col style="width: 15%;"><col style="width: 155px;"></colgroup>
                             <thead>
                                 <tr>
-                                    <th scope="col" class="mc-left">Día o cliente</th>
+                                    <th scope="col">Día o cliente</th>
                                     <th scope="col">Actividad</th>
                                     <th scope="col">Descripción</th>
                                     <th scope="col">Tiempo</th>
-                                    <th scope="col">Acción</th>
+                                    <th scope="col" class="crono-edit-cell">Acciones</th>
                                 </tr>
                             </thead>
                             @forelse ($detail->byDay as $date => $dayRows)
@@ -299,7 +441,7 @@
                                 @endphp
                                 <tbody wire:key="mc-day-{{ $date }}" x-show="page === {{ intdiv($loop->index, 5) }}" @if ($loop->index > 4) x-cloak @endif>
                                     <tr class="prod-day-head attendance-row" role="button" tabindex="0" @click="toggleDay('{{ $date }}')" @keydown.enter.prevent="toggleDay('{{ $date }}')" @keydown.space.prevent="toggleDay('{{ $date }}')" :aria-expanded="openDays['{{ $date }}'] ? 'true' : 'false'" aria-label="Mostrar u ocultar las actividades del día">
-                                        <td class="mc-left"><span class="mc-clip" title="{{ $longDay }}" data-testid="day-date">{{ $weekday }}, {{ $digits($dt->format('d')) }} de {{ $dt->translatedFormat('F') }} de {{ $digits($dt->format('Y')) }}</span></td>
+                                        <td><span class="mc-clip" title="{{ $longDay }}" data-testid="day-date">{{ $weekday }}, {{ $digits($dt->format('d')) }} de {{ $dt->translatedFormat('F') }} de {{ $digits($dt->format('Y')) }}</span></td>
                                         <td>{{ count($dayRows) }} {{ count($dayRows) === 1 ? 'actividad' : 'actividades' }}</td>
                                         <td>{{ $customers }} {{ $customers === 1 ? 'cliente' : 'clientes' }}</td>
                                         {{-- Con el puntero sobre el tiempo del día sale lo que marca el reloj checador y la diferencia --}}
@@ -347,18 +489,26 @@
                                                 </div>
                                             </template>
                                         </td>
-                                        <td><svg class="inline-block h-[15px] w-[15px] transition-transform duration-200" :class="openDays['{{ $date }}'] ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 9 6 6 6-6"/></svg></td>
+                                        <td class="crono-edit-cell">
+                                            <span class="crono-edit-btn" aria-hidden="true" :title="openDays['{{ $date }}'] ? 'Ocultar las actividades' : 'Ver las actividades para editarlas'">
+                                                <svg class="h-[15px] w-[15px] transition-transform duration-200" :class="openDays['{{ $date }}'] ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 9 6 6 6-6"/></svg>
+                                            </span>
+                                        </td>
                                     </tr>
                                     @foreach ($dayRows as $row)
                                         <tr class="mc-activity" x-cloak x-show="openDays['{{ $date }}']">
-                                            <td class="mc-left"><span class="mc-clip" title="{{ $row['customer'] }}">{{ $row['customer'] }}</span></td>
+                                            <td><span class="mc-clip" title="{{ $row['customer'] }}">{{ $row['customer'] }}</span></td>
                                             <td><span class="mc-clip" title="{{ $row['activity'] }}">{{ $row['activity'] }}</span></td>
                                             <td><span class="mc-clip" title="{{ $row['description'] }}">{{ $row['description'] !== '' ? $row['description'] : '—' }}</span></td>
                                             <td class="tabular-nums">{{ $digits($padTotal((int) $row['seconds'])) }}</td>
-                                            <td class="mc-actions">
-                                                <span class="inline-flex items-center gap-[10px]">
-                                                    <button type="button" @if ($canWrite) wire:click="openEdit({{ $row['id'] }})" title="Editar actividad" @else disabled title="{{ $readOnlyTitle }}" @endif class="mc-icon-btn focus:outline-none focus:ring-0" aria-label="Editar actividad"><svg class="h-[15px] w-[15px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="{{ $pencil }}"/></svg></button>
-                                                    <button type="button" @if ($canWrite) wire:click="askDelete({{ $row['id'] }})" title="Dar de baja" @else disabled title="{{ $readOnlyTitle }}" @endif class="mc-icon-btn focus:outline-none focus:ring-0" aria-label="Dar de baja la actividad"><svg class="h-[15px] w-[15px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 6l12 12M18 6 6 18"/></svg></button>
+                                            <td class="crono-edit-cell">
+                                                <span class="crono-actions">
+                                                    <button type="button" @if ($canWrite) wire:click="openEdit({{ $row['id'] }})" title="Editar actividad" @else disabled title="{{ $readOnlyTitle }}" @endif class="crono-edit-btn focus:outline-none focus:ring-0" aria-label="Editar actividad">
+                                                        <x-hugeicons-pencil-edit-02 class="h-[15px] w-[15px]" aria-hidden="true" />
+                                                    </button>
+                                                    <button type="button" @if ($canWrite) wire:click="askDelete({{ $row['id'] }})" title="Dar de baja" @else disabled title="{{ $readOnlyTitle }}" @endif class="crono-edit-btn is-delete focus:outline-none focus:ring-0" aria-label="Dar de baja la actividad">
+                                                        <x-hugeicons-delete-02 class="h-[15px] w-[15px]" aria-hidden="true" />
+                                                    </button>
                                                 </span>
                                             </td>
                                         </tr>
@@ -368,7 +518,19 @@
                                 <tbody><tr><td colspan="5" class="attn-results-empty">{{ $detailLoaded ? 'Sin registros en el periodo.' : 'Elige un colaborador para ver sus horas.' }}</td></tr></tbody>
                             @endforelse
                             @if ($detail->byDay !== [])
-                                <tfoot><tr><td class="mc-left">Total</td><td></td><td></td><td class="tabular-nums">{{ $digits($padTotal($detail->totalSeconds)) }}</td><td></td></tr></tfoot>
+                                @php
+                                    $allRows = array_merge(...array_values($detail->byDay));
+                                    $customerTotal = count(array_unique(array_column($allRows, 'customer')));
+                                @endphp
+                                <tfoot>
+                                    <tr>
+                                        <td>Total</td>
+                                        <td>{{ count($allRows) }} {{ count($allRows) === 1 ? 'actividad' : 'actividades' }}</td>
+                                        <td>{{ $customerTotal }} {{ $customerTotal === 1 ? 'cliente' : 'clientes' }}</td>
+                                        <td class="tabular-nums">{{ $digits($padTotal($detail->totalSeconds)) }}</td>
+                                        <td class="crono-edit-cell">{{ count($dayDates) }} {{ count($dayDates) === 1 ? 'día' : 'días' }}</td>
+                                    </tr>
+                                </tfoot>
                             @endif
                         </table>
                     </div>
@@ -388,18 +550,6 @@
                 </div>
                 <div class="dash-meta"><span class="dash-chip tabular-nums">Tiempo: {{ $fmt($summary->totalSeconds) }}</span></div>
             </div>
-
-            <form wire:submit="applyFilters" class="mb-[20px] grid items-end gap-[20px] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_220px]">
-                <div class="flex min-w-0 flex-col gap-[20px]">
-                    <label for="mc-from" class="dash-label">Desde</label>
-                    <x-date-picker input-id="mc-from" model="from" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
-                </div>
-                <div class="flex min-w-0 flex-col gap-[20px]">
-                    <label for="mc-to" class="dash-label">Hasta</label>
-                    <x-date-picker input-id="mc-to" model="to" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
-                </div>
-                <button type="submit" wire:loading.attr="disabled" wire:target="applyFilters" class="dash-primary focus:outline-none focus:ring-0">Consultar periodo</button>
-            </form>
 
             <div class="grid items-start gap-[20px] xl:grid-cols-2">
                 @foreach (['customer' => ['Distribución por cliente', $summary->byCustomer], 'activity' => ['Distribución por actividad', $summary->byActivity]] as $distKey => [$distTitle, $items])
@@ -423,6 +573,44 @@
                 @endforeach
             </div>
         </section>
+
+        {{-- ===== HISTORIAL DE CAMBIOS (solo se arma al abrirlo) ===== --}}
+        @if ($section === 'history')
+            <section aria-label="Historial de cambios" class="min-w-0" x-show="section === 'history'" wire:key="mc-history-{{ count($historyRows) }}"
+                     x-data="{ page: 0, pages: {{ max(1, (int) ceil(count($historyRows) / 10)) }}, {{ $peoplePagerList }} }">
+                <div class="dash-head">
+                    <div class="min-w-0">
+                        <h2 class="dash-h2">Historial de cambios</h2>
+                        <p class="dash-muted">Actividades agregadas, editadas o dadas de baja desde el CRM.</p>
+                    </div>
+                    <div class="dash-meta"><span class="dash-chip">{{ count($historyRows) }} {{ count($historyRows) === 1 ? 'cambio' : 'cambios' }}</span></div>
+                </div>
+                <div class="flex flex-col gap-[20px]">
+                    <div class="dash-card attn-results-card min-w-0 !p-0">
+                        <div class="attendance-scrollbar attn-results-scroll overflow-x-auto">
+                            <table class="attn-results-table" aria-label="Historial de cambios de ManagerControl">
+                                <colgroup><col style="width: 15%;"><col style="width: 16%;"><col style="width: 11%;"><col style="width: 18%;"><col style="width: 11%;"><col style="width: 8%;"><col style="width: 21%;"></colgroup>
+                                <thead><tr><th scope="col">Cuándo</th><th scope="col">Quién</th><th scope="col">Cambio</th><th scope="col">Colaborador</th><th scope="col">Día</th><th scope="col">Horas</th><th scope="col">Descripción</th></tr></thead>
+                                <tbody>
+                                    @forelse ($historyRows as $row)
+                                        <tr wire:key="mc-audit-{{ $row['id'] }}" x-show="page === {{ intdiv($loop->index, 10) }}" @if ($loop->index > 9) x-cloak @endif>
+                                            @foreach (['when', 'actor', 'action', 'employee', 'date', 'hours', 'description'] as $key)
+                                                <td><span class="mc-clip" title="{{ $row[$key] }}">{{ $row[$key] }}</span></td>
+                                            @endforeach
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="7" class="attn-results-empty">Todavía no hay cambios hechos desde el CRM.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    @if (count($historyRows) > 10)
+                        @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas del historial'])
+                    @endif
+                </div>
+            </section>
+        @endif
 
         {{-- ===== ASIGNAR USUARIOS (solo se arma al abrir su sección: así el resto de la pantalla carga rápido) ===== --}}
         @if (! $ownMode && $section === 'links')
@@ -461,11 +649,11 @@
                         <div class="attendance-scrollbar attn-results-scroll overflow-x-auto">
                             <table class="attn-results-table" aria-label="Usuarios del CRM y su colaborador">
                                 <colgroup><col style="width: 24%;"><col style="width: 26%;"><col style="width: 15%;"><col style="width: 35%;"></colgroup>
-                                <thead><tr><th scope="col" class="mc-left">Usuario del CRM</th><th scope="col">Correo</th><th scope="col">Rol</th><th scope="col">Colaborador de ManagerControl</th></tr></thead>
+                                <thead><tr><th scope="col">Usuario del CRM</th><th scope="col">Correo</th><th scope="col">Rol</th><th scope="col">Colaborador de ManagerControl</th></tr></thead>
                                 <tbody>
                                     @forelse ($linkPageRows as $row)
                                         <tr wire:key="link-{{ $row['id'] }}" x-data="legacyEmployeePicker($wire.entangle('links.{{ $row['id'] }}'), legacyEmployees, (value) => value ? $wire.saveLink({{ $row['id'] }}) : $wire.removeLink({{ $row['id'] }}), @js($linkSuggestions[$row['id']] ?? null))" @keydown.escape.window="open = false" @click.window="if (open && !$el.contains($event.target) && !$event.target.closest('[data-mc-picker]')) open = false">
-                                            <td class="mc-left"><span class="mc-clip" title="{{ $row['name'] }}">{{ $row['name'] }}</span></td>
+                                            <td><span class="mc-clip" title="{{ $row['name'] }}">{{ $row['name'] }}</span></td>
                                             <td><span class="mc-clip" title="{{ $row['email'] }}">{{ $row['email'] ?: '—' }}</span></td>
                                             <td><span class="mc-clip" title="{{ $row['role'] }}">{{ $row['role'] ?: '—' }}</span></td>
                                             <td class="mc-actions">
@@ -503,6 +691,14 @@
                                         <tr><td colspan="4" class="attn-results-empty">Ningún usuario coincide con la búsqueda.</td></tr>
                                     @endforelse
                                 </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td>Total</td>
+                                        <td>{{ $linkCounts['all'] }} {{ $linkCounts['all'] === 1 ? 'usuario' : 'usuarios' }}</td>
+                                        <td>{{ $linkCounts['assigned'] }} {{ $linkCounts['assigned'] === 1 ? 'asignado' : 'asignados' }}</td>
+                                        <td>{{ $linkCounts['unassigned'] }} sin asignar</td>
+                                    </tr>
+                                </tfoot>
                             </table>
                         </div>
                     </div>
@@ -513,7 +709,7 @@
                             <div class="attn-pages-buttons">
                                 <button type="button" wire:click="setLinkPage({{ $linkCurrentPage - 1 }})" @disabled($linkCurrentPage === 1) class="dash-chip shrink-0 focus:outline-none focus:ring-0">Anterior</button>
                                 @foreach ($linkPages as $number)
-                                    @if ($loop->index > 0 && $number > $linkPages[$loop->index - 1] + 1)<span class="px-[5px] text-[var(--dash-muted)]" aria-hidden="true">…</span>@endif
+                                    @if ($loop->index > 0 && $number > $linkPages[$loop->index - 1] + 1)<span class="text-[var(--dash-muted)]" aria-hidden="true">…</span>@endif
                                     <button type="button" wire:key="mc-link-page-{{ $number }}" wire:click="setLinkPage({{ $number }})" class="dash-chip min-w-[50px] shrink-0 tabular-nums {{ $number === $linkCurrentPage ? 'is-on' : '' }} focus:outline-none focus:ring-0">{{ $number }}</button>
                                 @endforeach
                                 <button type="button" wire:click="setLinkPage({{ $linkCurrentPage + 1 }})" @disabled($linkCurrentPage === $linkLastPage) class="dash-chip shrink-0 focus:outline-none focus:ring-0">Siguiente</button>
@@ -537,13 +733,13 @@
                     @keydown.escape.window="if (! document.querySelector('[data-mc-dialog]')) $wire.closeForm()"
                     @wheel.self.prevent
                     @touchmove.self.prevent
-                    class="fixed inset-0 z-[200001] flex items-center justify-center bg-black/50 p-[20px]"
+                    class="fixed inset-0 z-[200001] flex items-stretch justify-end bg-black/25"
                     role="dialog"
                     aria-modal="true"
                     aria-labelledby="mc-form-title"
                     data-mc-modal
                 >
-                    <div data-panel class="app-zoom-overlay panel-surface panel-border relative flex w-full flex-col overflow-hidden rounded-xl border shadow-2xl" style="max-width: 620px; height: min(620px, calc((100dvh - 40px) / var(--app-zoom, 1))); overscroll-behavior: contain;">
+                    <div data-panel class="app-zoom-overlay mc-drawer relative flex flex-col overflow-hidden shadow-2xl" style="overscroll-behavior: contain;">
                         <form wire:submit="saveRecord" class="flex min-h-0 flex-1 flex-col">
                             <header class="panel-surface panel-border flex flex-shrink-0 items-center justify-between gap-[15px] border-b p-[20px]">
                                 <div class="min-w-0">
@@ -554,6 +750,17 @@
                                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 6l12 12M18 6 6 18"/></svg>
                                 </button>
                             </header>
+
+                            <nav class="mc-tabs" aria-label="Secciones del formulario">
+                                @if ($editingId)
+                                    <button type="button" class="mc-tab is-on focus:outline-none focus:ring-0" aria-current="page">Editar</button>
+                                    <button type="button" wire:click="openCreate" class="mc-tab focus:outline-none focus:ring-0">Agregar</button>
+                                    {{-- El formulario se queda abierto debajo: al volver a «Editar» no se pierde lo escrito --}}
+                                    <button type="button" wire:click="askDelete({{ $editingId }})" class="mc-tab focus:outline-none focus:ring-0">Eliminar</button>
+                                @else
+                                    <button type="button" class="mc-tab is-on focus:outline-none focus:ring-0" aria-current="page">Agregar</button>
+                                @endif
+                            </nav>
 
                             <div data-scroll-on-hover x-data="backupOverlayScroll()" x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="relative min-h-0 flex-1">
                                 <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
@@ -621,7 +828,7 @@
                                 <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                             </div>
 
-                            <footer class="panel-border flex flex-shrink-0 flex-wrap items-center justify-end gap-[20px] border-t p-[20px]">
+                            <footer class="flex flex-shrink-0 flex-wrap items-center justify-end gap-[20px] p-[20px]">
                                 <button type="button" wire:click="closeForm" class="mc-modal-outline inline-flex h-11 min-w-28 flex-1 items-center justify-center rounded-xl px-[20px] focus:outline-none focus:ring-0 sm:flex-none">Cancelar</button>
                                 <button type="submit" wire:loading.attr="disabled" wire:target="saveRecord" class="mc-modal-primary inline-flex h-11 min-w-28 flex-1 items-center justify-center rounded-xl px-[20px] focus:outline-none focus:ring-0 sm:flex-none">{{ $editingId ? 'Guardar cambios' : 'Agregar' }}</button>
                             </footer>
@@ -649,6 +856,7 @@
                     </section>
                 </div>
             @else
+            @php $sidePanel = in_array($dialog['kind'] ?? 'error', ['confirm', 'balance'], true); @endphp
             <div wire:key="mc-dialog">
                 <div
                     x-data="{ pressedOnBackdrop: false }"
@@ -657,14 +865,14 @@
                     @keydown.escape.window="$wire.closeDialog()"
                     @wheel.self.prevent
                     @touchmove.self.prevent
-                    class="fixed inset-0 z-[200700] flex items-center justify-center bg-black/50 p-[20px]"
+                    class="fixed inset-0 z-[200700] flex {{ $sidePanel ? 'items-stretch justify-end bg-black/25' : 'items-center justify-center bg-black/50 p-[20px]' }}"
                     role="alertdialog"
                     aria-modal="true"
                     aria-labelledby="mc-dialog-title"
                     data-mc-modal
                     data-mc-dialog
                 >
-                    <div data-panel class="app-zoom-overlay panel-surface panel-border relative flex w-full flex-col overflow-hidden rounded-xl border shadow-2xl" style="max-width: 620px; @if (in_array($dialog['kind'] ?? 'error', ['confirm', 'balance'], true)) height: min(620px, calc((100dvh - 40px) / var(--app-zoom, 1))); @else max-height: calc((100dvh - 40px) / var(--app-zoom, 1)); @endif overscroll-behavior: contain;">
+                    <div data-panel class="app-zoom-overlay relative flex flex-col overflow-hidden shadow-2xl {{ $sidePanel ? 'mc-drawer' : 'panel-surface panel-border w-full rounded-xl border' }}" style="@unless ($sidePanel) max-width: 620px; max-height: calc((100dvh - 40px) / var(--app-zoom, 1)); @endunless overscroll-behavior: contain;">
                         <header class="panel-surface panel-border flex flex-shrink-0 items-center justify-between gap-[15px] border-b p-[20px]">
                             <div class="min-w-0">
                                 <h3 id="mc-dialog-title" class="panel-accent break-words text-[15px] font-normal leading-none">{{ $dialog['title'] }}</h3>
@@ -674,6 +882,13 @@
                                 <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 6l12 12M18 6 6 18"/></svg>
                             </button>
                         </header>
+                        @if (($dialog['kind'] ?? '') === 'confirm' && $deleteId)
+                            <nav class="mc-tabs" aria-label="Secciones del formulario">
+                                <button type="button" @if ($formOpen) wire:click="closeDialog" @else @click="$wire.closeDialog(); $wire.openEdit({{ $deleteId }})" @endif class="mc-tab focus:outline-none focus:ring-0">Editar</button>
+                                <button type="button" wire:click="openCreate" class="mc-tab focus:outline-none focus:ring-0">Agregar</button>
+                                <button type="button" class="mc-tab is-on focus:outline-none focus:ring-0" aria-current="page">Eliminar</button>
+                            </nav>
+                        @endif
                         @if (in_array($dialog['kind'] ?? 'error', ['confirm', 'balance'], true))
                         <div data-scroll-on-hover x-data="backupOverlayScroll()" x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="relative min-h-0 flex-1">
                             <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
@@ -765,13 +980,13 @@
                                 <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                             @endif
                         </div>
-                        <footer class="panel-border flex flex-shrink-0 flex-wrap items-center justify-end gap-[20px] border-t p-[20px]">
+                        <footer class="{{ $sidePanel ? '' : 'panel-border border-t' }} flex flex-shrink-0 flex-wrap items-center justify-end gap-[20px] p-[20px]">
                             @if (($dialog['kind'] ?? 'error') === 'balance')
                                 <button type="button" wire:click="closeDialog" class="mc-modal-outline inline-flex h-11 min-w-28 flex-1 items-center justify-center rounded-xl px-[20px] focus:outline-none focus:ring-0 sm:flex-none">Cancelar</button>
                                 <button type="button" wire:click="confirmBalance" wire:loading.attr="disabled" wire:target="confirmBalance" class="mc-modal-primary inline-flex h-11 min-w-28 flex-1 items-center justify-center rounded-xl px-[20px] focus:outline-none focus:ring-0 sm:flex-none" data-testid="balance-confirm">Cuadrar</button>
                             @elseif (($dialog['kind'] ?? 'error') === 'confirm')
                                 <button type="button" wire:click="closeDialog" class="mc-modal-outline inline-flex h-11 min-w-28 flex-1 items-center justify-center rounded-xl px-[20px] focus:outline-none focus:ring-0 sm:flex-none">Cancelar</button>
-                                <button type="button" wire:click="confirmDelete" wire:loading.attr="disabled" wire:target="confirmDelete" class="mc-modal-primary inline-flex h-11 min-w-28 flex-1 items-center justify-center rounded-xl px-[20px] focus:outline-none focus:ring-0 sm:flex-none">Dar de baja</button>
+                                <button type="button" wire:click="confirmDelete" wire:loading.attr="disabled" wire:target="confirmDelete" class="mc-modal-primary is-danger inline-flex h-11 min-w-28 flex-1 items-center justify-center rounded-xl px-[20px] focus:outline-none focus:ring-0 sm:flex-none">Dar de baja</button>
                             @else
                                 <button type="button" wire:click="closeDialog" class="mc-modal-primary inline-flex h-11 min-w-28 flex-1 items-center justify-center rounded-xl px-[20px] focus:outline-none focus:ring-0 sm:flex-none">Entendido</button>
                             @endif

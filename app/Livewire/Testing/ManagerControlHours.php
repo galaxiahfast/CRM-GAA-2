@@ -13,6 +13,7 @@ use App\Services\ManagerControl\ManagerControlWriter;
 use App\Services\ManagerControl\NameMatcher;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -71,8 +72,12 @@ class ManagerControlHours extends Component
 
     private const LINKS_PER_PAGE = 5;
 
-    // Sección visible: records | productivity | links (esta última solo para el administrador)
-    public string $section = 'records';
+    // Sección visible: prepare | records | productivity | history | links (esta última solo para el administrador)
+    public string $section = 'prepare';
+
+    /** Personas del informe generado: en «Ver resultados» solo se muestran ellas. */
+    #[Locked]
+    public array $selectedEmployeeIds = [];
 
     // Captura (agregar / editar) de una actividad en ManagerControl. Solo funciona con la escritura habilitada.
     public bool $formOpen = false;
@@ -124,7 +129,7 @@ class ManagerControlHours extends Component
     public function mount(): void
     {
         $this->authorizeAccess();
-        $this->section = $this->allowedSection((string) request()->query('section'));
+        $this->section = $this->allowedSection((string) request()->query('section', 'prepare'));
         $this->to = $this->today();
         $this->from = Carbon::parse($this->to)->subDays(14)->toDateString(); // hoy y 14 días previos = 15 días
         $this->appliedFrom = $this->from;
@@ -152,6 +157,7 @@ class ManagerControlHours extends Component
             foreach ($repository->topEmployeeIds($this->from, $this->to) as $id) {
                 if (in_array($id, $known, true)) {
                     $this->employeeId = (string) $id;
+                    $this->selectedEmployeeIds = [(int) $id];
                     $this->applyFilters();
                     $this->applyDetailFilters();
 
@@ -237,7 +243,64 @@ class ManagerControlHours extends Component
 
     private function allowedSection(string $section): string
     {
-        return in_array($section, $this->ownMode() ? ['records', 'productivity'] : ['records', 'productivity', 'links'], true) ? $section : 'records';
+        $sections = ['prepare', 'records', 'productivity', 'history'];
+
+        return in_array($section, $this->ownMode() ? $sections : [...$sections, 'links'], true) ? $section : 'records';
+    }
+
+    /** «Generar informe»: consulta el periodo elegido para las personas marcadas y abre los resultados. */
+    public function generateReport(array $ids = []): void
+    {
+        $this->authorizeAccess();
+
+        if (! $this->ownMode()) {
+            $known = array_map('intval', array_column($this->employees, 'id'));
+            $ids = array_values(array_intersect(array_unique(array_map('intval', $ids)), $known));
+            if ($ids === []) {
+                $this->error = 'Marca al menos a una persona antes de generar el informe.';
+                $this->errorSeq++;
+
+                return;
+            }
+            $this->selectedEmployeeIds = $ids;
+            if (! in_array((int) $this->employeeId, $ids, true)) {
+                $this->employeeId = (string) $ids[0];
+            }
+        }
+
+        $this->detailFrom = $this->from;
+        $this->detailTo = $this->to;
+        $this->applyFilters();
+        $this->applyDetailFilters();
+        $this->section = 'records';
+    }
+
+    /** Altas, ediciones y bajas hechas desde el CRM (bitácora propia; ManagerControl no se consulta para esto). */
+    private function historyRows(array $employees): array
+    {
+        $query = DB::table('managercontrol_audits')->orderByDesc('id')->limit(200);
+        if ($this->ownMode()) {
+            $query->where('legacy_employee_id', $this->employeeForQuery() ?? 0);
+        }
+        $audits = $query->get();
+        $actors = User::query()->whereIn('id', $audits->pluck('user_id')->filter()->unique())->get(['id', 'name', 'last_name'])->keyBy('id');
+        $names = array_column($employees, 'name', 'id');
+
+        return $audits->map(function ($audit) use ($actors, $names): array {
+            $data = (array) json_decode((string) $audit->payload, true);
+            $actor = $actors->get($audit->user_id);
+
+            return [
+                'id' => (int) $audit->id,
+                'when' => Carbon::parse($audit->created_at)->format('d/m/Y H:i'),
+                'actor' => $actor ? trim($actor->name.' '.$actor->last_name) : '—',
+                'action' => ['create' => 'Agregó', 'update' => 'Editó', 'delete' => 'Dio de baja'][$audit->action] ?? $audit->action,
+                'employee' => $names[(int) $audit->legacy_employee_id] ?? ($this->ownMode() ? (string) $this->matchedName() : 'ID '.$audit->legacy_employee_id),
+                'date' => isset($data['date']) ? Carbon::parse($data['date'])->format('d/m/Y') : '—',
+                'hours' => isset($data['hours']) ? (string) $data['hours'] : '—',
+                'description' => (string) ($data['description'] ?? '') ?: '—',
+            ];
+        })->all();
     }
 
     public function updatedLinkSearch(): void
@@ -374,6 +437,8 @@ class ManagerControlHours extends Component
             return;
         }
 
+        $this->detailFrom = $this->from;
+        $this->detailTo = $this->to;
         $this->applyFilters();
         $this->applyDetailFilters();
     }
@@ -743,6 +808,8 @@ class ManagerControlHours extends Component
     {
         $recordId = $this->deleteId;
         $this->closeDialog();
+        // Si se llegó desde «Editar», ese formulario se cierra: su actividad ya no existirá
+        $this->formOpen = false;
         $employeeId = $this->guardWrite();
         if ($employeeId === null || $recordId === null) {
             return;
@@ -895,6 +962,7 @@ class ManagerControlHours extends Component
             'linkCurrentPage' => $linkCurrentPage,
             'linkCounts' => $linkCounts,
             'linkSuggestions' => $linkSuggestions,
+            'historyRows' => $this->section === 'history' ? $this->historyRows($employees) : [],
             'summary' => $summary,
             'detail' => $detail,
             'employees' => $employees,
