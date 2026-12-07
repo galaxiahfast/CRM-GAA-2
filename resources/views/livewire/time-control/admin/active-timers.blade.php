@@ -28,7 +28,7 @@
 
         @php
             $canCorrect = auth()->user()->can('correct-time-tracking');
-            $headings = ['Persona', 'Actividad', 'Cliente', 'Intervalos', 'Tiempo', ...($canCorrect ? ['Acciones'] : [])];
+            $headings = ['Persona', 'Actividad', 'Cliente', 'Inicio', 'Tiempo', ...($canCorrect ? ['Acciones'] : [])];
             $rowBalloonState = view('livewire.time-control.admin.partials.row-balloon-state')->render();
             $peoplePagerList = view('livewire.time-control.admin.partials.people-page-list')->render();
             $perPage = 6;
@@ -41,7 +41,7 @@
                 <div class="attendance-scrollbar attn-results-scroll overflow-x-auto">
                     <table class="attn-results-table crono-online-table" aria-label="Personas con cronómetro activo">
                         <colgroup>
-                            <col style="width: 23%;"><col style="width: 19%;"><col style="width: 18%;"><col style="width: 300px;"><col style="width: 115px;">
+                            <col style="width: 23%;"><col style="width: 19%;"><col style="width: 18%;"><col style="width: 175px;"><col style="width: 115px;">
                             @if ($canCorrect)<col style="width: 222px;">@endif
                         </colgroup>
                         <thead>
@@ -78,7 +78,7 @@
                                     <td><span class="crono-cell">{{ $timer['activity'] }}</span></td>
                                     <td><span class="crono-cell">{{ $timer['customer'] }}</span></td>
                                     <td class="is-center tabular-nums" data-balloon-anchor>
-                                        {{-- Solo los dos intervalos más recientes, en una línea; todos salen en el globo --}}
+                                        {{-- Cuándo empezó el intervalo que corre; todos salen en el globo --}}
                                         <div class="attn-mark-list">
                                             <span class="attn-mark-line">
                                                 @foreach ($timer['recent'] as $mark)

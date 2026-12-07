@@ -96,8 +96,8 @@ class ActiveTimers extends Component
             'start' => $intervals[0][0] ?? null,
             'times' => $intervals,
             'marks' => $marks($intervals),
-            // En la tabla solo van los dos intervalos más recientes; todos salen en el globo
-            'recent' => $marks(array_slice($intervals, -2)),
+            // La columna «Inicio» de la tabla: desde cuándo corre el intervalo actual; todos salen en el globo
+            'recent' => $marks(array_slice($intervals, -1)),
             'intervals' => array_map(fn (array $interval): string => $hour($interval[0]).' – '.($interval[1] === null ? 'en curso' : $hour($interval[1])), $intervals),
         ];
     }

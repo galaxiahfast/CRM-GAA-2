@@ -115,7 +115,7 @@ class ActiveTimersTest extends TestCase
             ->assertSee('1 intervalo')
             ->assertDontSee('Jefe directo')
             ->assertDontSee('Desde')
-            ->assertSee('Intervalos')
+            ->assertSee('Inicio')
             ->assertDontSee('Usuario Pausado');
 
         Carbon::setTestNow();
@@ -148,9 +148,9 @@ class ActiveTimersTest extends TestCase
 
         Livewire::actingAs($admin)->test(ActiveTimers::class)
             ->assertSet('activeTimers.0.marks', ['08:00 am', '09:00 am', '09:15 am', '10:00 am', '10:30 am'])
-            ->assertSet('activeTimers.0.recent', ['09:15 am', '10:00 am', '10:30 am'])
+            ->assertSet('activeTimers.0.recent', ['10:30 am'])
             ->assertSet('activeTimers.0.intervals.2', '10:30 am – en curso')
-            ->assertSee('Intervalos')
+            ->assertSee('Inicio')
             ->assertDontSee('attn-mark-more', false)
             ->assertSee('open-running-activity', false);
 
