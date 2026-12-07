@@ -650,6 +650,16 @@ class AttendanceManagement extends Component
         $this->showAttendanceModal = true;
     }
 
+    /** El bote de la tabla: abre el panel en «Eliminar». No cambia nada hasta confirmar ahí con su motivo. */
+    public function deleteRow(string $fecha): void
+    {
+        $this->editRow($fecha);
+
+        if ($this->showAttendanceModal && $this->selectedDate === $fecha) {
+            $this->dayPanelSection = 'delete';
+        }
+    }
+
     /** @return array<int, array{weekend: bool, marks: array<int, string>}> jornadas completas de los 120 días anteriores y posteriores cercanos */
     private function completeDaysAround(string $date, array $settings): array
     {
@@ -1232,6 +1242,16 @@ class AttendanceManagement extends Component
             ->orderBy('last_name')
             ->get();
 
+        // Quienes aún no tienen ID del checador (sin contar los bots del CRM): se listan aparte para asignárselo desde aquí
+        $unlinkedUsers = User::query()
+            ->select('id', 'name', 'last_name', 'profile_photo_path', 'gender')
+            ->where(fn ($query) => $query->whereNull('employee_id')->orWhere('employee_id', ''))
+            ->where('email', 'not like', '%@sistema.local')
+            ->with('activeOrganizationalProfile.physicalArea:id,name')
+            ->orderBy('name')
+            ->orderBy('last_name')
+            ->get();
+
         $reportedUsers = $reportUsers
             ->whereIn('id', $this->reportedUserIds)
             ->values();
@@ -1252,6 +1272,7 @@ class AttendanceManagement extends Component
 
         return view('livewire.time-control.admin.attendance-management', [
             'reportUsers' => $reportUsers,
+            'unlinkedUsers' => $unlinkedUsers,
             'reportedUsers' => $reportedUsers,
             'selectedAreaCount' => $selectedAreaCount,
             'employeeIdSuggestions' => $employeeIdSuggestions,

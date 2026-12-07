@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Administracion\PanelAdministracion;
+use App\Livewire\TimeControl\Admin\AttendanceManagement;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,5 +46,34 @@ class FichaCompartidaRelojTest extends TestCase
             ->assertSee("Livewire.dispatch('open-user-ficha', { userId: {$admin->id}, section: 'clock' })", false)
             ->assertSee('data-org-ficha-host', false)
             ->assertDontSee('attn-edit-id', false);
+    }
+
+    public function test_quien_no_tiene_id_aparece_aparte_y_se_le_asigna_desde_su_ficha(): void
+    {
+        $role = Role::create(['role' => 'Administrador']);
+        $admin = User::create(['name' => 'Admin', 'last_name' => 'Tres', 'email' => 'admin-sinid@test.mx', 'password' => Hash::make('x'), 'role_id' => $role->id, 'employee_id' => 'EMP-1']);
+        // Usuario incompleto a propósito: sin ID, sin puesto, sin área y sin perfil
+        $person = User::create(['name' => 'Beto', 'last_name' => 'Pendiente', 'email' => 'beto-sinid@test.mx', 'password' => Hash::make('x'), 'role_id' => $role->id]);
+        User::create(['name' => 'Robot', 'last_name' => 'Del Sistema', 'email' => 'robot@sistema.local', 'password' => Hash::make('x'), 'role_id' => $role->id]);
+
+        Livewire::actingAs($admin)->test(AttendanceManagement::class)
+            ->assertViewHas('unlinkedUsers', fn ($users) => $users->pluck('id')->all() === [$person->id])
+            ->assertSee('Sin ID del checador')
+            ->assertSee('1 sin ID')
+            ->assertSeeHtml("Livewire.dispatch('open-user-ficha', { userId: {$person->id}, section: 'clock' })");
+
+        Livewire::actingAs($admin)->test(PanelAdministracion::class, ['fichaOnly' => true])
+            ->dispatch('open-user-ficha', userId: $person->id, section: 'clock')
+            ->set('userForm.employee_id', 'EMP-22')
+            ->call('saveSelectedUser')
+            ->assertHasNoErrors()
+            ->assertDispatched('user-ficha-saved');
+
+        $this->assertSame('EMP-22', $person->fresh()->employee_id);
+
+        Livewire::actingAs($admin)->test(AttendanceManagement::class)
+            ->assertViewHas('unlinkedUsers', fn ($users) => $users->isEmpty())
+            ->assertViewHas('reportUsers', fn ($users) => $users->contains('id', $person->id))
+            ->assertDontSee('Sin ID del checador');
     }
 }

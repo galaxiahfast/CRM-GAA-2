@@ -4,6 +4,7 @@
 <div
     data-panel
     data-attendance-admin
+    data-reloj-admin
     class="relative isolate min-h-[calc(var(--app-dvh)-123px)] w-full min-w-0 overflow-hidden text-[15px]"
     x-data="{
         viewScale: 100,
@@ -195,6 +196,12 @@
     @include('partials.loop-video-assets')
 
     @include('livewire.time-control.admin.partials.dash-styles')
+    @include('livewire.time-control.admin.partials.table-actions-styles')
+    <style>
+        /* Siete columnas con 20px por lado: si la pantalla es angosta, la tabla se desliza en lugar de encimarse */
+        [data-reloj-admin] .attn-results-table.attn-days-table { min-width: 1240px; }
+        [data-reloj-admin] .attn-results-table.attn-days-table .attn-mark-more { position: static; }
+    </style>
 
     {{-- Sin alto fijado por JavaScript: se quedaba con la medida de antes de ocultar las demás páginas de personas y dejaba un hueco al final --}}
     <div class="w-full">
@@ -267,6 +274,9 @@
                     @endphp
                     <div class="attn-prepare-card grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_440px]">
                         <section aria-label="Personas del informe" class="min-w-0">
+                            {{-- Al asignar un ID, la persona entra a «Marcar a todos» sin recargar la página --}}
+                            <span hidden wire:key="attendance-people-{{ md5($reportUsers->pluck('id')->join(',')) }}"
+                                  x-init="allUserIds = @js($reportUsers->pluck('id')->map(fn ($id) => (int) $id)->values()->all()); people = @js($reportUsers->mapWithKeys(fn ($person) => [(int) $person->id => ['name' => trim($person->name.' '.$person->last_name), 'avatar' => $person->avatarUrl(), 'area' => $person->activeOrganizationalProfile?->physicalArea?->name ?? 'Sin área asignada']]))"></span>
                             <div class="dash-head">
                                 <div class="min-w-0">
                                     <h2 class="dash-h2">Personas</h2>
@@ -275,8 +285,8 @@
                             </div>
 
                             {{-- Buscador y, a su lado, cuántas personas van marcadas --}}
-                            <div class="mb-[20px] flex items-center gap-[20px]">
-<div class="relative min-w-0 flex-1" @click.outside="filterMenu = false" @keydown.escape.stop="filterMenu = false">
+                            <div class="mb-[20px] flex flex-wrap items-center gap-[15px]">
+<div class="relative min-w-0 flex-1 basis-[260px]" @click.outside="filterMenu = false" @keydown.escape.stop="filterMenu = false">
                                 <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
                                 <input type="search" x-model="reportSearch" autocomplete="off"
                                        @focus="if (!reportSearchOpened) { reportSearch = ''; reportSearchOpened = true }"
@@ -293,12 +303,19 @@
                                     <button type="button" role="option" :aria-selected="reportFilter === 'all'" @click="reportFilter = 'all'; filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Todos</span><svg x-show="reportFilter === 'all'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                     <button type="button" role="option" :aria-selected="reportFilter === 'on'" @click="reportFilter = 'on'; filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Marcados</span><svg x-show="reportFilter === 'on'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
                                     <button type="button" role="option" :aria-selected="reportFilter === 'off'" @click="reportFilter = 'off'; filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Sin marcar</span><svg x-show="reportFilter === 'off'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                    @if ($unlinkedUsers->isNotEmpty())
+                                        <button type="button" role="option" :aria-selected="reportFilter === 'noid'" @click="reportFilter = 'noid'; filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Sin ID del checador</span><svg x-show="reportFilter === 'noid'" x-cloak class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg></button>
+                                    @endif
                                     <span class="attn-filter-label">Seleccionar</span>
                                     <button type="button" @click="selectAllUsers()" @mouseup="filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Marcar a todos</span></button>
                                     <button type="button" @click="clearAllUsers()" @mouseup="filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Quitar a todos</span></button>
                                 </div>
                             </div>
                                 <span class="dash-chip shrink-0" x-text="selectedIds.length + ' de {{ $reportUsers->count() }} marcadas'">{{ count($selectedReportUserIds) }} de {{ $reportUsers->count() }} marcadas</span>
+                                @if ($unlinkedUsers->isNotEmpty())
+                                    <button type="button" @click="reportFilter = reportFilter === 'noid' ? 'all' : 'noid'" :aria-pressed="reportFilter === 'noid'" :class="reportFilter === 'noid' ? 'is-on' : ''"
+                                            class="dash-chip shrink-0 focus:outline-none focus:ring-0" title="Ver a quienes les falta su ID del checador">{{ $unlinkedUsers->count() }} sin ID</button>
+                                @endif
                             </div>
 
                             <div class="flex flex-col gap-[20px]">
@@ -306,7 +323,7 @@
                                     @php
                                         $areaIds = $areaUsers->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
                                     @endphp
-                                    <div class="dash-feed" x-show="(reportSearch === '' || @js(strtolower($areaName.' '.$areaUsers->map(fn ($user) => trim($user->name.' '.$user->last_name).' '.$user->employee_id)->join(' '))).includes(reportSearch.toLowerCase())) && (reportFilter === 'all' || @js($areaIds).some(id => (reportFilter === 'on') === selectedIds.includes(id)))">
+                                    <div class="dash-feed" x-show="reportFilter !== 'noid' && (reportSearch === '' || @js(strtolower($areaName.' '.$areaUsers->map(fn ($user) => trim($user->name.' '.$user->last_name).' '.$user->employee_id)->join(' '))).includes(reportSearch.toLowerCase())) && (reportFilter === 'all' || @js($areaIds).some(id => (reportFilter === 'on') === selectedIds.includes(id)))">
                                         {{-- Encabezado del área: su casilla marca o quita a todas sus personas --}}
                                         <div class="attn-area-row">
                                             <span class="min-w-0 flex-1">
@@ -346,8 +363,43 @@
                                         </div>
                                     </div>
                                 @empty
-                                    <div class="dash-card"><span class="dash-t dash-card-text !mt-0">No hay colaboradores con ID de checador asignado.</span></div>
+                                    <div class="dash-card" x-show="reportFilter !== 'noid'"><span class="dash-t dash-card-text !mt-0">No hay colaboradores con ID de checador asignado.</span></div>
                                 @endforelse
+
+                                {{-- Sin ID: no entran a los informes hasta asignárselo; abren la misma ficha del Organigrama --}}
+                                @if ($unlinkedUsers->isNotEmpty())
+                                    @php
+                                        $unlinkedSearch = fn ($person) => mb_strtolower(trim($person->name.' '.$person->last_name).' '.($person->activeOrganizationalProfile?->physicalArea?->name ?? 'Sin área asignada').' sin id');
+                                    @endphp
+                                    <div class="dash-feed" wire:key="attendance-unlinked" x-show="(reportFilter === 'all' || reportFilter === 'noid') && (reportSearch === '' || @js($unlinkedUsers->map($unlinkedSearch)->values()).some(text => text.includes(reportSearch.toLowerCase())))">
+                                        <div class="attn-area-row">
+                                            <span class="min-w-0 flex-1">
+                                                <span class="dash-t dash-card-title truncate">Sin ID del checador</span>
+                                                <span class="dash-t dash-card-text">{{ $unlinkedUsers->count() }} {{ $unlinkedUsers->count() === 1 ? 'persona' : 'personas' }}. Asígnales su ID para incluirlas en los informes.</span>
+                                            </span>
+                                        </div>
+                                        <div class="attn-pair-grid">
+                                        @foreach ($unlinkedUsers as $unlinkedUser)
+                                            @php
+                                                $unlinkedName = trim($unlinkedUser->name.' '.$unlinkedUser->last_name);
+                                            @endphp
+                                            <div x-show="reportSearch === '' || @js($unlinkedSearch($unlinkedUser)).includes(reportSearch.toLowerCase())" wire:key="attendance-unlinked-{{ $unlinkedUser->id }}"
+                                                 class="attendance-pick dash-feed-row cursor-pointer" role="button" tabindex="0" @click="Livewire.dispatch('open-user-ficha', { userId: {{ $unlinkedUser->id }}, section: 'clock' })" @keydown.enter.prevent="Livewire.dispatch('open-user-ficha', { userId: {{ $unlinkedUser->id }}, section: 'clock' })" aria-label="Asignar el ID del checador a {{ $unlinkedName }}">
+                                                <div class="flex min-w-0 flex-1 items-center gap-[20px]">
+                                                    <img src="{{ $unlinkedUser->avatarUrl() }}" alt="" class="dash-feed-avatar attn-person-avatar" loading="lazy">
+                                                    <span class="min-w-0 flex-1">
+                                                        <span class="dash-t dash-card-title attn-person-name" title="{{ $unlinkedName }}">{{ $unlinkedName }}</span>
+                                                        <span class="dash-card-text attn-person-id">Sin ID</span>
+                                                    </span>
+                                                    <span class="attn-pick-check inline-flex shrink-0 items-center justify-center" title="Asignar ID del checador" aria-hidden="true">
+                                                        <x-hugeicons-add-01 class="h-[15px] w-[15px]" />
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                        </div>
+                                    </div>
+                                @endif
                             </div>
                         </section>
 
@@ -543,9 +595,9 @@
                                 <p class="dash-muted">Jornadas {{ $resultPeriod }}.</p>
                             </div>
                             <div class="dash-meta">
-                                <button type="button" wire:click="openAddDay" wire:loading.attr="disabled" wire:target="openAddDay" class="dash-chip inline-flex items-center gap-[10px] focus:outline-none focus:ring-0" title="Agregar un día que el reloj no registró">
-                                    <svg class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14M5 12h14"/></svg>
-                                    Agregar jornada
+                                <button type="button" wire:click="openAddDay" wire:loading.attr="disabled" wire:target="openAddDay" class="dash-chip crono-add focus:outline-none focus:ring-0" title="Agregar un día que el reloj no registró">
+                                    <x-hugeicons-add-01 class="h-[15px] w-[15px]" aria-hidden="true" />
+                                    <span>Agregar jornada</span>
                                 </button>
                             </div>
                         </div>
@@ -561,17 +613,18 @@
                                     @php
                                         $rowBalloon = view('livewire.time-control.admin.partials.row-balloon-state')->render();
                                     @endphp
-                                    <table class="attn-results-table">
+                                    <table class="attn-results-table attn-days-table">
                                         <colgroup>
-                                            {{-- En porcentaje, así se reparten igual en cualquier pantalla: Marcas la más ancha, Tiempo después y las otras cuatro iguales --}}
-                                            <col style="width: 12.25%;">
-                                            <col style="width: 35%;">
-                                            <col style="width: 16%;">
-                                            <col style="width: 12.25%;"><col style="width: 12.25%;"><col style="width: 12.25%;">
+                                            {{-- En porcentaje: Marcas la más ancha, Tiempo después; Acciones fija para sus dos botones --}}
+                                            <col style="width: 10%;">
+                                            <col style="width: 30%;">
+                                            <col style="width: 17%;">
+                                            <col style="width: 10%;"><col style="width: 11.5%;"><col style="width: 10%;">
+                                            <col style="width: 155px;">
                                         </colgroup>
                                         <thead>
                                             <tr>
-                                                @foreach (['Fecha' => '', 'Marcas / Chequeos' => '', 'Tiempo neto (horas)' => 'attn-num', 'Pago base' => 'attn-num', 'Comida + bono' => 'attn-num', 'Total del día' => 'attn-num'] as $heading => $headingClass)
+                                                @foreach (['Fecha' => '', 'Marcas / Chequeos' => '', 'Tiempo neto (horas)' => 'attn-num', 'Pago base' => 'attn-num', 'Comida + bono' => 'attn-num', 'Total del día' => 'attn-num', 'Acciones' => 'crono-edit-cell'] as $heading => $headingClass)
                                                     <th scope="col" class="{{ $headingClass }}">{{ $heading }}</th>
                                                 @endforeach
                                             </tr>
@@ -595,7 +648,7 @@
                                                 <tr class="attendance-row {{ $rowClass }}" wire:key="attendance-day-{{ $row['fecha'] }}"
                                                     wire:click="editRow('{{ $row['fecha'] }}')" @keydown.enter.prevent="close(); $wire.editRow('{{ $row['fecha'] }}')"
                                                     x-show="page === {{ intdiv($loop->index, 4) }}" @if ($loop->index > 3) x-cloak @endif
-                                                    x-data="{ {{ $rowBalloon }} }" @mouseenter="show($el)" @mouseleave="hide()" @click="close()"
+                                                    x-data="{ {{ $rowBalloon }} }" @mouseenter="show($el, $event)" @mousemove="$event.target.closest('.crono-actions') ? close() : (open ? move($event) : show($el, $event))" @mouseleave="hide()" @click="close()"
                                                     @focus="$el.matches(':focus-visible') && show($el)" @blur="hide()" @scroll.window="close()"
                                                     tabindex="0" role="button" aria-label="Abrir la jornada del {{ $longDate }}">
                                                     <td class="whitespace-nowrap tabular-nums" data-label="Fecha">{!! $digits($row['fecha']) !!}</td>
@@ -616,7 +669,7 @@
                                                             <span class="text-[var(--dash-muted)]">Sin marcas</span>
                                                         @endif
                                                         <template x-teleport="body">
-                                                            <div x-show="open" x-cloak x-transition:enter="transition-opacity duration-100" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" :class="up ? 'is-up' : 'is-down'" class="attn-marks-balloon" role="tooltip">
+                                                            <div x-show="open" x-cloak x-transition:enter="transition-opacity duration-100" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" :class="up ? 'is-up' : 'is-down'" class="attn-marks-balloon crono-balloon" role="tooltip">
                                                                 <span class="attn-marks-balloon-muted">{{ $longDate }}</span>
                                                                 @if (count($attendanceMarks) > 0)
                                                                     <span class="attn-marks-balloon-list {{ count($attendanceMarks) > 8 ? 'is-long' : '' }}">
@@ -635,10 +688,30 @@
                                                     <td class="attn-num" data-label="Pago base">{!! $digits($row['pago_horas']) !!}</td>
                                                     <td class="attn-num" data-label="Comida + bono">{!! $digits($foodAndBonus) !!}</td>
                                                     <td class="attn-num" data-label="Total del día">{!! $digits($row['total']) !!}</td>
+                                                    <td class="crono-edit-cell" data-label="Acciones">
+                                                        <span class="crono-actions">
+                                                            <button type="button" wire:click.stop="editRow('{{ $row['fecha'] }}')" @click.stop="close()" @keydown.enter.stop
+                                                                    class="crono-edit-btn focus:outline-none focus:ring-0" aria-label="Editar la jornada del {{ $longDate }}" title="Editar la jornada">
+                                                                <x-hugeicons-pencil-edit-02 class="h-[15px] w-[15px]" aria-hidden="true" />
+                                                            </button>
+                                                            {{-- Solo abre el panel: ahí se elige, se escribe el motivo y se confirma --}}
+                                                            @if ($row['excluded'] ?? false)
+                                                                <button type="button" wire:click.stop="deleteRow('{{ $row['fecha'] }}')" @click.stop="close()" @keydown.enter.stop
+                                                                        class="crono-edit-btn focus:outline-none focus:ring-0" aria-label="Volver a incluir la jornada del {{ $longDate }}" title="Volver a incluir la jornada">
+                                                                    <x-hugeicons-arrow-turn-backward class="h-[15px] w-[15px]" aria-hidden="true" />
+                                                                </button>
+                                                            @else
+                                                                <button type="button" wire:click.stop="deleteRow('{{ $row['fecha'] }}')" @click.stop="close()" @keydown.enter.stop
+                                                                        class="crono-edit-btn is-delete focus:outline-none focus:ring-0" aria-label="Eliminar la jornada del {{ $longDate }}" title="Eliminar la jornada">
+                                                                    <x-hugeicons-delete-02 class="h-[15px] w-[15px]" aria-hidden="true" />
+                                                                </button>
+                                                            @endif
+                                                        </span>
+                                                    </td>
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="6" class="attn-results-empty">Esta persona no tiene jornadas registradas en el periodo seleccionado.</td>
+                                                    <td colspan="7" class="attn-results-empty">Esta persona no tiene jornadas registradas en el periodo seleccionado.</td>
                                                 </tr>
                                             @endforelse
                                         </tbody>
@@ -651,6 +724,7 @@
                                                     <td class="attn-num">{!! $digits($totalsFooter['pago_h'] ?? '$0.00') !!}</td>
                                                     <td class="attn-num">{!! $digits('$'.number_format((float) str_replace(['$', ','], '', (string) ($totalsFooter['comida'] ?? 0)) + (float) str_replace(['$', ','], '', (string) ($totalsFooter['bonos'] ?? 0)), 2)) !!}</td>
                                                     <td class="attn-num">{!! $digits($totalsFooter['general'] ?? '$0.00') !!}</td>
+                                                    <td class="crono-edit-cell"></td>
                                                 </tr>
                                             </tfoot>
                                         @endif
@@ -707,6 +781,7 @@
                         owners: @js($historyRows->pluck('person')),
                         kind: 'all',
                         kinds: @js($historyRows->pluck('kinds')),
+                        days: @js($historyRows->map(fn (array $change) => $change['person'].'|'.$change['date'])),
                         matches(index) { return (this.person === null || this.owners[index] === this.person) && (this.kind === 'all' || this.kinds[index].includes(this.kind)) && (this.q === '' || this.searches[index].includes(this.q.toLowerCase())); },
                         page: 0,
                         pages: {{ max(1, $historyPeoplePages->count()) }},
@@ -795,7 +870,22 @@
                          Al buscar o elegir a una persona se vuelve a la primera página --}}
                     <section aria-label="Historial de cambios" class="min-w-0" x-data="{
                         page: 0,
-                        perPage: 4,
+                        perPage: 5,
+                        // Pie de la tabla: cuenta lo que dejan ver la búsqueda y los filtros (todas las páginas)
+                        get totals() {
+                            const list = this.matching;
+                            const unique = (values) => new Set(list.map(index => values[index])).size;
+                            const word = (amount, one, many) => amount + ' ' + (amount === 1 ? one : many);
+                            const changed = (kind) => list.filter(index => this.kinds[index].includes(kind)).length;
+
+                            return [
+                                word(unique(this.owners), 'persona', 'personas'),
+                                word(unique(this.days), 'jornada', 'jornadas'),
+                                word(changed('marks'), 'cambio', 'cambios'),
+                                word(changed('rate'), 'cambio', 'cambios'),
+                                word(changed('food'), 'cambio', 'cambios'),
+                            ];
+                        },
                         init() { ['q', 'person', 'kind'].forEach(name => this.$watch(name, () => this.page = 0)); },
                         get matching() { return this.owners.map((owner, index) => index).filter(index => this.matches(index)); },
                         get pages() { return Math.max(1, Math.ceil(this.matching.length / this.perPage)); },
@@ -868,7 +958,7 @@
                                             @endphp
                                             <tbody class="attn-history-card" wire:key="attendance-history-{{ $loop->index }}-{{ md5($change['search'].$change['changed_at']) }}"
                                                    x-data="{ {{ $historyBalloon }} }"
-                                                   x-show="onPage({{ $loop->index }})" @if ($loop->index > 3) x-cloak @endif>
+                                                   x-show="onPage({{ $loop->index }})" @if ($loop->index > 4) x-cloak @endif>
                                                 <tr class="attendance-row" tabindex="0" @mouseenter="show($el)" @mouseleave="hide()" @focus="show($el)" @blur="hide()" @scroll.window="close()"
                                                     aria-label="Cambio de {{ $change['employee_name'] }}: {{ $change['comment'] }}">
                                                     <td class="attn-history-person">
@@ -935,6 +1025,13 @@
                                             <tbody x-cloak x-show="! owners.some((owner, index) => matches(index))">
                                                 <tr><td colspan="5" class="attn-results-empty">Ningún cambio coincide con la búsqueda.</td></tr>
                                             </tbody>
+                                            <tfoot class="attn-history-totals" x-cloak x-show="matching.length > 0">
+                                                <tr>
+                                                    <template x-for="(total, column) in totals" :key="column">
+                                                        <td class="tabular-nums" x-html="total.replace(/[0-9]/g, digit => '<span class=attn-dg>' + digit + '</span>')"></td>
+                                                    </template>
+                                                </tr>
+                                            </tfoot>
                                         @endif
                                     </table>
                                 </div>
@@ -978,7 +1075,7 @@
                                 </header>
 
                                 <form @submit.prevent="formSection === 'add' ? $wire.saveNewDay() : $wire.saveDayAdjustment()"
-                                      x-data="{ formSection: $wire.entangle('dayPanelSection'), deleteMode: @js($selectedDayModified ? 'clear' : 'exclude'), fadeTop: false, fadeBottom: false }"
+                                      x-data="{ formSection: $wire.entangle('dayPanelSection'), deleteMode: @js($selectedDayModified && ! $selectedDayExcluded ? 'clear' : 'exclude'), fadeTop: false, fadeBottom: false }"
                                       x-effect="formSection; $nextTick(() => setTimeout(() => { const sc = $el.querySelector('[data-form-scroll]'); if (sc) { fadeTop = sc.scrollTop > 2; fadeBottom = sc.scrollHeight - sc.clientHeight - sc.scrollTop > 20; } }, 60))"
                                       :data-fade-top="fadeTop" :data-fade-bottom="fadeBottom" :data-section="formSection" class="flex min-h-0 flex-1 flex-col">
                                     <nav class="grid shrink-0 grid-cols-2 gap-[20px] border-b border-zinc-200 bg-white p-[20px]" aria-label="Secciones del formulario">

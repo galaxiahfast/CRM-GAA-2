@@ -75,6 +75,13 @@ class AttendanceDayPanelTest extends TestCase
             ->assertSee('ANA PANEL')
             ->assertSee('Quitar del informe')
             ->assertSee('Quitar ajustes')->assertSee('Nueva jornada')->assertSeeHtml('aria-label="Secciones del formulario"');
+
+        // El bote de la tabla abre el mismo panel en «Eliminar», sin cambiar nada
+        $this->report()
+            ->call('deleteRow', '2026-08-07')
+            ->assertSet('showAttendanceModal', true)
+            ->assertSet('dayPanelSection', 'delete')
+            ->assertSet('selectedDayExcluded', false);
     }
 
     public function test_corrected_marks_survive_a_new_sync_of_the_clock(): void
