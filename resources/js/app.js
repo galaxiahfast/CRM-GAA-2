@@ -945,3 +945,18 @@ document.addEventListener('visibilitychange', () => {
         void keepSessionAlive();
     }
 });
+
+// Paneles laterales de Administración: al cambiar de pestaña la hoja vuelve arriba y el difuminado
+// de los bordes se recalcula, así la otra pestaña nunca aparece desvanecida por el desplazamiento de la anterior.
+document.addEventListener('click', (event) => {
+    const tab = event.target.closest?.('[data-administration-modal] .adm-tab');
+    const scroller = tab?.closest('.administration-form-panel')?.querySelector('.adm-sheet .administration-form-scrollbar');
+    if (!scroller) return;
+    scroller.scrollTo({ top: 0, behavior: 'instant' });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        scroller.scrollTo({ top: 0, behavior: 'instant' });
+        scroller.style.animation = 'none';
+        void scroller.offsetHeight;
+        scroller.style.animation = '';
+    }));
+}, true);
