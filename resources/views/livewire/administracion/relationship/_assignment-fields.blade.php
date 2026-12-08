@@ -26,7 +26,7 @@
         <fieldset class="mt-[10px] grid grid-cols-1 gap-[10px] sm:grid-cols-2" @disabled($assignmentDisabled || $mode === 'eliminar')>
             @forelse ($interns as $intern)
                 <label class="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[#B7CEEA] bg-white/45 p-3 text-[#102A52] hover:bg-[#EEF5FF]">
-                    <span class="min-w-0"><span class="block truncate text-[14px] font-semibold">{{ mb_strtoupper(trim($intern->name.' '.$intern->last_name)) }}</span><span class="mt-1 block truncate text-[12px] text-[#55749D]">{{ mb_strtolower((string) $intern->email) }}</span></span>
+                    <span class="adm-item-text"><span class="adm-item-name adm-clip">{{ mb_strtoupper(trim($intern->name.' '.$intern->last_name)) }}</span><span class="adm-item-desc adm-clip">{{ mb_strtolower((string) $intern->email) }}</span></span>
                     <input type="checkbox" value="{{ $intern->id }}" wire:model="assignedInterns" class="h-4 w-4 shrink-0 rounded border-[#B7CEEA] text-[#1A3A6B] focus:ring-0">
                 </label>
             @empty

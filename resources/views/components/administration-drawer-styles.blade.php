@@ -28,8 +28,10 @@
         [data-administration-modal] .administration-form-panel .adm-sheet .administration-form-scrollbar:not(#_):not(#_) { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--adm-fade-top), #000 calc(100% - var(--adm-fade-bottom)), transparent 100%) !important; mask-image: linear-gradient(to bottom, transparent 0, #000 var(--adm-fade-top), #000 calc(100% - var(--adm-fade-bottom)), transparent 100%) !important; animation: adm-fade-top linear both, adm-fade-bottom linear both; animation-timeline: scroll(self), scroll(self); animation-range: 0px 30px, calc(100% - 30px) 100%; }
     }
     /* Flechas de desplazamiento */
-    [data-administration-modal] .adm-sheet .org-scroll-hint { position: absolute; left: 50%; bottom: 20px; z-index: 5; display: grid; height: 40px; width: 40px; place-items: center; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 9999px; background: var(--panel-surface, #fff); color: var(--panel-text, #000); opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-50%); transition: opacity 200ms ease, visibility 0s linear 200ms; }
-    [data-administration-modal] .adm-sheet .org-scroll-hint.is-up { top: 20px; bottom: auto; }
+    [data-administration-modal] .adm-sheet .org-scroll-hint { position: absolute; left: 50%; bottom: 0; z-index: 5; display: grid; height: 40px; width: 40px; place-items: center; border: 1px solid var(--panel-border, #a1a1aa); border-radius: 9999px; background: var(--panel-surface, #fff); color: var(--panel-text, #000); opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-50%); transition: opacity 200ms ease, visibility 0s linear 200ms; }
+    /* Las flechas se mueven 5px hacia el borde: en reposo quedan a 25px y al final del movimiento justo a 20px de las pestañas y de los botones, sin salirse de la hoja (por eso tampoco llevan sombra). */
+    [data-administration-modal] .adm-sheet .org-scroll-hint:not(#_) { bottom: 5px; box-shadow: none; }
+    [data-administration-modal] .adm-sheet .org-scroll-hint.is-up:not(#_) { top: 25px; bottom: auto; }
     [data-administration-modal] .adm-sheet .org-scroll-hint.is-on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 200ms ease, visibility 0s; }
 
     /* ===== Contenido minimalista (igual en todos los paneles) =====
@@ -41,6 +43,8 @@
     /* Campos heredados: el texto no se corta dentro de los 47px */
     [data-administration-modal] .adm-sheet :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select):not(#_):not(#_) { padding-top: 0 !important; padding-bottom: 0 !important; line-height: normal !important; border-radius: 18px !important; }
     [data-administration-modal] .adm-sheet select:not(#_):not(#_) { padding-right: 50px !important; }
+    /* Buscadores con flecha a la derecha: el texto nunca se encima con la flecha */
+    [data-administration-modal] .adm-sheet input:has(~ .admin-picker-chevron):not(#_):not(#_):not(#_) { padding-right: 50px !important; text-overflow: ellipsis; }
 
     [data-administration-modal] .adm-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
     [data-administration-modal] .adm-block { display: flex; min-width: 0; flex-direction: column; gap: 20px; margin: 0; padding: 0; border: 0; transition: opacity 150ms ease; }
@@ -54,8 +58,15 @@
     [data-administration-modal] .adm-field { display: flex; min-width: 0; flex-direction: column; gap: 15px; }
     [data-administration-modal] .adm-label { display: block; margin: 0; font-size: 15px; line-height: 15px; color: var(--adm-muted); }
     [data-administration-modal] .adm-sheet .adm-input:not(#_):not(#_) { display: block; width: 100%; height: 47px !important; min-height: 47px !important; margin: 0 !important; padding: 0 20px !important; border: 1px solid var(--adm-line) !important; border-radius: 18px !important; background: transparent !important; box-shadow: none !important; font-size: 15px !important; color: var(--panel-text) !important; }
-    [data-administration-modal] .adm-sheet textarea.adm-input:not(#_):not(#_) { height: auto !important; min-height: 100px !important; padding: 15px 20px !important; line-height: 20px !important; resize: none; }
-    [data-administration-modal] .adm-sheet .adm-input:focus:not(#_):not(#_) { border-color: var(--panel-text) !important; outline: none !important; }
+    /* Cuadros de texto largos (todas las ventanas): 20px entre renglones y del texto al borde, y el mismo scroll delgado del panel pegado a la derecha */
+    [data-administration-modal] .adm-sheet textarea:not(#_):not(#_):not(#_) { height: auto !important; min-height: calc(3 * (.7em + 20px) + 20px) !important; padding: 10px 20px !important; font-size: 15px !important; line-height: calc(.7em + 20px) !important; resize: none; overflow-y: auto; scrollbar-width: auto !important; scrollbar-color: auto !important; }
+    [data-administration-modal] .adm-sheet textarea::-webkit-scrollbar { width: 3px; }
+    [data-administration-modal] .adm-sheet textarea::-webkit-scrollbar-track { margin: 18px 0; background: transparent; }
+    [data-administration-modal] .adm-sheet textarea::-webkit-scrollbar-thumb { border-radius: 9999px; background: var(--panel-text, #000); }
+    [data-administration-modal] .adm-sheet textarea::-webkit-scrollbar-button { display: none; height: 0; }
+    @@supports not selector(::-webkit-scrollbar) { [data-administration-modal] .adm-sheet textarea:not(#_):not(#_):not(#_) { scrollbar-width: thin !important; scrollbar-color: var(--panel-text, #000) transparent !important; } }
+    /* Al enfocar un campo cambia su color de fondo; el borde se queda gris */
+    [data-administration-modal] .adm-sheet .adm-input:focus:not(#_):not(#_) { border-color: var(--adm-line) !important; background: color-mix(in srgb, var(--panel-text, #000) 5%, var(--panel-surface, #fff)) !important; outline: none !important; }
     [data-administration-modal] .adm-sheet .adm-input:disabled:not(#_):not(#_) { opacity: .5; cursor: not-allowed; }
     [data-administration-modal] .adm-sheet fieldset.adm-block:not(#_) { min-width: 0; }
 
@@ -94,5 +105,70 @@
     [data-administration-modal] .adm-empty-line { margin: 0; font-size: 15px; line-height: 15px; color: var(--adm-muted); }
     /* Botones para elegir el grupo de permisos: 47px, como los demás */
     [data-administration-modal] .adm-sheet .role-choice:not(#_):not(#_) { display: flex; min-height: 47px; height: 47px; align-items: center; justify-content: space-between; gap: 15px; padding: 0 20px; border-radius: 18px !important; font-size: 15px; line-height: 15px; }
+    /* Renglones de texto con 20px visibles entre uno y otro (como en la ficha de usuario): se recorta el renglón a la altura de las letras */
+    @@supports (text-box: trim-both cap alphabetic) {
+        [data-administration-modal] .adm-sheet :is(.adm-item-name, .adm-item-desc, .adm-box-title, .adm-state, .adm-empty-line, .adm-help-line, .role-mod-name, .role-mod-count):not(#_):not(#_) { line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
+        [data-administration-modal] .adm-sheet .adm-box-title > :is(span, button):not(#_):not(#_) { line-height: inherit; }
+        [data-administration-modal] .adm-sheet .adm-link:not(#_):not(#_) { line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
+        [data-administration-modal] .adm-sheet .adm-item-text:not(#_):not(#_) { gap: 20px; }
+        [data-administration-modal] .adm-sheet .adm-item-desc:not(#_):not(#_) { margin-top: 0; }
+        /* La casilla (18px) queda centrada con el primer renglón */
+        [data-administration-modal] .adm-sheet .adm-check:not(#_):not(#_) { margin-top: calc((.7 * 15px - 18px) / 2); margin-bottom: calc((.7 * 15px - 18px) / 2); }
+        /* Lo recortado no debe cortar acentos ni letras con cola (g, p, y) */
+        [data-administration-modal] .adm-sheet .adm-clip:not(#_) { overflow: clip; overflow-clip-margin: 6px; }
+        /* Listas de personas: caben 5 completas (nada cortado a la mitad) */
+        [data-administration-modal] .adm-sheet .adm-list-scroll:not(#_):not(#_) { max-height: calc(10 * .7 * 15px + 9 * 20px + 12px); margin: -6px 0; padding: 6px 0; }
+    }
+    /* El scroll de las listas va pegado al borde derecho de la caja */
+    [data-administration-modal] .adm-sheet .adm-list-scroll > div:not(#_):not(#_):not(#_):not(#_) { padding: 0 !important; }
+    [data-administration-modal] .adm-list > .administration-form-thumb:not(#_) { right: -19px; }
+    [data-administration-modal] .adm-help-line { margin: 0; font-size: 15px; line-height: 20px; color: var(--adm-muted); }
+    /* Casilla a medias: el módulo tiene solo algunos apartados */
+    [data-administration-modal] .adm-sheet .adm-check:indeterminate:not(#_):not(#_) { border-color: var(--adm-line); background-color: color-mix(in srgb, var(--panel-text, #000) 12%, var(--panel-surface, #fff)); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M5.5 10h9'/%3E%3C/svg%3E"); }
+    html.module-dark-theme [data-administration-modal] .adm-sheet .adm-check:indeterminate:not(#_):not(#_) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M5.5 10h9'/%3E%3C/svg%3E"); }
+    [data-administration-modal] .adm-sheet .adm-check:hover:not(:checked):not(:indeterminate):not(:disabled):not(#_):not(#_) { background-color: color-mix(in srgb, var(--panel-text, #000) 5%, var(--panel-surface, #fff)); }
+
+    /* Accesos del rol en árbol: una caja por módulo que se abre; la casilla del módulo marca o quita todos sus apartados */
+    [data-administration-modal] .role-access.is-off { opacity: .5; }
+    [data-administration-modal] .role-mod-head { display: flex; min-width: 0; align-items: center; gap: 15px; }
+    [data-administration-modal] .adm-sheet .role-mod-toggle:not(#_) { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 15px; margin: -20px -20px -20px 0; padding: 20px 20px 20px 0; border: 0; border-radius: 0 18px 18px 0; background: transparent; color: var(--panel-text); font-size: 15px; text-align: left; cursor: pointer; }
+    [data-administration-modal] .role-mod-name { min-width: 0; flex: 1 1 auto; font-weight: 600; font-size: 15px; line-height: 15px; overflow-wrap: anywhere; }
+    [data-administration-modal] .role-mod-count { flex: none; font-size: 15px; line-height: 15px; color: var(--adm-muted); }
+    [data-administration-modal] .role-mod-chev { flex: none; height: 16px; width: 16px; margin: -3px 0; color: var(--adm-muted); transition: transform 200ms ease, color 150ms ease; }
+    [data-administration-modal] .role-mod.is-open .role-mod-chev, [data-administration-modal] .role-mod-toggle:hover .role-mod-chev { color: var(--panel-text); }
+    [data-administration-modal] .role-mod.is-open .role-mod-chev { transform: rotate(180deg); }
+    [data-administration-modal] .role-mod { transition: background-color 150ms ease; }
+    [data-administration-modal] .role-mod:has(.role-mod-toggle:hover) { background: color-mix(in srgb, var(--panel-text, #000) 3%, var(--panel-surface, #fff)); }
+    [data-administration-modal] .role-mod-items { display: flex; min-width: 0; flex-direction: column; gap: 20px; padding-left: 33px; animation: role-mod-in 180ms ease; }
+    [data-administration-modal] .role-mod-item { cursor: pointer; }
+    [data-administration-modal] .adm-sheet :is(.role-mod-items, .adm-list-scroll, .role-mod, .adm-item-text) > *:not(#_):not(#_):not(#_):not(#_) { margin-top: 0 !important; margin-bottom: 0 !important; }
+    @keyframes role-mod-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+    /* Todas las ventanas: títulos, etiquetas, ayudas y avisos con el renglón recortado a la altura de las letras.
+       Así cualquier separación de 20px (entre renglones, de un título a su etiqueta o de la etiqueta al campo) se ve de 20px. */
+    @@supports (text-box: trim-both cap alphabetic) {
+        [data-administration-modal] .adm-sheet :is(h2, h3, h4, legend, label, p, .org-label, .adm-label):not(.flex):not(.inline-flex):not(.grid):not(.adm-item):not(.adm-item-text):not(.adm-box-title):not([role="option"] *):not(#_):not(#_):not(#_) { line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; }
+        [data-administration-modal] .adm-sheet :is(h2, h3, h4, legend, label, p):is(.truncate, .adm-clip):not(#_):not(#_):not(#_) { overflow: clip; overflow-clip-margin: 6px; }
+        /* Dato a la derecha de una etiqueta o título (por ejemplo «Máximo 255 caracteres»): no agranda el renglón */
+        [data-administration-modal] .adm-sheet .adm-head > span:not(#_):not(#_) { line-height: .7em; }
+        /* De la etiqueta al campo: 20px */
+        [data-administration-modal] .adm-sheet .adm-field:not(#_) { gap: 20px; }
+        /* Títulos de caja (nombre a la izquierda y dato a la derecha): un solo renglón del alto de las letras */
+        [data-administration-modal] .adm-sheet .adm-box-title:not(#_):not(#_):not(#_), [data-administration-modal] .adm-sheet .adm-box-title > :is(span, button):not(#_):not(#_):not(#_) { line-height: .7em; text-box: none; }
+        /* Encabezado de la ventana: nombre y subtítulo a 20px */
+        [data-administration-modal] header :is(h1, h1 + p):not(#_):not(#_) { line-height: calc(.7em + 20px) !important; text-box: trim-both cap alphabetic; overflow: clip; overflow-clip-margin: 6px; }
+        [data-administration-modal] header div:has(> h1 + p):not(#_):not(#_) { gap: 20px !important; }
+    }
+    /* Campos de una línea: si el texto es más largo que el campo termina en «…» en vez de chocar con el borde o con la flecha */
+    [data-administration-modal] .adm-sheet input:is([type="text"], [type="search"], [type="email"], [type="url"], [type="tel"], :not([type])):not(:focus):not(#_) { text-overflow: ellipsis; }
+    [data-administration-modal] .adm-sheet input:has(~ :is(button, svg, span.pointer-events-none)):not([type="checkbox"]):not([type="radio"]):not(#_):not(#_):not(#_) { padding-right: 50px !important; text-overflow: ellipsis; }
+
+    /* Avisos dentro de las ventanas (eliminar, conservar datos): una caja con 20px de relleno y 20px entre renglones */
+    [data-administration-modal] .adm-note { display: flex; min-width: 0; flex-direction: column; gap: 20px; margin: 0; padding: 20px; border: 1px solid var(--adm-line); border-radius: 18px; background: color-mix(in srgb, var(--panel-text, #000) 4%, var(--panel-surface, #fff)); font-size: 15px; color: var(--adm-muted); }
+    [data-administration-modal] .adm-note.is-danger { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+    html.module-dark-theme [data-administration-modal] .adm-note.is-danger { border-color: rgba(248, 113, 113, .35); background: rgba(127, 29, 29, .25); color: #fecaca; }
+    [data-administration-modal] .adm-note-title { font-weight: 600; }
+    [data-administration-modal] .adm-note-card { display: flex; min-width: 0; flex-direction: column; gap: 20px; padding: 20px; border: 1px solid var(--adm-line); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text); }
+    [data-administration-modal] .adm-note.is-danger .adm-note-card { border-color: #fecaca; }
+    [data-administration-modal] .adm-sheet :is(.adm-note, .adm-note-card) > *:not(#_):not(#_):not(#_) { margin: 0 !important; }
 </style>
 @endonce
