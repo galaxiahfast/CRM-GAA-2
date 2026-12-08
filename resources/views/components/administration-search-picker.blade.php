@@ -72,8 +72,12 @@
             const gap = 10;
             const itemHeight = this.$refs.results?.querySelector('[role=option]')?.offsetHeight || 55;
             const wanted = Math.max(1, Math.min(this.filteredOptions.length, 5)) * itemHeight;
-            const below = window.innerHeight - rect.bottom - gap - 8;
-            const above = rect.top - gap - 8;
+            // Dentro de una ventana lateral, el espacio se mide hasta el pie (Cancelar / Guardar) y el encabezado: así la lista nunca queda tapada
+            const box = this.$root.closest('.administration-form-scrollbar')?.getBoundingClientRect();
+            const limitBottom = box ? Math.min(window.innerHeight, box.bottom) : window.innerHeight;
+            const limitTop = box ? Math.max(0, box.top) : 0;
+            const below = limitBottom - rect.bottom - gap - 8;
+            const above = rect.top - limitTop - gap - 8;
             const opensAbove = this.preferredPlacement === 'top' || (this.preferredPlacement === 'auto' && below < Math.min(wanted, itemHeight * 3) && above > below);
             const space = opensAbove ? above : below;
             const height = Math.min(wanted, Math.max(1, Math.floor(space / itemHeight)) * itemHeight);
