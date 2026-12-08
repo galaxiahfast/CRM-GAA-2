@@ -186,7 +186,7 @@ return [
             'profiles' => ['administrator', 'auxiliary'],
         ],
         [
-            'key' => 'information.bank-reconciliation-ocr.view',
+            'key' => 'information.bank-reconciliation.ocr.view',
             'name' => 'Conciliación OCR',
             'module' => 'Información',
             'description' => 'Consulta y utiliza la conciliación mediante OCR.',
