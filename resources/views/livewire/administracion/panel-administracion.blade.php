@@ -97,7 +97,67 @@
                 [data-admin-directory] { --administration-field-border: var(--panel-border); }
                 .administration-monochrome [data-admin-directory] h1.dash-title { font-size: 30px !important; }
                 .administration-monochrome [data-admin-directory] h2.dash-h2 { font-size: 18px !important; }
+                /* Apartados a la derecha (como «En línea ahora» de Inicio) cuando hay espacio; si no, la lista desplegable de arriba */
+                [data-admin-directory] { container: adm-root / inline-size; }
+                [data-admin-directory] .adm-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 50px; }
+                [data-admin-directory] .adm-side { display: none; min-width: 0; flex-direction: column; }
+                /* Mismo corte que Inicio (pantallas de 1280px o más, columna de 400px): así las tarjetas tienen el mismo ancho en las dos páginas */
+                @media (min-width: 1280px) {
+                    [data-admin-directory] .adm-layout { grid-template-columns: minmax(0, 1fr) 400px; }
+                    [data-admin-directory] .adm-side { display: flex; }
+                    [data-admin-directory] .adm-sections { display: none; }
+                }
+                @media (max-width: 767px) { [data-admin-directory] .dash-head.dash-head-wrap { align-items: stretch; } }
+                [data-admin-directory] .dash-head.adm-side-head { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+                [data-admin-directory] .dash-head.adm-side-head > .dash-meta { margin-top: 0; }
+                /* El total y Agregar van a la derecha del título sin agrandar el encabezado (como en Panel General); si no caben junto a la descripción, bajan a su propia fila y la descripción nunca se corta */
+                [data-admin-directory] .adm-layout > section { container: adm-main / inline-size; }
+                [data-admin-directory] .adm-layout > section > .dash-head p.dash-muted { white-space: normal; }
+                @container adm-main (min-width: 620px) {
+                    [data-admin-directory] .adm-layout > section > .dash-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 20px; }
+                    [data-admin-directory] .adm-layout > section > .dash-head > .dash-meta { margin-top: -50px; }
+                }
+                @container adm-main (min-width: 520px) and (max-width: 619.98px) {
+                    [data-admin-directory] .adm-layout > section > .dash-head { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
+                    [data-admin-directory] .adm-layout > section > .dash-head > .dash-meta { margin-top: 0; justify-content: flex-end; }
+                }
+                [data-admin-directory] .adm-tools .adm-search { flex: 1 1 180px; min-width: 0; }
+                /* El filtro mide lo mismo que una tarjeta y se separa 20px, como las tarjetas de abajo */
+                [data-admin-directory] .adm-tools { gap: 20px; }
+                [data-admin-directory] .adm-filter { position: relative; flex: none; width: calc((100% - (var(--cols, 4) - 1) * 20px) / var(--cols, 4)); }
+                [data-admin-directory] .adm-filter-btn { display: flex; width: 100%; align-items: center; gap: 15px; }
+                /* Filtro activo y buscador enfocado: cambian de color, nunca el borde a negro */
+                [data-admin-directory] .adm-filter-btn.is-filtered { background: var(--panel-hover); }
+                [data-admin-directory] .dash-field:is(:hover, :focus):not(#_) { border-color: var(--panel-border) !important; }
+                [data-admin-directory] .dash-field:focus:not(#_) { background: var(--panel-hover) !important; }
+                [data-admin-directory] .adm-filter-menu { left: 0; right: auto; width: 100%; }
+                @media (max-width: 639px) { [data-admin-directory] .adm-filter { width: 100%; } }
+                [data-admin-directory] .adm-side-list { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); }
+                [data-admin-directory] .adm-side-row { display: flex; width: 100%; min-width: 0; align-items: center; gap: 15px; padding: 20px; text-align: left; color: var(--panel-text); transition: background-color 150ms ease; animation: adm-side-drop 450ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+                [data-admin-directory] .adm-side-row:hover, [data-admin-directory] .adm-side-row.is-on { background: var(--panel-hover); }
+                [data-admin-directory] .adm-side-icon { display: grid; height: 50px; width: 50px; flex: none; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; background: var(--panel-surface); color: var(--panel-text); transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease; }
+                /* El círculo de cada apartado también tiene el brillo que recorre la vuelta, desfasado fila por fila; orillas y punta suavizadas para que gire liso */
+                [data-admin-directory] .adm-side-icon { position: relative; }
+                [data-admin-directory] .adm-side-icon::after { content: ''; position: absolute; inset: -1px; border-radius: 9999px; background: conic-gradient(from 0deg, transparent 0 60%, rgba(0, 0, 0, .5) 96%, transparent 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px), #000 calc(100% - .75px), transparent 100%); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px), #000 calc(100% - .75px), transparent 100%); will-change: rotate; animation: adm-ring-sweep 2.8s linear infinite; animation-delay: calc(var(--i, 0) * -350ms); pointer-events: none; }
+                html.module-dark-theme [data-admin-directory] .adm-side-icon::after, [data-admin-directory] .adm-side-row.is-on .adm-side-icon::after { background: conic-gradient(from 0deg, transparent 0 60%, rgba(255, 255, 255, .6) 96%, transparent 100%); }
+                html.module-dark-theme [data-admin-directory] .adm-side-row.is-on .adm-side-icon::after { background: conic-gradient(from 0deg, transparent 0 60%, rgba(0, 0, 0, .5) 96%, transparent 100%); }
+                [data-admin-directory] .adm-side-row.is-on .adm-side-icon { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
+                [data-admin-directory] .adm-side-text { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 15px; }
+                [data-admin-directory] .adm-side-name { font-weight: 600; line-height: 15px; }
+                [data-admin-directory] .adm-side-meta { line-height: 20px; color: var(--dash-muted); }
+                [data-admin-directory] .adm-side-meta + .adm-side-meta { margin-top: -5px; line-height: 15px; }
+                [data-admin-directory] .adm-side-clip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+                /* Nombre, descripción y total del apartado: 20px visibles entre renglones */
+                @supports (text-box: trim-both cap alphabetic) {
+                    [data-admin-directory] .adm-side-text:not(#_) { gap: 20px; }
+                    [data-admin-directory] :is(.adm-side-name, .adm-side-meta):not(#_):not(#_) { margin-top: 0; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
+                    [data-admin-directory] .adm-side-clip:not(#_) { overflow: clip; overflow-clip-margin: 6px; }
+                }
+                @keyframes adm-side-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+                @media (prefers-reduced-motion: reduce) { [data-admin-directory] .adm-side-row { animation: none; } }
                 /* Selector de sección */
+                [data-admin-directory] .adm-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; }
+                @media (max-width: 639px) { [data-admin-directory] .adm-hero-actions { width: 100%; flex-direction: column; align-items: stretch; } [data-admin-directory] .adm-hero-actions .adm-add { justify-content: center; } }
                 [data-admin-directory] .adm-sections { position: relative; flex-shrink: 0; }
                 [data-admin-directory] .adm-section-btn { display: flex; width: 260px; align-items: center; justify-content: space-between; gap: 15px; }
                 [data-admin-directory] .adm-section-menu { width: 260px; max-height: min(420px, 60vh); overflow-y: auto; }
@@ -106,29 +166,33 @@
                 /* Tarjetas de la sección: columnas de 240px como mínimo, como en Panel General */
                 [data-admin-directory] .adm-cards-box { container-type: inline-size; }
                 [data-admin-directory] .adm-cards { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 20px; margin: 0; padding: 0; list-style: none; }
-                [data-admin-directory] .adm-card { display: flex; min-width: 0; flex-direction: column; padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); line-height: 15px; cursor: pointer; animation: dash-rise 450ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--d, 0) * 1ms); transition: background-color 150ms ease; }
+                [data-admin-directory] .adm-card { display: flex; min-width: 0; flex-direction: column; padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); color: var(--panel-text); line-height: 15px; cursor: pointer; animation: adm-side-drop 450ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--d, 0) * 1ms); transition: background-color 150ms ease; }
                 [data-admin-directory] .adm-card:hover { background: var(--panel-hover); }
                 /* Aro de 90px con la foto, las iniciales o el conteo, y debajo el dato que se recorre con las flechas */
-                [data-admin-directory] .adm-visual { position: relative; display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 20px; padding: 10px 24px 0; }
+                /* Mismo alto y ancho que las tarjetas de Inicio: columnas de 220px como mínimo y 353px de alto; el aro queda centrado en el espacio de arriba */
+                [data-admin-directory] .adm-card { min-height: 353.5px; }
+                [data-admin-directory] .adm-visual { position: relative; display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 0; }
                 [data-admin-directory] .adm-ring { position: relative; display: grid; height: 90px; width: 90px; flex: none; place-items: center; border-radius: 9999px; }
                 [data-admin-directory] .adm-ring svg { position: absolute; inset: 0; height: 100%; width: 100%; rotate: -90deg; }
-                [data-admin-directory] .adm-ring circle { fill: none; stroke-width: 7; }
+                [data-admin-directory] .adm-ring circle { fill: none; stroke-width: 5; }
                 [data-admin-directory] .adm-ring-track { stroke: #e5e7eb; }
                 html.module-dark-theme [data-admin-directory] .adm-ring-track { stroke: #3f3f46; }
                 [data-admin-directory] .adm-ring-fill { stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 289; }
                 [data-admin-directory] .adm-ring-photo { height: 66px; width: 66px; border-radius: 9999px; object-fit: cover; transition: scale 200ms ease; }
                 [data-admin-directory] .adm-card:hover .adm-ring-photo { scale: 1.06; }
                 [data-admin-directory] .adm-ring-text { font-weight: 600; }
-                /* En cero, un brillo suave recorre la vuelta (como en Panel General) */
-                [data-admin-directory] .adm-ring.is-zero::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: conic-gradient(from 0deg, transparent 0 70%, rgba(0, 0, 0, .14) 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6.3px), #000 calc(100% - 6.3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 6.3px), #000 calc(100% - 6.3px)); animation: adm-ring-sweep 2.8s linear infinite; pointer-events: none; }
-                html.module-dark-theme [data-admin-directory] .adm-ring.is-zero::after { background: conic-gradient(from 0deg, transparent 0 70%, rgba(255, 255, 255, .22) 100%); }
+                /* Siempre, un brillo suave recorre la vuelta (como en Panel General); en cero además el número respira */
+                [data-admin-directory] .adm-ring::after { content: ''; position: absolute; inset: 1.35px; border-radius: 9999px; background: conic-gradient(from 0deg, transparent 0 70%, rgba(0, 0, 0, .14) 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4.5px)); animation: adm-ring-sweep 2.8s linear infinite; pointer-events: none; }
+                [data-admin-directory] .adm-ring.is-zero .adm-ring-text { animation: adm-zero-breathe 2.8s ease-in-out infinite; }
+                @keyframes adm-zero-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+                html.module-dark-theme [data-admin-directory] .adm-ring::after { background: conic-gradient(from 0deg, transparent 0 70%, rgba(255, 255, 255, .22) 100%); }
                 @keyframes adm-ring-sweep { to { rotate: 360deg; } }
                 [data-admin-directory] .adm-slide { max-width: 100%; }
-                [data-admin-directory] .adm-arrow { position: absolute; top: 55px; display: flex; padding: 10px; translate: 0 -50%; border-radius: 10px; color: var(--dash-muted); transition: color 150ms ease; }
+                [data-admin-directory] .adm-arrow { position: absolute; top: calc(50% - 17.5px); display: flex; padding: 10px; translate: 0 -50%; border-radius: 10px; color: var(--dash-muted); transition: color 150ms ease; }
                 [data-admin-directory] .adm-arrow:hover { color: var(--panel-text); }
                 [data-admin-directory] .adm-arrow.is-prev { left: -10px; }
                 [data-admin-directory] .adm-arrow.is-next { right: -10px; }
-                [data-admin-directory] .adm-card-text { display: flex; min-width: 0; flex-direction: column; gap: 15px; margin-top: 30px; }
+                [data-admin-directory] .adm-card-text { display: flex; min-width: 0; flex-direction: column; gap: 20px; margin-top: 20px; }
                 [data-admin-directory] .adm-name { font-weight: 600; }
                 [data-admin-directory] .adm-clip { display: block; min-width: 0; overflow: clip; overflow-clip-margin: 6px; text-overflow: ellipsis; white-space: nowrap; }
                 [data-admin-directory] .adm-sub { color: var(--dash-muted); }
@@ -141,7 +205,7 @@
                 [data-admin-directory] .adm-count { cursor: default; }
                 @media (max-width: 639px) { [data-admin-directory] .dash-meta { width: 100%; } [data-admin-directory] .dash-meta .dash-chip { width: 100%; justify-content: center; } }
                 [data-admin-directory] .adm-empty { margin: 0; padding: 50px 20px; border: 1px dashed var(--panel-border); border-radius: 18px; text-align: center; color: var(--dash-muted); }
-                @media (prefers-reduced-motion: reduce) { [data-admin-directory] :is(.adm-card, .adm-ring-fill, .adm-ring.is-zero::after) { animation: none; } }
+                @media (prefers-reduced-motion: reduce) { [data-admin-directory] :is(.adm-card, .adm-ring-fill, .adm-ring-text), [data-admin-directory] .adm-ring::after, [data-admin-directory] .adm-side-icon::after { animation: none; } }
                 /* ===== Ventanas de Administración: panel lateral como la ficha de usuario ===== */
                 body:has([data-admin-directory]) [data-administration-modal]:not([data-administration-modal="user-details"]) { justify-content: flex-end !important; align-items: stretch !important; padding: 0 !important; background: rgba(33, 33, 33, .25) !important; backdrop-filter: none !important; zoom: calc(1 / var(--app-zoom, 1)); }
                 body:has([data-admin-directory]) [data-administration-modal]:not([data-administration-modal="user-details"]) .administration-form-panel { --panel-surface: #ffffff; --panel-text: #000000; --panel-subtle: #fafafa; --panel-hover: #f4f4f5; width: min(600px, 100vw) !important; max-width: min(600px, 100vw) !important; height: 100% !important; max-height: 100% !important; border-right-width: 0 !important; border-radius: 18px 0 0 18px !important; animation: adm-drawer-in 300ms cubic-bezier(.16, 1, .3, 1); font-family: inherit; }
@@ -151,6 +215,8 @@
                 html[data-adm-instant] body:has([data-admin-directory]) [data-administration-modal] .administration-form-panel:not(#_) { animation: none !important; }
                 html[data-adm-instant] [data-administration-modal="user-details"]:not(#_) { animation: none !important; }
                 html[data-adm-instant] [data-administration-modal="user-details"] > .org-user-modal:not(#_) { transform: none !important; transition: none !important; }
+                /* Al abrir, el panel de verdad reemplaza al vacío sin repetir animaciones de pestaña ni de contenido: no parece que se recargue */
+                html[data-adm-opening] [data-administration-modal] :is(.adm-tab, form section, .adm-sheet .administration-form-scrollbar > div):not(#_):not(#_) { animation: none !important; }
                 .adm-ghost { position: fixed; inset: 0; z-index: 200000; display: flex; justify-content: flex-end; background: rgba(33, 33, 33, .25); font-family: inherit; animation: adm-ghost-fade 200ms ease both; }
                 .adm-ghost-panel { --g-surface: #ffffff; --g-text: #000000; display: flex; width: min(600px, 100vw); height: 100%; flex-direction: column; overflow: hidden; border: 1px solid #a1a1aa; border-right-width: 0; border-radius: 18px 0 0 18px; background: color-mix(in srgb, var(--g-text) 8%, var(--g-surface)); box-shadow: 0 0 30px rgba(15, 23, 42, .12); animation: adm-drawer-in 300ms cubic-bezier(.16, 1, .3, 1) both; }
                 html.module-dark-theme .adm-ghost-panel { --g-surface: #09090b; --g-text: #ffffff; border-color: #52525b; }

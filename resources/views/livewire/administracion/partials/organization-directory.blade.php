@@ -9,10 +9,11 @@
         selectedCatalog: sessionStorage.getItem('administration-directory-catalog') || @js($initialCatalog),
         expandedItem: null,
         query: '',
+        filter: 'all',
         page: 0,
         // Como en Panel General: columnas de 240px como mínimo y tres renglones por página
         columns: 4,
-        get perPage() { return this.columns * 3; },
+        get perPage() { return this.columns * 4; },
         nouns: { users: 'usuario', roles: 'rol', positions: 'puesto', areas: 'área', permissions: 'grupo de permisos', customers: 'cliente', assignments: 'asignación', activities: 'actividad' },
         plurals: { users: 'usuarios', roles: 'roles', positions: 'puestos', areas: 'áreas', permissions: 'grupos', customers: 'clientes', assignments: 'asignaciones', activities: 'actividades' },
         get countLabel() {
@@ -111,6 +112,7 @@
             }
             sessionStorage.setItem('administration-directory-catalog', this.selectedCatalog);
             this.$watch('query', () => this.page = 0);
+            this.$watch('filter', () => this.page = 0);
         },
         normalize(value) {
             return String(value ?? '')
@@ -123,6 +125,7 @@
             sessionStorage.setItem('administration-directory-catalog', catalog);
             this.expandedItem = null;
             this.query = '';
+            this.filter = 'all';
             this.page = 0;
             this.resetRoleAssignment();
         },
@@ -216,9 +219,13 @@
         openGhost() {
             this.ghost = true;
             document.documentElement.dataset.admInstant = '1';
+            document.documentElement.dataset.admOpening = '1';
             this.ghostWatcher?.disconnect();
             this.ghostWatcher = new MutationObserver(() => {
-                if (this.ghost && this.drawerOpen()) this.ghost = false;
+                if (this.ghost && this.drawerOpen()) {
+                    this.ghost = false;
+                    setTimeout(() => delete document.documentElement.dataset.admOpening, 400);
+                }
                 if (! this.ghost && ! document.querySelector('[data-administration-modal]')) this.closeGhost();
             });
             this.ghostWatcher.observe(document.body, { childList: true, subtree: true });
@@ -228,15 +235,37 @@
             this.ghostWatcher?.disconnect();
             this.ghostWatcher = null;
             delete document.documentElement.dataset.admInstant;
+            delete document.documentElement.dataset.admOpening;
         },
         get activeCatalog() {
             return this.catalogs[this.selectedCatalog] ?? { label: '', description: '', items: [] };
         },
+        // Filtro de la sección: completos o incompletos donde el aro mide qué tan lleno está el registro; con o sin gente donde cuenta personas
+        get filterOptions() {
+            if (['users', 'customers', 'assignments', 'activities'].includes(this.selectedCatalog)) {
+                return [['all', 'Todos'], ['complete', 'Completos'], ['incomplete', 'Incompletos']];
+            }
+            const who = { roles: 'usuarios', permissions: 'permisos' }[this.selectedCatalog] ?? 'colaboradores';
+
+            return [['all', 'Todos'], ['with', 'Con ' + who], ['without', 'Sin ' + who]];
+        },
+        get filterLabel() {
+            return (this.filterOptions.find((option) => option[0] === this.filter) ?? this.filterOptions[0])[1];
+        },
+        matchesFilter(item) {
+            if (this.filter === 'all') return true;
+            const info = this.card(item);
+            if (this.filter === 'complete') return info.percent >= 100;
+            if (this.filter === 'incomplete') return info.percent < 100;
+
+            return this.filter === 'with' ? Number(info.center) > 0 : ! (Number(info.center) > 0);
+        },
         get filteredItems() {
             const term = this.normalize(this.query.trim());
-            if (!term) return this.activeCatalog.items;
+            const items = this.filter === 'all' ? this.activeCatalog.items : this.activeCatalog.items.filter((item) => this.matchesFilter(item));
+            if (!term) return items;
 
-            return this.activeCatalog.items.filter((item) => this.normalize([
+            return items.filter((item) => this.normalize([
                 item.title,
                 item.subtitle,
                 ...item.details.map((detail) => `${detail.label} ${detail.value}`),
@@ -256,31 +285,34 @@
     <section class="dash-hero">
         <div class="min-w-0">
             <h1 class="dash-title">Administración</h1>
-            <p class="dash-sub">Colaboradores, roles, permisos y estructura organizacional</p>
+            <p class="dash-sub">Colaboradores, roles, permisos y estructura organizacional · <a href="{{ route('section.guide', 'administracion') }}" title="Descargar la guía de Administración en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
         </div>
-        <nav class="adm-sections" aria-label="Secciones administrativas" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
-            <button type="button" @click="open = ! open" :aria-expanded="open" aria-haspopup="listbox" class="dash-chip adm-section-btn focus:outline-none focus:ring-0">
-                <span class="adm-clip" x-text="activeCatalog.label">{{ $organizationDirectory[$initialCatalog]['label'] ?? '' }}</span>
-                <svg class="h-[15px] w-[15px] shrink-0 transition-transform duration-150" :class="{ 'rotate-180': open }" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 9 6 6 6-6" /></svg>
-            </button>
-            <div x-show="open" x-cloak x-transition.opacity.duration.150ms class="attn-filter-menu adm-section-menu" role="listbox" aria-label="Sección">
-                @foreach ($organizationDirectory as $catalogKey => $catalog)
-                    <button type="button" role="option" :aria-selected="selectedCatalog === @js($catalogKey)" @click="selectCatalog(@js($catalogKey)); open = false" class="attn-filter-option focus:outline-none focus:ring-0">
-                        <span>{{ $catalog['label'] }}</span>
-                        <svg x-show="selectedCatalog === @js($catalogKey)" x-cloak class="h-[15px] w-[15px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg>
-                    </button>
-                @endforeach
-            </div>
-        </nav>
+        <div class="adm-hero-actions">
+            <nav class="adm-sections" aria-label="Secciones administrativas" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+                <button type="button" @click="open = ! open" :aria-expanded="open" aria-haspopup="listbox" class="dash-chip adm-section-btn focus:outline-none focus:ring-0">
+                    <span class="adm-clip" x-text="activeCatalog.label">{{ $organizationDirectory[$initialCatalog]['label'] ?? '' }}</span>
+                    <svg class="h-[15px] w-[15px] shrink-0 transition-transform duration-150" :class="{ 'rotate-180': open }" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 9 6 6 6-6" /></svg>
+                </button>
+                <div x-show="open" x-cloak x-transition.opacity.duration.150ms class="attn-filter-menu adm-section-menu" role="listbox" aria-label="Sección">
+                    @foreach ($organizationDirectory as $catalogKey => $catalog)
+                        <button type="button" role="option" :aria-selected="selectedCatalog === @js($catalogKey)" @click="selectCatalog(@js($catalogKey)); open = false" class="attn-filter-option focus:outline-none focus:ring-0">
+                            <span>{{ $catalog['label'] }}</span>
+                            <svg x-show="selectedCatalog === @js($catalogKey)" x-cloak class="h-[15px] w-[15px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg>
+                        </button>
+                    @endforeach
+                </div>
+            </nav>
+        </div>
     </section>
 
+    <div class="adm-layout">
     <section class="min-w-0">
         <div class="dash-head dash-head-wrap">
             <div class="min-w-0">
                 <h2 class="dash-h2" x-text="activeCatalog.label"></h2>
                 <p class="dash-muted" x-text="activeCatalog.description"></p>
             </div>
-            <div class="dash-meta" aria-label="Acciones de la sección">
+            <div class="dash-meta">
                 <span class="dash-chip adm-count" aria-live="polite" x-text="countLabel"></span>
                 <button type="button" @click="manage('crear')" class="dash-chip is-on adm-add focus:outline-none focus:ring-0">
                     <x-hugeicons-add-01 class="h-[15px] w-[15px]" aria-hidden="true" />
@@ -290,14 +322,32 @@
         </div>
 
         <div class="flex flex-col gap-[20px]">
-            <label class="relative block">
-                <span class="sr-only">Buscar en la sección</span>
-                <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
-                <input type="search" x-model.debounce.120ms="query" autocomplete="off" :placeholder="'Buscar en ' + activeCatalog.label.toLocaleLowerCase() + '...'" class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
-            </label>
+            {{-- Buscador y filtro (el total y Agregar van junto al título de la sección) --}}
+            <div class="dash-meta adm-tools" :style="'--cols:' + columns" aria-label="Acciones de la sección">
+                <label class="adm-search relative block">
+                    <span class="sr-only">Buscar en la sección</span>
+                    <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                    <input type="search" x-model.debounce.120ms="query" autocomplete="off" placeholder="Buscar..." :aria-label="'Buscar en ' + activeCatalog.label.toLocaleLowerCase()" class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                </label>
+                <div class="adm-filter" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+                    <button type="button" @click="open = ! open" :aria-expanded="open" aria-haspopup="listbox" :class="{ 'is-filtered': filter !== 'all' }" class="dash-chip adm-filter-btn focus:outline-none focus:ring-0">
+                        <svg class="h-[15px] w-[15px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M7 12h10m-7 6h4" /></svg>
+                        <span class="adm-clip" x-text="filterLabel">Todos</span>
+                        <svg class="ml-auto h-[15px] w-[15px] shrink-0 transition-transform duration-150" :class="{ 'rotate-180': open }" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 9 6 6 6-6" /></svg>
+                    </button>
+                    <div x-show="open" x-cloak x-transition.opacity.duration.150ms class="attn-filter-menu adm-filter-menu" role="listbox" aria-label="Filtro">
+                        <template x-for="option in filterOptions" :key="selectedCatalog + option[0]">
+                            <button type="button" role="option" :aria-selected="filter === option[0]" @click="filter = option[0]; open = false" class="attn-filter-option focus:outline-none focus:ring-0">
+                                <span x-text="option[1]"></span>
+                                <svg x-show="filter === option[0]" x-cloak class="h-[15px] w-[15px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg>
+                            </button>
+                        </template>
+                    </div>
+                </div>
+            </div>
 
             {{-- Tarjetas como las de clientes de Panel General: aro que se llena, flechas para recorrer los datos, nombre y enlace verde --}}
-            <div class="adm-cards-box" x-init="new ResizeObserver(() => { columns = Math.max(1, Math.floor(($el.clientWidth + 20) / 260)); if (page > pages - 1) page = pages - 1; }).observe($el)">
+            <div class="adm-cards-box" x-init="new ResizeObserver(() => { columns = Math.max(1, Math.floor(($el.clientWidth + 20) / 240)); if (page > pages - 1) page = pages - 1; }).observe($el)">
                 <ul class="adm-cards" :style="'--cols:' + columns" :aria-label="activeCatalog.label">
                     <template x-for="(item, index) in pageItems" :key="selectedCatalog + '-' + item.id">
                         <li class="adm-card" :style="'--d:' + (index * 40)" x-data="{
@@ -364,6 +414,35 @@
             @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de la sección'])
         </div>
     </section>
+    {{-- Los apartados a la derecha, como «En línea ahora» de Inicio (en pantallas angostas se usa la lista de arriba) --}}
+    @php($sectionIcons = ['users' => 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m7-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75', 'roles' => 'M12 3 5 6v5c0 4.4 2.8 8.3 7 10 4.2-1.7 7-5.6 7-10V6l-7-3Zm-3 8 2 2 4-4', 'positions' => 'M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2m-11 0h16a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a1 1 0 0 1 1-1Zm-1 6h18', 'areas' => 'M4 21V8l8-4 8 4v13M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', 'permissions' => 'M7 11V8a5 5 0 0 1 10 0v3m-9 0h8a2 2 0 0 1 2 2v7H6v-7a2 2 0 0 1 2-2Z', 'customers' => 'M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2m7.5-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M18 8v6m3-3h-6', 'assignments' => 'M7 7h10M7 17h10M5 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm14 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4', 'activities' => 'M9 5h6m-7-2h8a2 2 0 0 1 2 2v16H6V5a2 2 0 0 1 2-2Zm1 7h6m-6 4h6m-6 4h4'])
+    <aside class="adm-side" aria-label="Apartados de administración">
+        <div class="dash-head adm-side-head">
+            <div class="min-w-0">
+                <h2 class="dash-h2">Apartados</h2>
+                <p class="dash-muted">Elige qué quieres administrar.</p>
+            </div>
+            <div class="dash-meta">
+                <span class="dash-chip adm-count">{{ count($organizationDirectory) }} apartados</span>
+            </div>
+        </div>
+        <nav class="adm-side-list">
+            @foreach ($organizationDirectory as $catalogKey => $catalog)
+                <button type="button" @click="selectCatalog(@js($catalogKey))" :class="{ 'is-on': selectedCatalog === @js($catalogKey) }" :aria-current="selectedCatalog === @js($catalogKey) ? 'page' : null" class="adm-side-row focus:outline-none focus-visible:ring-1" style="--i: {{ $loop->index }}">
+                    <span class="adm-side-icon" aria-hidden="true">
+                        <svg class="h-[20px] w-[20px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="{{ $sectionIcons[$catalogKey] ?? 'M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h6v6h-6v-6Z' }}" /></svg>
+                    </span>
+                    <span class="adm-side-text">
+                        <span class="adm-side-name">{{ $catalog['label'] }}</span>
+                        <span class="adm-side-meta adm-side-clip" title="{{ $catalog['description'] ?? '' }}">{{ $catalog['description'] ?? '' }}</span>
+                        <span class="adm-side-meta" x-text="plural(catalogs[@js($catalogKey)]?.items.length ?? 0, @js($catalogKey) === 'permissions' ? 'grupo' : nouns[@js($catalogKey)], plurals[@js($catalogKey)])"></span>
+                    </span>
+                </button>
+            @endforeach
+        </nav>
+    </aside>
+    </div>
+
     {{-- Mientras llega el panel de verdad, este ya está a la vista: no se siente la espera --}}
     <template x-teleport="body">
         <div x-show="ghost" x-cloak class="adm-ghost" aria-hidden="true">
