@@ -25,7 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'access.permission' => \App\Http\Middleware\EnsureAccessPermission::class,
         ]);
 
-        $middleware->web(append: [
+        $middleware->web(prepend: [
+            \App\Http\Middleware\CompressResponse::class,
+        ], append: [
             \App\Http\Middleware\TrackUserPresence::class,
         ]);
     })

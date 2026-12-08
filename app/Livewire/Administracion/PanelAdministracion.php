@@ -1513,7 +1513,8 @@ class PanelAdministracion extends Component
                 },
             ],
             'userEffectivePermissionIds' => ['array'],
-            'userEffectivePermissionIds.*' => ['integer', 'distinct', Rule::exists('access_permissions', 'id')->where('is_active', true)],
+            // Una sola consulta para todos los permisos (antes era una por cada casilla marcada).
+            'userEffectivePermissionIds.*' => ['integer', 'distinct', Rule::in(AccessPermission::query()->active()->pluck('id')->map(fn ($id): int => (int) $id)->all())],
         ];
 
         try {
