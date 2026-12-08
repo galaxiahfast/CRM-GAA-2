@@ -228,10 +228,17 @@ class GestionRoles extends Component
                 Rule::unique('roles', 'role')->ignore($role->id),
             ],
             'editingRoleDescription' => ['nullable', 'string', 'max:255'],
-            'permissionGroupId' => ['required', 'integer', 'exists:permission_groups,id'],
-        ], [
-            'permissionGroupId.required' => 'Selecciona el grupo de permisos que tendrá este rol.',
+            'permissionGroupId' => ['nullable', 'integer', 'exists:permission_groups,id'],
+            'permissionIds' => ['array'],
+            'permissionIds.*' => ['integer'],
         ]);
+
+        // Sin grupo, los apartados marcados en el árbol son los accesos propios del rol (al menos uno).
+        if (empty($data['permissionGroupId']) && ! $this->hasActivePermissions($this->permissionIds)) {
+            $this->failRoleSave('permissionIds', 'Marca al menos un apartado o elige un grupo de permisos.');
+
+            return;
+        }
 
         try {
             DB::transaction(function () use ($role, $data, $permissions): void {
@@ -239,18 +246,24 @@ class GestionRoles extends Component
                     'role' => $data['editingRoleName'],
                     'description' => $data['editingRoleDescription'] ?: null,
                 ]);
-                $permissions->syncRolePermissionGroup($role, (int) $data['permissionGroupId']);
+                if (! empty($data['permissionGroupId'])) {
+                    $permissions->syncRolePermissionGroup($role, (int) $data['permissionGroupId']);
+                } else {
+                    $permissions->syncRoleAccess($role, Role::PROFILE_CUSTOM, $this->permissionIds);
+                }
             });
 
             $references = app(ReferenceDataCache::class);
             $references->forgetAdministration();
             $references->forgetOrganizationDashboard();
+            $references->forgetPermissionCatalog();
             $this->loadRoles();
             $this->selectRole($role->id);
-            session()->flash('success', 'Rol y grupo de permisos actualizados correctamente.');
+            session()->flash('success', 'Rol y accesos actualizados.');
+            $this->dispatch('notify', message: 'Rol y accesos actualizados.', type: 'success');
         } catch (Throwable $e) {
             report($e);
-            $this->addError('editingRoleId', 'No pudimos actualizar el rol. Inténtalo nuevamente.');
+            $this->failRoleSave('editingRoleId', 'No pudimos actualizar el rol. Inténtalo nuevamente.');
         }
     }
 
@@ -282,7 +295,7 @@ class GestionRoles extends Component
                 ? User::query()->where('role_id', $this->editingRoleId)->orderBy('name')->orderBy('last_name')->get(['id', 'name', 'last_name', 'email'])
                 : collect(),
             'otherUsers' => $this->editingRoleId
-                ? User::query()->where(fn ($query) => $query->whereNull('role_id')->orWhere('role_id', '<>', $this->editingRoleId))->orderBy('name')->orderBy('last_name')->get(['id', 'name', 'last_name', 'email'])
+                ? User::query()->with('role:id,role')->where(fn ($query) => $query->whereNull('role_id')->orWhere('role_id', '<>', $this->editingRoleId))->orderBy('name')->orderBy('last_name')->get(['id', 'name', 'last_name', 'email', 'role_id'])
                 : collect(),
         ])->layout('layouts.app');
     }
@@ -304,6 +317,11 @@ class GestionRoles extends Component
             'destinationRoleId' => ['required', 'integer', 'exists:roles,id', Rule::notIn([$this->editingRoleId])],
             'selectedUserIds' => ['required', 'array', 'min:1'],
             'selectedUserIds.*' => ['integer', 'exists:users,id'],
+        ], [
+            'selectedUserIds.required' => 'Elige al menos a una persona para moverla.',
+            'selectedUserIds.min' => 'Elige al menos a una persona para moverla.',
+            'destinationRoleId.required' => 'Elige el rol al que se moverán.',
+            'destinationRoleId.not_in' => 'Elige un rol distinto al actual.',
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $data['selectedUserIds'])));
@@ -314,6 +332,8 @@ class GestionRoles extends Component
         $this->selectedUserIds = [];
         $this->loadRoles();
         $this->selectRole((int) $data['editingRoleId']);
+        $destinationName = (string) Role::query()->whereKey($data['destinationRoleId'])->value('role');
+        $this->dispatch('notify', message: (count($ids) === 1 ? 'Se movió 1 persona' : 'Se movieron '.count($ids).' personas').' a «'.$destinationName.'».', type: 'success');
     }
 
     public function assignUser(int $userId): void
@@ -324,6 +344,41 @@ class GestionRoles extends Component
             ->where(fn ($query) => $query->whereNull('role_id')->orWhere('role_id', '<>', $this->editingRoleId))
             ->update(['role_id' => $this->editingRoleId]);
         $this->loadRoles();
+        $person = User::query()->find($userId, ['id', 'name', 'last_name']);
+        $roleName = (string) Role::query()->whereKey($this->editingRoleId)->value('role');
+        if ($person) {
+            $this->dispatch('notify', message: trim($person->name.' '.$person->last_name).' ahora tiene el rol «'.$roleName.'».', type: 'success');
+        }
+    }
+
+    /** Los errores de validación también salen como aviso arriba (nunca fallan en silencio). */
+    public function validate($rules = null, $messages = [], $attributes = [])
+    {
+        try {
+            return parent::validate($rules, $messages, $attributes);
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $message = (string) collect($exception->errors())->flatten()->first();
+            if ($message !== '') {
+                $this->dispatch('notify', message: $message, type: 'error');
+            }
+
+            throw $exception;
+        }
+    }
+
+    /** @param array<int|string, mixed> $permissionIds */
+    private function hasActivePermissions(array $permissionIds): bool
+    {
+        $ids = collect($permissionIds)->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->all();
+
+        return $ids !== [] && \App\Models\AccessPermission::query()->active()->whereKey($ids)->exists();
+    }
+
+    /** El error se marca en su lugar y además sale como aviso arriba (nunca falla en silencio). */
+    private function failRoleSave(string $field, string $message): void
+    {
+        $this->addError($field, $message);
+        $this->dispatch('notify', message: $message, type: 'error');
     }
 
     private function authorizeRoleManagement(): void

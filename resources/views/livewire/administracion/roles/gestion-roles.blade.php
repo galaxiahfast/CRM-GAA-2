@@ -59,30 +59,7 @@
                     </div>
                 </section>
 
-                <section @class(['adm-block', 'is-off' => ! $editingRoleId])>
-                    <div class="adm-head">
-                        <h2 class="adm-title">Grupo de permisos</h2>
-                        <span class="adm-muted">{{ count($permissionIds) }} {{ count($permissionIds) === 1 ? 'acceso' : 'accesos' }}</span>
-                    </div>
-                    <div class="adm-grid2">
-                        @forelse ($permissionGroups as $group)
-                            <button type="button" wire:click="selectPermissionGroup({{ $group->id }})" wire:key="managed-role-group-{{ $group->id }}" @disabled(! $editingRoleId)
-                                aria-pressed="{{ (int) $permissionGroupId === (int) $group->id ? 'true' : 'false' }}"
-                                class="role-choice focus:outline-none focus:ring-0">
-                                <span class="min-w-0 truncate" title="{{ $group->name }}">{{ $group->name }}</span>
-                                <span class="role-choice-count" aria-label="{{ $group->permissions_count }} apartados">{{ $group->permissions_count }}</span>
-                            </button>
-                        @empty
-                            <p class="adm-empty-line">Primero crea un grupo desde la sección Permisos.</p>
-                        @endforelse
-                    </div>
-                    <x-input-error for="permissionGroupId" class="text-[15px]" />
-                </section>
-
-                <section @class(['adm-block', 'is-off' => ! $editingRoleId])>
-                    <h2 class="adm-title">Accesos del rol</h2>
-                    <x-role-permission-preview :permissions="$availablePermissions" :selected-ids="$permissionIds" />
-                </section>
+                <x-role-access-editor :permissions="$availablePermissions" :groups="$permissionGroups" :disabled="! $editingRoleId" :class="$editingRoleId ? '' : 'is-off'" />
             @else
                 @if ($selectedRole && $hasAssignedUsers)
                     <p class="role-notice is-warning">Traslada los usuarios a otro rol para poder eliminar «{{ $selectedRole->role }}».</p>

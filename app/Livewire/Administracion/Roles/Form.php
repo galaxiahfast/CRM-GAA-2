@@ -73,10 +73,23 @@ class Form extends Component
                 Rule::unique('roles', 'role')->ignore($this->roles ? $this->roles->id : null),
             ],
             'description' => 'nullable|string|max:255',
-            'permissionGroupId' => ['required', 'integer', 'exists:permission_groups,id'],
+            'permissionGroupId' => ['nullable', 'integer', 'exists:permission_groups,id'],
+            'permissionIds' => ['array'],
+            'permissionIds.*' => ['integer'],
         ];
 
         $data = $this->validate($rules);
+
+        // Sin grupo, los apartados marcados en el árbol son los accesos propios del rol (al menos uno).
+        $markedIds = collect($this->permissionIds)->filter(fn ($id) => is_numeric($id))->map(fn ($id) => (int) $id)->all();
+        if (empty($data['permissionGroupId'])
+            && ($markedIds === [] || ! \App\Models\AccessPermission::query()->active()->whereKey($markedIds)->exists())) {
+            $message = 'Marca al menos un apartado o elige un grupo de permisos.';
+            $this->addError('permissionIds', $message);
+            $this->dispatch('notify', message: $message, type: 'error');
+
+            return;
+        }
 
         try {
             DB::transaction(function () use ($data, $permissions): void {
@@ -94,13 +107,19 @@ class Form extends Component
                     throw new \RuntimeException('Modo inválido o rol no encontrado.');
                 }
 
-                $permissions->syncRolePermissionGroup($savedRole, (int) $data['permissionGroupId']);
+                if (! empty($data['permissionGroupId'])) {
+                    $permissions->syncRolePermissionGroup($savedRole, (int) $data['permissionGroupId']);
+                } else {
+                    $permissions->syncRoleAccess($savedRole, Role::PROFILE_CUSTOM, $this->permissionIds);
+                }
             });
 
             $references = app(ReferenceDataCache::class);
             $references->forgetAdministration();
             $references->forgetOrganizationDashboard();
+            $references->forgetPermissionCatalog();
             session()->flash('success', 'Rol guardado exitosamente.');
+            $this->dispatch('notify', message: $this->mode === 'create' ? 'Rol agregado.' : 'Rol actualizado.', type: 'success');
 
             if ($this->embedded) {
                 $this->dispatch($this->returnToManager ? 'role-editor-saved' : 'role-form-saved');
@@ -112,8 +131,24 @@ class Form extends Component
         } catch (Throwable $e) {
             report($e);
             session()->flash('error', 'Ocurrió un error al guardar el rol. Inténtalo nuevamente.');
+            $this->dispatch('notify', message: 'Ocurrió un error al guardar el rol. Inténtalo nuevamente.', type: 'error');
 
             return;
+        }
+    }
+
+    /** Los errores de validación también salen como aviso arriba (nunca fallan en silencio). */
+    public function validate($rules = null, $messages = [], $attributes = [])
+    {
+        try {
+            return parent::validate($rules, $messages, $attributes);
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $message = (string) collect($exception->errors())->flatten()->first();
+            if ($message !== '') {
+                $this->dispatch('notify', message: $message, type: 'error');
+            }
+
+            throw $exception;
         }
     }
 
