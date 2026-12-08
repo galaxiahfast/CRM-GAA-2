@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Administracion;
 
+use App\Livewire\Concerns\ConfirmsImpact;
 use App\Models\Customer;
 use App\Models\AccessPermission;
 use App\Models\JobPosition;
@@ -30,6 +31,7 @@ use Livewire\WithFileUploads;
 
 class PanelAdministracion extends Component
 {
+    use ConfirmsImpact;
     use WithFileUploads;
 
     /** Foto y portada que el administrador sube a la ficha de otra persona (se aplican al guardar). */
@@ -668,6 +670,19 @@ class PanelAdministracion extends Component
             return;
         }
 
+        // Seguro: si alguien tiene este puesto, se avisa a quién se le quita antes de borrarlo.
+        $affected = $this->peopleUsingCatalog('job_position_id', $positionId);
+        if ($affected !== [] && $this->askImpact(
+            'deleteJobPosition',
+            $this->peopleLabel(count($affected)).' '.(count($affected) === 1 ? 'quedará' : 'quedarán').' sin puesto',
+            'Al eliminar «'.$position->name.'», '.(count($affected) === 1 ? 'esta persona se queda' : 'estas personas se quedan').' sin puesto en el organigrama hasta que les asignes otro. No se puede deshacer.',
+            $affected,
+            'Sí, eliminar',
+            true,
+        )) {
+            return;
+        }
+
         DB::transaction(function () use ($positionId): void {
             UserOrganizationalProfile::where('job_position_id', $positionId)->update(['job_position_id' => null]);
             UserHierarchyRelation::where('job_position_id', $positionId)->update(['job_position_id' => null]);
@@ -816,6 +831,19 @@ class PanelAdministracion extends Component
         if (DB::table('time_entries')->where('physical_area_id_snapshot', $areaId)->exists()) {
             $this->addError('selectedPhysicalAreaManagementId', 'No se puede eliminar esta área porque forma parte del historial de horas.');
 
+            return;
+        }
+
+        // Seguro: si alguien trabaja en esta área, se avisa a quién se le quita antes de borrarla.
+        $affected = $this->peopleUsingCatalog('physical_area_id', $areaId);
+        if ($affected !== [] && $this->askImpact(
+            'deletePhysicalArea',
+            $this->peopleLabel(count($affected)).' '.(count($affected) === 1 ? 'quedará' : 'quedarán').' sin área',
+            'Al eliminar «'.$area->name.'», '.(count($affected) === 1 ? 'esta persona se queda' : 'estas personas se quedan').' sin área en el organigrama hasta que les asignes otra. No se puede deshacer.',
+            $affected,
+            'Sí, eliminar',
+            true,
+        )) {
             return;
         }
 
@@ -1734,6 +1762,21 @@ class PanelAdministracion extends Component
         $this->closeUserDetails();
         $this->refreshChartAfterChange($chartService);
         $this->notify('Usuario eliminado.'.($this->teamMovedMessage($result) ?: ''));
+    }
+
+    /** Nombres de quienes tienen el puesto o el área en su perfil (para el seguro antes de borrar). */
+    private function peopleUsingCatalog(string $column, int $id): array
+    {
+        $userIds = UserOrganizationalProfile::query()->where($column, $id)->pluck('user_id')
+            ->merge(UserHierarchyRelation::query()->where($column, $id)->pluck('subordinate_id'))
+            ->filter()->unique()->values()->all();
+
+        if ($userIds === []) {
+            return [];
+        }
+
+        return User::query()->whereKey($userIds)->orderBy('name')->orderBy('last_name')->get(['name', 'last_name'])
+            ->map(fn (User $user): string => trim($user->name.' '.$user->last_name))->all();
     }
 
     private function canManageOrganization(): bool

@@ -170,5 +170,32 @@
     [data-administration-modal] .adm-note-card { display: flex; min-width: 0; flex-direction: column; gap: 20px; padding: 20px; border: 1px solid var(--adm-line); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text); }
     [data-administration-modal] .adm-note.is-danger .adm-note-card { border-color: #fecaca; }
     [data-administration-modal] .adm-sheet :is(.adm-note, .adm-note-card) > *:not(#_):not(#_):not(#_) { margin: 0 !important; }
+    /* Seguro antes de aplicar cambios que tocan a varias personas */
+    @keyframes impactFade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes impactRise { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+    [data-administration-modal] .impact-confirm { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; background: color-mix(in srgb, var(--panel-surface, #fff) 78%, transparent); backdrop-filter: blur(3px); animation: impactFade .18s ease-out; font-size: 15px; }
+    [data-administration-modal] .impact-confirm-card { display: flex; width: 100%; max-width: 500px; min-width: 0; flex-direction: column; gap: 20px; padding: 20px; border: 1px solid var(--adm-line, #e4e4e7); border-radius: 18px; background: var(--panel-surface, #fff); color: var(--panel-text, #000); box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .35); animation: impactRise .22s cubic-bezier(.2, .8, .2, 1); }
+    [data-administration-modal] .impact-confirm-card > *:not(#_):not(#_) { margin: 0; }
+    [data-administration-modal] .impact-confirm-icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 14px; background: #eef2f8; color: #1A3A6B; }
+    [data-administration-modal] .impact-confirm-icon svg { width: 22px; height: 22px; }
+    [data-administration-modal] .impact-confirm-card.is-danger .impact-confirm-icon { background: #fef2f2; color: #b91c1c; }
+    [data-administration-modal] .impact-confirm-title:not(#_):not(#_):not(#_) { font-weight: 600 !important; }
+    [data-administration-modal] .impact-confirm [data-impact-review]:is(:hover, :focus, :focus-visible):not(#_):not(#_) { border-color: var(--adm-line, #e4e4e7) !important; background: color-mix(in srgb, var(--panel-text, #000) 6%, var(--panel-surface, #fff)) !important; outline: none !important; box-shadow: none !important; }
+    [data-administration-modal] .impact-confirm [data-impact-review]:not(#_):not(#_) { border: 1px solid var(--adm-line, #e4e4e7) !important; }
+    [data-administration-modal] .impact-confirm-text { color: var(--adm-muted, #71717a); }
+    [data-administration-modal] .impact-confirm-list { display: flex; flex-direction: column; gap: 20px; margin: 0; padding: 20px; list-style: none; border: 1px solid var(--adm-line, #e4e4e7); border-radius: 18px; background: color-mix(in srgb, var(--panel-text, #000) 3%, var(--panel-surface, #fff)); }
+    [data-administration-modal] .impact-confirm-list > li { min-width: 0; margin: 0; white-space: nowrap; text-overflow: ellipsis; }
+    [data-administration-modal] .impact-confirm-more { color: var(--adm-muted, #71717a); }
+    [data-administration-modal] .impact-confirm-actions { display: flex; justify-content: flex-end; gap: 15px; }
+    [data-administration-modal] .impact-confirm-btn:not(#_) { display: inline-flex; height: 50px; min-width: 112px; align-items: center; justify-content: center; padding: 0 20px; border-radius: 18px; font-size: 15px; transition: background-color .15s ease, opacity .15s ease; }
+    [data-administration-modal] .impact-confirm-go.is-danger { border: 1px solid #dc2626; background: #dc2626; color: #fff; }
+    [data-administration-modal] .impact-confirm-go.is-danger:hover { background: #b91c1c; }
+    [data-administration-modal] .impact-confirm-btn:disabled { cursor: wait; opacity: .6; }
+    html.module-dark-theme [data-administration-modal] .impact-confirm-icon { background: rgba(255, 255, 255, .08); color: #fff; }
+    html.module-dark-theme [data-administration-modal] .impact-confirm-card.is-danger .impact-confirm-icon { background: rgba(127, 29, 29, .35); color: #fecaca; }
+    @media (max-width: 520px) { [data-administration-modal] .impact-confirm-btn:not(#_) { flex: 1 1 0; min-width: 0; } }
+    @supports (text-box: trim-both cap alphabetic) {
+        [data-administration-modal] :is(.impact-confirm-title, .impact-confirm-text, .impact-confirm-list > li):not(#_):not(#_) { line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; overflow: clip; overflow-clip-margin: 6px; }
+    }
 </style>
 @endonce

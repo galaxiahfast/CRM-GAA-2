@@ -1846,6 +1846,7 @@
                     @endif
                 @endif
             </x-slot>
+            <x-slot name="overlay"><x-admin-impact-confirm :prompt="$impactPrompt" /></x-slot>
         </x-administration-form-modal>
     @endif
 
@@ -1975,6 +1976,7 @@
                     @endif
                 @endif
             </x-slot>
+            <x-slot name="overlay"><x-admin-impact-confirm :prompt="$impactPrompt" /></x-slot>
         </x-administration-form-modal>
     @endif
 

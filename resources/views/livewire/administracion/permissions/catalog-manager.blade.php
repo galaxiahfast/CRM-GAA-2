@@ -84,6 +84,7 @@
                     </div>
                 </x-slot>
                 <x-slot name="actions"><button type="button" wire:click="closeModal" class="admin-btn admin-btn-secondary inline-flex min-w-28 items-center justify-center rounded-xl px-[20px] py-[15px] text-[15px]">Cancelar</button><button type="submit" wire:loading.attr="disabled" wire:target="save" class="inline-flex min-w-28 items-center justify-center rounded-xl px-[20px] py-[15px] text-[15px] disabled:opacity-50 {{ $activeTab === 'eliminar' ? 'border border-red-600 bg-red-600/10 text-red-600' : 'admin-btn admin-btn-primary' }}" @disabled($fieldsDisabled || ($activeTab === 'eliminar' && ($selectedGroup?->is_system || ($selectedGroup?->roles_count ?? 0) > 0)))>{{ $activeTab === 'eliminar' ? 'Eliminar' : ($activeTab === 'editar' ? 'Actualizar' : 'Guardar') }}</button></x-slot>
+                <x-slot name="overlay"><x-admin-impact-confirm :prompt="$impactPrompt" /></x-slot>
             </x-administration-form-modal>
         </div>
         @endteleport

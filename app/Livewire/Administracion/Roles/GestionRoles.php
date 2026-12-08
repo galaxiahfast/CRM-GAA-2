@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Administracion\Roles;
 
+use App\Livewire\Concerns\ConfirmsImpact;
 use App\Models\PermissionGroup;
 use App\Models\Role;
 use App\Models\User;
@@ -16,6 +17,8 @@ use Throwable;
 
 class GestionRoles extends Component
 {
+    use ConfirmsImpact;
+
     public $roles = null;
 
     public $search = '';
@@ -240,6 +243,22 @@ class GestionRoles extends Component
             return;
         }
 
+        // Seguro: si el rol ya tiene personas, se muestra qué accesos cambian antes de aplicarlos a todas.
+        $newPermissionIds = ! empty($data['permissionGroupId'])
+            ? DB::table('permission_group_access_permission')->where('permission_group_id', (int) $data['permissionGroupId'])->pluck('access_permission_id')->all()
+            : $this->permissionIds;
+        $people = $role->users()->count();
+        $changes = $this->describePermissionChanges($role->accessPermissions()->pluck('access_permissions.id')->all(), $newPermissionIds);
+        if ($people > 0 && $changes !== [] && $this->askImpact(
+            'saveEditedRole',
+            'Este cambio afecta a '.$this->peopleLabel($people),
+            ($people === 1 ? 'La persona' : 'Las '.$people.' personas').' con el rol «'.$role->role.'» tendrán estos accesos al guardar. Quien tenga ajustes personales los conserva.',
+            $changes,
+            $people === 1 ? 'Sí, aplicar' : 'Sí, aplicar a todos',
+        )) {
+            return;
+        }
+
         try {
             DB::transaction(function () use ($role, $data, $permissions): void {
                 $role->update([
@@ -325,6 +344,24 @@ class GestionRoles extends Component
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $data['selectedUserIds'])));
+        $destinationName = (string) Role::query()->whereKey($data['destinationRoleId'])->value('role');
+        $movingNames = User::query()->whereKey($ids)->where('role_id', $data['editingRoleId'])->orderBy('name')->orderBy('last_name')
+            ->get(['name', 'last_name'])->map(fn ($user) => trim($user->name.' '.$user->last_name))->all();
+        if ($movingNames === []) {
+            $this->failRoleSave('selectedUserIds', 'Las personas elegidas ya no están en este rol. Revisa la lista.');
+
+            return;
+        }
+        if ($this->askImpact(
+            'moveSelectedUsers',
+            'Mover '.$this->peopleLabel(count($movingNames)).' a «'.$destinationName.'»',
+            'Dejarán su rol actual y tendrán los accesos de «'.$destinationName.'» desde su próxima acción en el sistema.',
+            $movingNames,
+            'Sí, mover',
+        )) {
+            return;
+        }
+
         DB::transaction(function () use ($data, $ids): void {
             User::query()->whereKey($ids)->where('role_id', $data['editingRoleId'])
                 ->update(['role_id' => $data['destinationRoleId']]);
@@ -332,7 +369,6 @@ class GestionRoles extends Component
         $this->selectedUserIds = [];
         $this->loadRoles();
         $this->selectRole((int) $data['editingRoleId']);
-        $destinationName = (string) Role::query()->whereKey($data['destinationRoleId'])->value('role');
         $this->dispatch('notify', message: (count($ids) === 1 ? 'Se movió 1 persona' : 'Se movieron '.count($ids).' personas').' a «'.$destinationName.'».', type: 'success');
     }
 

@@ -184,4 +184,6 @@
                 class="admin-btn admin-btn-primary inline-flex min-w-28 items-center justify-center rounded-xl px-[20px] py-[15px] text-[15px] disabled:cursor-not-allowed disabled:opacity-50">Guardar cambios</button>
         @endif
     </x-slot>
+
+    <x-slot name="overlay"><x-admin-impact-confirm :prompt="$impactPrompt" /></x-slot>
 </x-administration-panel-modal>

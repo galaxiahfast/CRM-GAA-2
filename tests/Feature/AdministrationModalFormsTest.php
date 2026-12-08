@@ -192,7 +192,7 @@ class AdministrationModalFormsTest extends TestCase
             ->assertSee('Eliminar')
             ->assertSeeHtml('data-administration-modal="job-position-form"')
             ->assertSeeHtml('@pointerdown="pressedOnBackdrop = ($event.target === $el)"')
-            ->assertSeeHtml('@keydown.escape.window="visible = false; $wire.closeJobPositionModal()"')
+            ->assertSeeHtml('return; visible = false; $wire.closeJobPositionModal()"')
             ->set('newJobPositionName', '  Auditor   de Calidad  ')
             ->set('newJobPositionPaymentType', JobPosition::PAYMENT_HOURLY)
             ->call('saveJobPosition')
@@ -211,7 +211,7 @@ class AdministrationModalFormsTest extends TestCase
             ->assertSet('showJobPositionModal', false)
             ->assertSeeHtml('data-administration-modal="physical-area-form"')
             ->assertSeeHtml('@pointerdown="pressedOnBackdrop = ($event.target === $el)"')
-            ->assertSeeHtml('@keydown.escape.window="visible = false; $wire.closePhysicalAreaModal()"')
+            ->assertSeeHtml('return; visible = false; $wire.closePhysicalAreaModal()"')
             ->set('newPhysicalAreaName', '  Control   Interno  ')
             ->call('savePhysicalArea')
             ->assertHasNoErrors()
@@ -377,7 +377,17 @@ class AdministrationModalFormsTest extends TestCase
             ->set('selectedJobPositionId', $position->id)
             ->set('deleteJobPositionConfirmation', 'Analista de Operaciones')
             ->call('deleteJobPosition')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            // Seguro: alguien tiene ese puesto, así que primero se pide confirmar a quién afecta.
+            ->assertSet('impactPrompt.action', 'deleteJobPosition')
+            ->assertSet('impactPrompt.items', [trim($collaborator->name.' '.$collaborator->last_name)]);
+
+        $this->assertDatabaseHas('job_positions', ['id' => $position->id]);
+
+        $component
+            ->call('confirmImpact')
+            ->assertHasNoErrors()
+            ->assertSet('impactPrompt', null);
 
         $this->assertDatabaseMissing('job_positions', ['id' => $position->id]);
         $this->assertDatabaseHas('user_organizational_profiles', [
@@ -397,7 +407,15 @@ class AdministrationModalFormsTest extends TestCase
             ->set('selectedPhysicalAreaManagementId', $area->id)
             ->set('deletePhysicalAreaConfirmation', 'Control Operativo')
             ->call('deletePhysicalArea')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSet('impactPrompt.action', 'deletePhysicalArea');
+
+        $this->assertDatabaseHas('physical_areas', ['id' => $area->id]);
+
+        $component
+            ->call('confirmImpact')
+            ->assertHasNoErrors()
+            ->assertSet('impactPrompt', null);
 
         $this->assertDatabaseMissing('physical_areas', ['id' => $area->id]);
         $this->assertDatabaseHas('user_organizational_profiles', [
@@ -632,6 +650,8 @@ class AdministrationModalFormsTest extends TestCase
             ->set('selectedUserIds', [$member->id])
             ->set('destinationRoleId', $destination->id)
             ->call('moveSelectedUsers')
+            ->assertSet('impactPrompt.action', 'moveSelectedUsers')
+            ->call('confirmImpact')
             ->assertHasNoErrors()
             ->assertSee('Sin usuarios asignados.')
             ->set('deleteConfirmationName', 'Temporal')

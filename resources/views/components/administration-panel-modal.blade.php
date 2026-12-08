@@ -14,7 +14,7 @@
     @pointerdown="pressedOnBackdrop = ($event.target === $el)"
     @click.self="if (pressedOnBackdrop) { visible = false; $wire.{{ $cancelAction }}() } pressedOnBackdrop = false"
     @click.capture="const button = $event.target.closest('button'); if (button?.getAttribute('wire:click') === @js($cancelAction)) visible = false"
-    @keydown.escape.window="visible = false; $wire.{{ $cancelAction }}()"
+    @keydown.escape.window="if (document.querySelector('[data-impact-confirm]')) return; visible = false; $wire.{{ $cancelAction }}()"
     @wheel.self.prevent
     @touchmove.self.prevent
     class="fixed inset-0 z-[200001] flex items-center justify-center bg-black/45 p-[20px] backdrop-blur-sm"
@@ -89,5 +89,8 @@
                 {{ $actions }}
             </footer>
         @endif
+
+        {{-- Seguro para cambios que tocan a varias personas --}}
+        {{ $overlay ?? '' }}
     </div>
 </div>

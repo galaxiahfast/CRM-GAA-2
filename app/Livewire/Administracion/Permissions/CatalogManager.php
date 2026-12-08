@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Administracion\Permissions;
 
+use App\Livewire\Concerns\ConfirmsImpact;
 use App\Models\PermissionGroup;
+use App\Models\User;
 use App\Services\Authorization\PermissionAccessService;
 use App\Services\ReferenceDataCache;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +15,8 @@ use Livewire\Component;
 
 class CatalogManager extends Component
 {
+    use ConfirmsImpact;
+
     public bool $cardActions = false;
 
     public bool $autoOpen = false;
@@ -160,6 +164,27 @@ class CatalogManager extends Component
             'permissionIds.*' => ['integer', Rule::exists('access_permissions', 'id')->where('is_active', true)],
             'selectedGroupId' => [Rule::requiredIf($this->activeTab === 'editar'), 'nullable', 'integer', 'exists:permission_groups,id'],
         ]);
+
+        // Seguro: el grupo se copia a todos sus roles, así que antes se muestra a quién le cambian los accesos.
+        if ($this->activeTab === 'editar') {
+            $group = PermissionGroup::query()->with(['roles:id,role,permission_group_id', 'permissions:id'])->findOrFail((int) $data['selectedGroupId']);
+            $changes = $this->describePermissionChanges($group->permissions->pluck('id')->all(), $data['permissionIds']);
+            $roleIds = $group->roles->pluck('id')->all();
+            $people = $roleIds === [] ? 0 : User::query()->whereIn('role_id', $roleIds)->count();
+            if ($people > 0 && $changes !== []) {
+                $roleNames = $group->roles->pluck('role')->sort()->values();
+                $rolesText = $roleNames->count() === 1 ? 'el rol «'.$roleNames->first().'»' : 'los roles '.$roleNames->map(fn ($name) => '«'.$name.'»')->join(', ', ' y ');
+                if ($this->askImpact(
+                    'save',
+                    'Este cambio afecta a '.$this->peopleLabel($people),
+                    'El grupo «'.$group->name.'» se usa en '.$rolesText.'. Todas sus personas tendrán estos accesos al guardar; quien tenga ajustes personales los conserva.',
+                    $changes,
+                    'Sí, aplicar a todos',
+                )) {
+                    return;
+                }
+            }
+        }
 
         DB::transaction(function () use ($data): void {
             $group = $this->activeTab === 'editar'
