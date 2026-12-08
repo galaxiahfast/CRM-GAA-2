@@ -87,22 +87,42 @@
                         'meta' => (int) $otherRole->users_count.' usuarios',
                     ])->values();
                 @endphp
-                <section class="adm-block">
+                {{-- Buscar a una persona en las dos listas a la vez: así es fácil ver quién tiene este rol y moverla o asignarla. --}}
+                <section class="adm-block" x-data="{
+                        q: '',
+                        norm(value) { return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es'); },
+                        shows(text) { const term = this.norm(this.q).trim(); return term === '' || this.norm(text).includes(term); },
+                        matching(list) { return [...this.$root.querySelectorAll(`[data-role-list='${list}'] [data-search]`)].filter(el => this.shows(el.dataset.search)); },
+                        tally: { assigned: {{ $assignedUsers->count() }}, others: {{ $otherUsers->count() }} },
+                        recount() { this.$nextTick(() => { this.tally = { assigned: this.matching('assigned').length, others: this.matching('others').length }; }); },
+                        get allPicked() { const ids = this.matching('assigned').map(el => Number(el.dataset.id)); const picked = ($wire.selectedUserIds || []).map(Number); return ids.length > 0 && ids.every(id => picked.includes(id)); },
+                        pickAll() { const ids = this.matching('assigned').map(el => Number(el.dataset.id)); const picked = ($wire.selectedUserIds || []).map(Number); $wire.selectedUserIds = this.allPicked ? picked.filter(id => ! ids.includes(id)) : [...new Set([...picked, ...ids])]; }
+                    }" x-effect="q; recount()">
                     <div class="adm-head">
                         <h2 class="adm-title">Usuarios del rol</h2>
                         <span class="adm-muted">{{ $assignedUsers->count() }} {{ $assignedUsers->count() === 1 ? 'asignado' : 'asignados' }}</span>
                     </div>
+                    <div class="adm-field">
+                        <label for="role-people-search" class="sr-only">Buscar persona</label>
+                        <input id="role-people-search" type="search" x-model="q" autocomplete="off" placeholder="Buscar persona por nombre o correo..." class="adm-input">
+                    </div>
 
-                    <div class="adm-box">
-                        <p class="adm-box-title">Asignados <span>Elige a quién mover</span></p>
+                    <div class="adm-box" data-role-list="assigned">
+                        <p class="adm-box-title">Asignados
+                            @if ($assignedUsers->isNotEmpty())
+                                <button type="button" class="adm-link" @click="pickAll()" x-text="allPicked ? 'Quitar selección' : 'Elegir todos'">Elegir todos</button>
+                            @else
+                                <span>0</span>
+                            @endif
+                        </p>
                         @if ($assignedUsers->isEmpty())
                             <p class="adm-empty-line">Sin usuarios asignados.</p>
                         @else
-                            <div class="adm-list" x-data="backupOverlayScroll()">
+                            <div class="adm-list" x-data="backupOverlayScroll()" x-effect="q; $nextTick(() => update())">
                                 <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar adm-list-scroll">
                                     @foreach ($assignedUsers as $user)
                                         @php($userName = trim($user->name.' '.$user->last_name))
-                                        <div class="adm-item" wire:key="role-assigned-{{ $user->id }}">
+                                        <div class="adm-item" wire:key="role-assigned-{{ $user->id }}" data-id="{{ $user->id }}" data-search="{{ $userName }} {{ $user->email }}" x-show="shows($el.dataset.search)">
                                             <input id="role-assigned-{{ $user->id }}" type="checkbox" value="{{ $user->id }}" wire:model="selectedUserIds" class="adm-check">
                                             <label for="role-assigned-{{ $user->id }}" class="adm-item-text" title="{{ $userName }} · {{ $user->email }}">
                                                 <span class="adm-item-name adm-clip">{{ $userName }}</span>
@@ -110,6 +130,7 @@
                                             </label>
                                         </div>
                                     @endforeach
+                                    <p class="adm-empty-line" x-show="q && tally.assigned === 0" x-cloak>Nadie con este rol coincide con la búsqueda.</p>
                                 </div>
                                 <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                             </div>
@@ -125,23 +146,24 @@
                         @endif
                     </div>
 
-                    <div class="adm-box">
-                        <p class="adm-box-title">Sin este rol <span>{{ $otherUsers->count() }}</span></p>
+                    <div class="adm-box" data-role-list="others">
+                        <p class="adm-box-title">Sin este rol <span x-text="q ? tally.others + ' de {{ $otherUsers->count() }}' : '{{ $otherUsers->count() }}'">{{ $otherUsers->count() }}</span></p>
                         @if ($otherUsers->isEmpty())
                             <p class="adm-empty-line">Todos tienen este rol.</p>
                         @else
-                            <div class="adm-list" x-data="backupOverlayScroll()">
+                            <div class="adm-list" x-data="backupOverlayScroll()" x-effect="q; $nextTick(() => update())">
                                 <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar adm-list-scroll">
                                     @foreach ($otherUsers as $user)
                                         @php($userName = trim($user->name.' '.$user->last_name))
-                                        <div class="adm-item" wire:key="role-other-{{ $user->id }}">
+                                        <div class="adm-item" wire:key="role-other-{{ $user->id }}" data-id="{{ $user->id }}" data-search="{{ $userName }} {{ $user->email }} {{ $user->role?->role }}" x-show="shows($el.dataset.search)">
                                             <span class="adm-item-text" title="{{ $userName }} · {{ $user->email }}">
                                                 <span class="adm-item-name adm-clip">{{ $userName }}</span>
-                                                <span class="adm-item-desc adm-clip">{{ mb_strtolower((string) $user->email) }}</span>
+                                                <span class="adm-item-desc adm-clip">{{ $user->role?->role ? $user->role->role.' · ' : '' }}{{ mb_strtolower((string) $user->email) }}</span>
                                             </span>
                                             <button type="button" wire:click="assignUser({{ $user->id }})" wire:loading.attr="disabled" wire:target="assignUser({{ $user->id }})" class="adm-link focus:outline-none focus-visible:ring-1">Asignar</button>
                                         </div>
                                     @endforeach
+                                    <p class="adm-empty-line" x-show="q && tally.others === 0" x-cloak>Nadie más coincide con la búsqueda.</p>
                                 </div>
                                 <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                             </div>
