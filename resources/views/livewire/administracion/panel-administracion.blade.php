@@ -2152,33 +2152,42 @@
                                     <section x-show="formSection === 'data'" style="--admin-form-gap: 20px;">
                                         <h2 class="admin-section-title mb-[20px]">Perfil público</h2>
                                         <div class="grid grid-cols-1 gap-[20px] sm:grid-cols-2">
-                                            @foreach ([
-                                                ['model' => 'userPhoto', 'remove' => 'removeUserPhoto', 'label' => 'Foto · opcional', 'noun' => 'foto', 'current' => ($selectedUserDetails['has_photo'] ?? false) ? ($selectedUserDetails['photo'] ?? null) : null, 'file' => $userPhoto, 'removing' => $removeUserPhoto, 'help' => 'JPG o PNG de hasta 1 MB.', 'shape' => 'h-[80px] w-[80px] rounded-full'],
-                                                ['model' => 'userCover', 'remove' => 'removeUserCover', 'label' => 'Portada · opcional', 'noun' => 'portada', 'current' => $selectedUserDetails['cover'] ?? null, 'file' => $userCover, 'removing' => $removeUserCover, 'help' => 'JPG o PNG de hasta 3 MB.', 'shape' => 'h-[80px] w-full rounded-xl'],
-                                            ] as $image)
-                                                @php($preview = $image['file'] && $image['file']->isPreviewable() ? $image['file']->temporaryUrl() : ($image['removing'] ? null : $image['current']))
-                                                <div class="min-w-0 sm:col-span-2" wire:key="admin-{{ $image['model'] }}-{{ md5((string) $preview) }}" x-data="{ broken: false }">
-                                                    <span class="{{ $detailLabel }}">{{ $image['label'] }}</span>
-                                                    @if ($preview)
-                                                        <img src="{{ $preview }}" alt="Vista de la {{ $image['noun'] }}" x-on:error="broken = true" x-show="! broken" class="mt-[20px] border border-zinc-200 object-cover {{ $image['shape'] }}">
-                                                    @endif
-                                                    <div class="mt-[20px] flex flex-wrap gap-[15px]">
-                                                        <label class="{{ $detailSecondaryButton }} inline-flex cursor-pointer items-center justify-center">
-                                                            <span wire:loading.remove wire:target="{{ $image['model'] }}">{{ $preview ? 'Cambiar' : 'Subir' }} {{ $image['noun'] }}</span>
-                                                            <span wire:loading wire:target="{{ $image['model'] }}">Subiendo…</span>
-                                                            <input type="file" accept="image/png,image/jpeg" wire:model="{{ $image['model'] }}" x-on:change="$wire.set('{{ $image['remove'] }}', false, false)" class="sr-only">
-                                                        </label>
-                                                        @if ($preview)
-                                                            <button type="button" x-on:click="$wire.set('{{ $image['model'] }}', null, false); $wire.set('{{ $image['remove'] }}', true)" class="{{ $detailSecondaryButton }}">Quitar {{ $image['noun'] }}</button>
-                                                        @endif
-                                                    </div>
-                                                    <p class="org-help">{{ $image['removing'] && $image['current'] ? 'Se quitará al guardar.' : $image['help'] }}</p>
-                                                    @if ($preview)
-                                                        <p class="org-help" x-show="broken" x-cloak>No se encontró el archivo de la {{ $image['noun'] }}. Sube otra o quítala.</p>
-                                                    @endif
-                                                    <x-input-error :for="$image['model']" class="mt-[20px] text-[15px] leading-[20px]" />
-                                                </div>
+                                            @php($profileImages = [
+                                                ['model' => 'userPhoto', 'remove' => 'removeUserPhoto', 'label' => 'Foto · opcional', 'noun' => 'foto', 'current' => ($selectedUserDetails['has_photo'] ?? false) ? ($selectedUserDetails['photo'] ?? null) : null, 'file' => $userPhoto, 'removing' => $removeUserPhoto, 'shape' => 'h-[80px] w-[80px] rounded-full'],
+                                                ['model' => 'userCover', 'remove' => 'removeUserCover', 'label' => 'Portada · opcional', 'noun' => 'portada', 'current' => $selectedUserDetails['cover'] ?? null, 'file' => $userCover, 'removing' => $removeUserCover, 'shape' => 'h-[80px] w-full rounded-xl'],
+                                            ])
+                                            @foreach ($profileImages as $i => $image)
+                                                @php($profileImages[$i]['preview'] = $image['file'] && $image['file']->isPreviewable() ? $image['file']->temporaryUrl() : ($image['removing'] ? null : $image['current']))
                                             @endforeach
+                                            {{-- Foto y portada en columnas parejas; el aviso de cada imagen ocupa el hueco que deja la otra junto a «Quitar», así no queda espacio en blanco --}}
+                                            <div class="adm-img-grid min-w-0 sm:col-span-2" wire:key="admin-profile-images-{{ md5(collect($profileImages)->pluck('preview')->join('|')) }}" x-data="{ broken: { userPhoto: false, userCover: false } }">
+                                                @foreach ($profileImages as $i => $image)
+                                                    @php($col = $i + 1)
+                                                    @php($otherCol = 2 - $i)
+                                                    @php($preview = $image['preview'])
+                                                    @php($otherHasRemove = (bool) $profileImages[1 - $i]['preview'])
+                                                    @php($noteCol = ! $preview ? $col : ($otherHasRemove ? $col : $otherCol))
+                                                    @php($noteRow = ! $preview || ! $otherHasRemove ? 4 : 5)
+                                                    <span class="{{ $detailLabel }}" style="--c: {{ $col }}; --r: 1;">{{ $image['label'] }}</span>
+                                                    @if ($preview)
+                                                        <img src="{{ $preview }}" alt="Vista de la {{ $image['noun'] }}" x-on:error="broken.{{ $image['model'] }} = true" x-show="! broken.{{ $image['model'] }}" style="--c: {{ $col }}; --r: 2;" class="border border-zinc-200 object-cover {{ $image['shape'] }}">
+                                                    @endif
+                                                    <label class="{{ $detailSecondaryButton }} inline-flex w-full cursor-pointer items-center justify-center" style="--c: {{ $col }}; --r: 3;">
+                                                        <span wire:loading.remove wire:target="{{ $image['model'] }}">{{ $preview ? 'Cambiar' : 'Subir' }} {{ $image['noun'] }}</span>
+                                                        <span wire:loading wire:target="{{ $image['model'] }}">Subiendo…</span>
+                                                        <input type="file" accept="image/png,image/jpeg" wire:model="{{ $image['model'] }}" x-on:change="$wire.set('{{ $image['remove'] }}', false, false)" x-on:livewire-upload-error="$dispatch('notify', { message: 'No se pudo subir la {{ $image['noun'] }}. Intenta con otra imagen JPG o PNG.', type: 'error' })" class="sr-only">
+                                                    </label>
+                                                    @if ($preview)
+                                                        <button type="button" x-on:click="$wire.set('{{ $image['model'] }}', null, false); $wire.set('{{ $image['remove'] }}', true)" class="{{ $detailSecondaryButton }} w-full" style="--c: {{ $col }}; --r: 4;">Quitar {{ $image['noun'] }}</button>
+                                                        <p class="org-help adm-img-note" x-show="broken.{{ $image['model'] }}" x-cloak style="--c: {{ $noteCol }}; --r: {{ $noteRow }};">No se encontró el archivo de la {{ $image['noun'] }}. Sube otra o quítala.</p>
+                                                    @elseif ($image['removing'] && $image['current'])
+                                                        <p class="org-help adm-img-note" style="--c: {{ $col }}; --r: 4;">Se quitará al guardar.</p>
+                                                    @endif
+                                                    @error($image['model'])
+                                                        <p class="text-[15px] leading-[20px] text-red-600" style="--c: {{ $col }}; --r: 6;">{{ $message }}</p>
+                                                    @enderror
+                                                @endforeach
+                                            </div>
                                             <div class="min-w-0 sm:col-span-2">
                                                 <label for="edit-description" class="{{ $detailLabel }}">Descripción · opcional</label>
                                                 <textarea id="edit-description" rows="3" maxlength="500" class="{{ $detailInput }}" style="height: auto !important; min-height: 100px; padding-top: 15px !important; padding-bottom: 15px !important; line-height: 20px !important;" wire:model="userForm.profile_description"></textarea>
