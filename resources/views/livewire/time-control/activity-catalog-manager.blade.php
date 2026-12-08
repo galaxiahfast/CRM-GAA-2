@@ -359,6 +359,12 @@
                                         </div>
                                     @endif
                                 </div>
+                                <section class="rounded-xl border border-[#CAD7E7] p-5">
+                                    <h2 class="mb-[10px] text-[13px] font-bold uppercase leading-5 tracking-[.12em] text-[#1A3A6B]">Confirmar eliminación</h2>
+                                    <label for="activity-delete-confirmation" class="block text-[15px] font-medium text-gray-700">Escribe el nombre de la actividad para confirmar</label>
+                                    <input id="activity-delete-confirmation" type="text" wire:model.defer="deleteConfirmation" class="{{ $inputClasses }}" autocomplete="off" onpaste="return false" ondrop="return false" placeholder="{{ $selectedActivity ? 'Nombre exacto' : 'Selecciona primero una actividad' }}" @disabled(! $selectedActivity || $selectedActivity->isProtectedCatalogEntry())>
+                                    <x-input-error for="deleteConfirmation" class="mt-2 text-[15px]" />
+                                </section>
                             @endif
                         </div>
                     </x-slot>
@@ -380,6 +386,7 @@
                             <span wire:loading wire:target="save">Procesando...</span>
                         </button>
                     </x-slot>
+                    <x-slot name="overlay"><x-admin-impact-confirm :prompt="$impactPrompt" /></x-slot>
                 </x-administration-form-modal>
             </div>
         @endteleport

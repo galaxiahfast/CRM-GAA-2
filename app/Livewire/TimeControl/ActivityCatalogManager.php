@@ -2,6 +2,7 @@
 
 namespace App\Livewire\TimeControl;
 
+use App\Livewire\Concerns\ConfirmsImpact;
 use App\Models\SubService;
 use App\Services\Authorization\PermissionAccessService;
 use App\Services\ReferenceDataCache;
@@ -15,6 +16,8 @@ use Throwable;
 
 class ActivityCatalogManager extends Component
 {
+    use ConfirmsImpact;
+
     public bool $cardActions = false;
 
     public bool $showModal = false;
@@ -34,6 +37,9 @@ class ActivityCatalogManager extends Component
     public string $description = '';
 
     public ?string $notice = null;
+
+    /** Seguro: hay que escribir el nombre de la actividad para eliminarla. */
+    public string $deleteConfirmation = '';
 
     public function mount(bool $autoOpen = false, string $initialTab = 'crear', ?int $initialRecordId = null): void
     {
@@ -96,6 +102,7 @@ class ActivityCatalogManager extends Component
         $this->ensureCanManageActivities();
         $this->selectedActivityId = filled($activityId) ? (int) $activityId : null;
         $this->resetActivityFields();
+        $this->deleteConfirmation = '';
         $this->notice = null;
         $this->resetValidation();
 
@@ -202,6 +209,39 @@ class ActivityCatalogManager extends Component
             'selectedActivityId' => ['required', 'integer', 'exists:sub_services,id'],
         ]);
 
+        $activity = SubService::query()->findOrFail((int) $data['selectedActivityId']);
+        if (! $this->typedNameMatches($this->deleteConfirmation, (string) $activity->sub_service)) {
+            $this->rejectDeleteConfirmation(trim($this->deleteConfirmation) === ''
+                ? 'Escribe el nombre de la actividad para confirmar que quieres eliminarla.'
+                : 'El nombre escrito no coincide con la actividad elegida.');
+
+            return;
+        }
+
+        // Seguro: si hay clientes con esta actividad asignada, se muestra a quiénes se les quitará antes de borrarla.
+        $blockedEarly = $activity->isProtectedCatalogEntry()
+            || DB::table('time_entries')->where('sub_service_id', $activity->id)->exists()
+            || DB::table('customer_files')->where('sub_service_id', $activity->id)->exists();
+        if (! $blockedEarly) {
+            $customers = DB::table('customer_services')->join('customers', 'customers.id', '=', 'customer_services.customer_id')
+                ->where('customer_services.sub_service_id', $activity->id)
+                ->select('customers.id', 'customers.name', 'customers.last_name', 'customers.maternal_last_name')->distinct()
+                ->orderBy('customers.name')->get()
+                ->map(fn ($customer): string => trim((string) preg_replace('/\s+/u', ' ', $customer->name.' '.$customer->last_name.' '.$customer->maternal_last_name)))
+                ->all();
+            $count = count($customers);
+            if ($count > 0 && $this->askImpact(
+                'deleteActivity',
+                'Se quitará de '.($count === 1 ? '1 cliente' : $count.' clientes'),
+                'Al eliminar «'.$activity->sub_service.'», '.($count === 1 ? 'este cliente deja' : 'estos clientes dejan').' de tenerla asignada. No se puede deshacer.',
+                $customers,
+                'Sí, eliminar',
+                true,
+            )) {
+                return;
+            }
+        }
+
         try {
             $blockedMessage = DB::transaction(function () use ($data): ?string {
                 $activityId = (int) $data['selectedActivityId'];
@@ -303,8 +343,23 @@ class ActivityCatalogManager extends Component
     {
         $this->selectedActivityId = null;
         $this->notice = null;
+        $this->deleteConfirmation = '';
         $this->resetActivityFields();
         $this->resetValidation();
+    }
+
+    /** Compara el nombre escrito sin importar mayúsculas, acentos ni espacios de más. */
+    private function typedNameMatches(string $typed, string $expected): bool
+    {
+        $normalize = fn (string $value): string => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', Str::ascii($value))));
+
+        return $normalize($typed) !== '' && $normalize($typed) === $normalize($expected);
+    }
+
+    private function rejectDeleteConfirmation(string $message): void
+    {
+        $this->addError('deleteConfirmation', $message);
+        $this->dispatch('notify', message: $message, type: 'error');
     }
 
     private function resetActivityFields(): void

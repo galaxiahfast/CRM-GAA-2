@@ -87,6 +87,21 @@ class CatalogManagementModalTest extends TestCase
             ->call('setActiveTab', 'eliminar')
             ->set('selectedCustomerId', $customer->id)
             ->call('deleteCustomer')
+            ->assertHasErrors(['deleteConfirmation'])
+            ->assertDispatched('notify');
+
+        // Seguro: sin escribir el nombre no se elimina.
+        $this->assertNull($customer->fresh()->deleted_at);
+
+        $component
+            ->set('deleteConfirmation', 'nombre equivocado')
+            ->call('deleteCustomer')
+            ->assertHasErrors(['deleteConfirmation']);
+        $this->assertNull($customer->fresh()->deleted_at);
+
+        $component
+            ->set('deleteConfirmation', '  '.mb_strtolower(trim($customer->fresh()->name.' '.$customer->fresh()->last_name.' '.$customer->fresh()->maternal_last_name)).'  ')
+            ->call('deleteCustomer')
             ->assertHasNoErrors()
             ->assertDispatched('customer-catalog-updated');
 
@@ -146,8 +161,19 @@ class CatalogManagementModalTest extends TestCase
         $component
             ->call('setActiveTab', 'eliminar')
             ->set('selectedActivityId', $activity->id)
+            // Sin acentos ni mayúsculas también vale; el seguro pide confirmar porque un cliente la tiene asignada.
+            ->set('deleteConfirmation', 'revision fiscal mensual')
             ->call('deleteActivity')
             ->assertHasNoErrors()
+            ->assertSet('impactPrompt.action', 'deleteActivity')
+            ->assertSet('impactPrompt.items', ['Cliente de actividad']);
+
+        $this->assertDatabaseHas('sub_services', ['id' => $activity->id]);
+
+        $component
+            ->call('confirmImpact')
+            ->assertHasNoErrors()
+            ->assertSet('impactPrompt', null)
             ->assertDispatched('activity-catalog-updated');
 
         $this->assertDatabaseMissing('sub_services', ['id' => $activity->id]);
@@ -223,6 +249,7 @@ class CatalogManagementModalTest extends TestCase
         $component
             ->call('setActiveTab', 'eliminar')
             ->set('selectedActivityId', $activity->id)
+            ->set('deleteConfirmation', $activity->sub_service)
             ->call('deleteActivity')
             ->assertHasErrors(['selectedActivityId']);
 
@@ -253,6 +280,7 @@ class CatalogManagementModalTest extends TestCase
             ->test(ActivityCatalogManager::class)
             ->call('setActiveTab', 'eliminar')
             ->set('selectedActivityId', $activity->id)
+            ->set('deleteConfirmation', $activity->sub_service)
             ->call('deleteActivity')
             ->assertHasErrors(['selectedActivityId']);
 
@@ -280,6 +308,7 @@ class CatalogManagementModalTest extends TestCase
             ->test(ActivityCatalogManager::class)
             ->call('setActiveTab', 'eliminar')
             ->set('selectedActivityId', $activity->id)
+            ->set('deleteConfirmation', $activity->sub_service)
             ->call('deleteActivity')
             ->assertHasErrors(['selectedActivityId']);
 

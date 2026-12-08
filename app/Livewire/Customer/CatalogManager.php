@@ -49,6 +49,9 @@ class CatalogManager extends Component
 
     public ?string $notice = null;
 
+    /** Seguro: hay que escribir el nombre del cliente para eliminarlo. */
+    public string $deleteConfirmation = '';
+
     public function mount(bool $autoOpen = false, string $initialTab = 'crear', ?int $initialRecordId = null): void
     {
         $this->ensureCanManageCustomers();
@@ -110,6 +113,7 @@ class CatalogManager extends Component
         $this->ensureCanManageCustomers();
         $this->selectedCustomerId = filled($customerId) ? (int) $customerId : null;
         $this->resetCustomerFields();
+        $this->deleteConfirmation = '';
         $this->notice = null;
         $this->resetValidation();
 
@@ -221,6 +225,16 @@ class CatalogManager extends Component
         $data = $this->validate([
             'selectedCustomerId' => $this->activeCustomerRule(),
         ]);
+
+        $customer = Customer::query()->whereNull('deleted_at')->findOrFail((int) $data['selectedCustomerId']);
+        $expected = trim($customer->name.' '.$customer->last_name.' '.$customer->maternal_last_name);
+        if (! $this->typedNameMatches($this->deleteConfirmation, $expected)) {
+            $this->rejectDeleteConfirmation(trim($this->deleteConfirmation) === ''
+                ? 'Escribe el nombre del cliente para confirmar que quieres eliminarlo.'
+                : 'El nombre escrito no coincide con el cliente elegido.');
+
+            return;
+        }
 
         try {
             DB::transaction(function () use ($data): void {
@@ -356,6 +370,7 @@ class CatalogManager extends Component
         $this->selectedCustomerId = null;
         $this->principalAccountantId = null;
         $this->notice = null;
+        $this->deleteConfirmation = '';
         $this->resetCustomerFields();
         $this->resetValidation();
     }
@@ -371,6 +386,20 @@ class CatalogManager extends Component
         $this->phone = '';
         $this->address = '';
         $this->observation = '';
+    }
+
+    /** Compara el nombre escrito sin importar mayúsculas, acentos ni espacios de más. */
+    private function typedNameMatches(string $typed, string $expected): bool
+    {
+        $normalize = fn (string $value): string => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', \Illuminate\Support\Str::ascii($value))));
+
+        return $normalize($typed) !== '' && $normalize($typed) === $normalize($expected);
+    }
+
+    private function rejectDeleteConfirmation(string $message): void
+    {
+        $this->addError('deleteConfirmation', $message);
+        $this->dispatch('notify', message: $message, type: 'error');
     }
 
     private function nullIfEmpty(?string $value): ?string

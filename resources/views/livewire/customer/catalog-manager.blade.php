@@ -292,6 +292,12 @@
                                         </div>
                                     @endif
                                 </div>
+                                <section class="rounded-xl border border-[#CAD7E7] p-5">
+                                    <h2 class="mb-[10px] text-[13px] font-bold uppercase leading-5 tracking-[.12em] text-[#1A3A6B]">Confirmar eliminación</h2>
+                                    <label for="customer-delete-confirmation" class="block text-[15px] font-medium text-gray-700">Escribe el nombre del cliente para confirmar</label>
+                                    <input id="customer-delete-confirmation" type="text" wire:model.defer="deleteConfirmation" class="{{ $inputClasses }}" autocomplete="off" onpaste="return false" ondrop="return false" placeholder="{{ $selectedCustomer ? 'Nombre exacto' : 'Selecciona primero un cliente' }}" @disabled(! $selectedCustomer)>
+                                    <x-input-error for="deleteConfirmation" class="mt-2 text-[15px]" />
+                                </section>
                             @endif
                         </div>
                     </x-slot>
