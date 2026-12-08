@@ -132,6 +132,8 @@
         [data-dashboard] .dash-ccard-visual { position: relative; display: flex; justify-content: center; padding: 30px 0 20px; }
         [data-dashboard] .dash-ccard-visual .percentage-text { font-size: 15px; font-weight: 600; }
         [data-dashboard] .dash-ccard-visual .radial-progress svg { width: 90px !important; height: 90px !important; }
+        /* Aro delgado, igual que en Administración */
+        [data-dashboard] .dash-ccard-visual .radial-progress circle { stroke-width: 5px; }
         [data-dashboard] .dash-ccard-visual > div { max-width: 100%; }
         [data-dashboard] .dash-ccard-service { display: block; max-width: 100%; font-size: 15px; line-height: 1; color: var(--dash-muted); }
         /* Flechas y menú: el dibujo toca el borde del relleno (20px) y el área para pulsar se extiende 10px hacia afuera */
@@ -139,7 +141,7 @@
         [data-dashboard] .dash-ccard-arrow.is-prev { left: -10px; }
         [data-dashboard] .dash-ccard-arrow.is-next { right: -10px; }
         /* Aro en 0%: un brillo suave recorre la vuelta para que no se vea apagado */
-        [data-dashboard] .dash-ccard-visual .radial-progress.is-zero::after { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: conic-gradient(from 0deg, transparent 0 70%, rgba(0, 0, 0, .14) 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7.2px), #000 calc(100% - 7.2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 7.2px), #000 calc(100% - 7.2px)); animation: dash-ring-sweep 2.8s linear infinite; pointer-events: none; }
+        [data-dashboard] .dash-ccard-visual .radial-progress.is-zero::after { content: ''; position: absolute; inset: 1.35px; border-radius: 9999px; background: conic-gradient(from 0deg, transparent 0 70%, rgba(0, 0, 0, .14) 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4.5px), #000 calc(100% - 4.5px)); animation: dash-ring-sweep 2.8s linear infinite; pointer-events: none; }
         html.module-dark-theme [data-dashboard] .dash-ccard-visual .radial-progress.is-zero::after { background: conic-gradient(from 0deg, transparent 0 70%, rgba(255, 255, 255, .22) 100%); }
         [data-dashboard] .dash-ccard-visual .radial-progress.is-zero .percentage-text { animation: dash-zero-breathe 2.8s ease-in-out infinite; }
         @keyframes dash-ring-sweep { to { rotate: 360deg; } }
