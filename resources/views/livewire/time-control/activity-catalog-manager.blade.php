@@ -152,7 +152,7 @@
 
                                         <button
                                             type="button"
-                                            class="absolute right-0 top-0 flex h-11 w-12 items-center justify-center text-gray-500 hover:text-[#1A3A6B] focus:outline-none focus:ring-0"
+                                            class="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-gray-500 hover:text-[#1A3A6B] focus:outline-none focus:ring-0"
                                             @click="open ? closeList() : openList()"
                                             @disabled($lockedRecordId !== null)
                                             aria-label="Mostrar todas las actividades"
@@ -291,7 +291,7 @@
 
                                                 <button
                                                     type="button"
-                                                    class="absolute right-0 top-0 flex h-11 w-12 items-center justify-center text-gray-500 hover:text-[#1A3A6B] focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:text-gray-400"
+                                                    class="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-gray-500 hover:text-[#1A3A6B] focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:text-gray-400"
                                                     x-bind:disabled="disabled"
                                                     @click="open ? closeList() : openList()"
                                                     aria-label="Mostrar todas las categorías"
@@ -335,7 +335,7 @@
                                             </div>
                                             <x-input-error for="serviceId" class="mt-2 text-[15px]" />
                                             @if ($activeTab === 'editar' && $selectedActivity?->isProtectedCatalogEntry())
-                                                <p class="mt-2 text-[15px] text-blue-800">La categoría se conserva porque esta actividad participa en procesos base del sistema.</p>
+                                                <p class="mt-[20px] text-[15px] text-zinc-500">La categoría se conserva porque esta actividad participa en procesos base del sistema.</p>
                                             @endif
                                         </div>
 
@@ -349,13 +349,13 @@
                             @endif
 
                             @if ($activeTab === 'eliminar')
-                                <div class="rounded-xl border border-red-200 bg-red-50 p-5 text-[15px] text-red-800">
-                                    <p class="font-semibold">Eliminación protegida</p>
-                                    <p class="mt-2">La actividad solo se eliminará si no es una actividad base y no tiene registros históricos de tiempo ni archivos de clientes asociados.</p>
+                                <div class="adm-note is-danger">
+                                    <p class="adm-note-title">Eliminación protegida</p>
+                                    <p>La actividad solo se eliminará si no es una actividad base y no tiene registros históricos de tiempo ni archivos de clientes asociados.</p>
                                     @if ($selectedActivity)
-                                        <div class="mt-4 rounded-lg border border-red-200 bg-white p-4 text-gray-700">
-                                            <p class="font-medium text-gray-900">{{ $selectedActivity->sub_service }}</p>
-                                            <p class="mt-1">Categoría: {{ $selectedActivity->service?->service ?? 'Sin categoría' }}</p>
+                                        <div class="adm-note-card">
+                                            <p>{{ $selectedActivity->sub_service }}</p>
+                                            <p>Categoría: {{ $selectedActivity->service?->service ?? 'Sin categoría' }}</p>
                                         </div>
                                     @endif
                                 </div>

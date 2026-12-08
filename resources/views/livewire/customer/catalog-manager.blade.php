@@ -96,7 +96,7 @@
                                         Cliente
                                     </label>
                                     <div
-                                        class="relative mt-2"
+                                        class="relative mt-[20px]"
                                         x-data="{
                                             open: false,
                                             query: '',
@@ -271,26 +271,24 @@
                                         <x-input-error for="principalAccountantId" class="mt-2 text-[15px]" />
 
                                         @if ($availableAccountants->isEmpty())
-                                            <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[15px] text-amber-800">
-                                                Primero debe existir al menos un usuario con rol Contador o Coordinador.
-                                            </p>
+                                            <div class="adm-note is-danger mt-[20px]"><p>Primero debe existir al menos un usuario con rol Contador o Coordinador.</p></div>
                                         @endif
                                     </section>
                                 @elseif ($selectedCustomerId)
-                                    <section class="rounded-xl border border-blue-100 bg-blue-50 p-5 text-[15px] text-blue-900">
+                                    <div class="adm-note">
                                         <p>Las asignaciones, servicios y documentos existentes se conservarán sin cambios.</p>
-                                    </section>
+                                    </div>
                                 @endif
                             @endif
 
                             @if ($activeTab === 'eliminar')
-                                <div class="rounded-xl border border-red-200 bg-red-50 p-5 text-[15px] text-red-800">
-                                    <p class="font-semibold">Eliminación segura</p>
-                                    <p class="mt-2">El cliente dejará de aparecer en listados y selectores, pero sus documentos, asignaciones e historial de horas permanecerán intactos.</p>
+                                <div class="adm-note is-danger">
+                                    <p class="adm-note-title">Eliminación segura</p>
+                                    <p>El cliente dejará de aparecer en listados y selectores, pero sus documentos, asignaciones e historial de horas permanecerán intactos.</p>
                                     @if ($selectedCustomer)
-                                        <div class="mt-4 rounded-lg border border-red-200 bg-white p-4 text-gray-700">
-                                            <p class="font-medium text-gray-900">{{ trim($selectedCustomer->name.' '.$selectedCustomer->last_name.' '.$selectedCustomer->maternal_last_name) }}</p>
-                                            <p class="mt-1">RFC: {{ $selectedCustomer->rfc }}</p>
+                                        <div class="adm-note-card">
+                                            <p>{{ trim($selectedCustomer->name.' '.$selectedCustomer->last_name.' '.$selectedCustomer->maternal_last_name) }}</p>
+                                            <p>RFC: {{ $selectedCustomer->rfc }}</p>
                                         </div>
                                     @endif
                                 </div>
