@@ -26,6 +26,7 @@ class SectionGuideController extends Controller
             'reloj-checador' => 'reloj_checador',
             'reloj-checador-datos' => 'reloj_checador_datos',
             'reloj-checador-admin' => 'reloj_checador_admin',
+            'administracion' => 'administracion',
         ];
 
         abort_unless(isset($categories[$section]), 404);
@@ -40,6 +41,8 @@ class SectionGuideController extends Controller
             abort_unless(\Illuminate\Support\Facades\Gate::allows('operate-time-tracking'), 403);
         } elseif (in_array($section, ['supervision-horas', 'reloj-checador-admin'], true)) {
             abort_unless($permissions->allows(auth()->user(), 'time-control.supervision.view'), 403);
+        } elseif ($section === 'administracion') {
+            abort_unless($permissions->allows(auth()->user(), 'administration.organization.manage'), 403);
         }
 
         $pdf = $guide->generate($categories[$section]);
