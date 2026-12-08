@@ -2541,7 +2541,7 @@
 
                     {{-- Los dos botones, a la derecha y del mismo ancho --}}
                     <footer class="flex flex-shrink-0 justify-end gap-[20px] border-t border-zinc-200 bg-white p-[20px]">
-                        <button type="button" wire:click="cancelEditingUser" class="{{ $detailSecondaryButton }} org-foot-btn">Cancelar</button>
+                        <button type="button" wire:click="closeUserDetails" class="{{ $detailSecondaryButton }} org-foot-btn">Cancelar</button>
                         @unless ($isCreatingUser)
                             <button type="button" x-show="formSection === 'delete' && deleteMode === 'remove'" x-cloak wire:click="removeSelectedUserFromChart" wire:loading.attr="disabled" wire:target="removeSelectedUserFromChart" class="{{ $detailPrimaryButton }} org-foot-btn org-foot-auto">Quitar del organigrama</button>
                             <button type="button" x-show="formSection === 'delete' && deleteMode === 'delete'" x-cloak wire:click="deleteSelectedUser" wire:loading.attr="disabled" wire:target="deleteSelectedUser" class="org-delete-btn org-foot-btn bg-red-600 inline-flex items-center justify-center text-[15px] focus:outline-none focus:ring-0">Eliminar</button>

@@ -1308,15 +1308,10 @@ class PanelAdministracion extends Component
         $this->deleteConfirmationName = '';
     }
 
+    /** «Cancelar» cierra la ficha sin guardar: ya no regresa a la vista de solo lectura «Detalles del usuario». */
     public function cancelEditingUser(): void
     {
-        if ($this->isCreatingUser) {
-            $this->closeUserDetails();
-
-            return;
-        }
-
-        $this->isEditingUser = false;
+        $this->closeUserDetails();
     }
 
     public function updatedUserFormRoleId($roleId): void
