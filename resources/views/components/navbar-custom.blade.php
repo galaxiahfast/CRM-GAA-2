@@ -590,6 +590,20 @@
                 </li>
                 @endif
 
+                <!-- ========================================================== -->
+                <!-- BOTÓN: Administración (en General, abajo de Panel General) -->
+                <!-- ========================================================== -->
+                @if ($canAdministrationSection)
+                <li class="pt-[20px] px-[15px] pb-0 m-0">
+                    <a href="{{ $administrationRoute }}"
+                        :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
+                        class="flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('administracion.index') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} group whitespace-nowrap">
+                        <x-hugeicons-user-add-01 class="w-5 h-5 transition-colors {{ request()->routeIs('administracion.index') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" />
+                        <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Administración</span>
+                    </a>
+                </li>
+                @endif
+
                 <li class="px-[15px] pt-[20px] m-0" :class="collapsed ? 'hidden' : 'block'" aria-hidden="true">
                     <div class="border-t border-zinc-200"></div>
                 </li>
@@ -714,19 +728,6 @@
                 </li>
 
 
-                <!-- ========================================================== -->
-                <!-- BOTÓN: Administración (siempre visible)                    -->
-                <!-- ========================================================== -->
-                @if ($canAdministrationSection)
-                <li class="pt-[20px] px-[15px] pb-0 m-0">
-                    <a href="{{ $administrationRoute }}"
-                        :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
-                        class="flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('administracion.index') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} group whitespace-nowrap">
-                        <x-hugeicons-user-add-01 class="w-5 h-5 transition-colors {{ request()->routeIs('administracion.index') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" />
-                        <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Administración</span>
-                    </a>
-                </li>
-                @endif
 
                 @if ($canBankReconciliation || $canBankReconciliationOcr)
                 <li x-data="{ openBankReconciliation: window.sidebarOpenGet('bank'), init() { this.$watch('openBankReconciliation', (value) => window.sidebarOpenSet('bank', value)); } }" class="relative pt-[20px] px-[15px] pb-0 m-0">
