@@ -39,7 +39,7 @@ class SupportModuleTest extends TestCase
             ->assertSeeText('Descargar guía PDF')
             ->assertSee('Buscar por nombre, correo o contenido', false)
             ->assertSee('data-support-chat-panel', false)
-            ->assertSee('grid-template-columns:360px minmax(0,1fr)', false)
+            ->assertSee('grid-template-columns: minmax(0, 1fr) 400px', false)
             ->assertSee('panel-scroll-thumb', false)
             ->assertSee('xl:px-[50px]', false)
             ->assertSee('support-message-input', false);
@@ -242,25 +242,12 @@ class SupportModuleTest extends TestCase
             'reaction' => 'like',
         ]);
 
-        $component->call('toggleReaction', $message->id, 'heart');
-
-        $this->assertDatabaseMissing('support_chat_message_reactions', [
-            'support_chat_message_id' => $message->id,
-            'user_id' => $reactingUser->id,
-            'reaction' => 'like',
-        ]);
-        $this->assertDatabaseHas('support_chat_message_reactions', [
-            'support_chat_message_id' => $message->id,
-            'user_id' => $reactingUser->id,
-            'reaction' => 'heart',
-        ]);
-
         $component->call('toggleReaction', $message->id, 'dislike');
 
         $this->assertDatabaseMissing('support_chat_message_reactions', [
             'support_chat_message_id' => $message->id,
             'user_id' => $reactingUser->id,
-            'reaction' => 'heart',
+            'reaction' => 'like',
         ]);
         $this->assertDatabaseHas('support_chat_message_reactions', [
             'support_chat_message_id' => $message->id,
@@ -274,6 +261,37 @@ class SupportModuleTest extends TestCase
             'support_chat_message_id' => $message->id,
             'user_id' => $reactingUser->id,
         ]);
+    }
+
+    public function test_only_like_and_dislike_exist_and_an_old_heart_counts_as_like(): void
+    {
+        $author = User::factory()->create();
+        $reactingUser = User::factory()->create();
+        $message = SupportChatMessage::create([
+            'user_id' => $author->id,
+            'message' => 'Mensaje con una reacción anterior.',
+        ]);
+        DB::table('support_chat_message_reactions')->insert([
+            'support_chat_message_id' => $message->id,
+            'user_id' => $reactingUser->id,
+            'reaction' => 'heart',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $component = Livewire::actingAs($reactingUser)->test(TicketChat::class);
+        $shown = collect($component->get('messages'))->firstWhere('id', $message->id);
+
+        $this->assertSame(['like' => 1, 'dislike' => 0], $shown['reactions']);
+        $this->assertSame('like', $shown['my_reaction']);
+        $component->assertDontSee('Me encanta');
+
+        // Pulsar «Me gusta» sobre un «Me encanta» de antes lo quita, igual que un «Me gusta»
+        $component->call('toggleReaction', $message->id, 'like');
+        $this->assertDatabaseMissing('support_chat_message_reactions', ['support_chat_message_id' => $message->id]);
+
+        $component->call('toggleReaction', $message->id, 'heart')->assertStatus(422);
+        $this->assertDatabaseMissing('support_chat_message_reactions', ['support_chat_message_id' => $message->id]);
     }
 
     public function test_automated_account_posts_one_greeting_per_time_period_and_stays_online(): void
