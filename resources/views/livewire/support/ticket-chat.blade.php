@@ -805,16 +805,21 @@
             [data-support-chat] > div { min-width: 0 !important; zoom: 1 !important; }
         }
 
-        @media (min-width: 1280px) {
-            html:has([data-support-chat]) { overflow-y: hidden; }
-        }
         @media (max-width: 1279px) {
-            [data-support-chat] { height: auto; min-height: calc(var(--app-dvh) - 123px); overflow: visible; }
-            [data-support-chat-panel] { min-height: 620px; height: auto; }
             [data-support-chat] main { min-height: 0; }
+            [data-support-chat] .sc-box { flex: none; height: max(560px, calc(var(--app-dvh) - 183px)); }
+            [data-support-chat] [data-support-online-users] { max-height: 362px; }
         }
+        /* En celular el botón de enviar queda solo con su ícono para que el campo de escribir tenga espacio */
         @media (max-width: 639px) {
-            [data-support-chat] [data-support-online-users] { max-height: 210px; }
+            [data-support-chat] .sc-composer #chat-send { width: 50px; padding-inline: 0; }
+            [data-support-chat] .sc-composer .sc-send-label { display: none; }
+            [data-support-chat] .sc-composer > .grid { column-gap: 15px; }
+            [data-support-chat] .sc-composer .support-message-input { padding-right: 50px; }
+            [data-support-chat] .sc-filter { flex-basis: 100%; }
+            [data-support-chat] .sc-feed { padding-inline: 15px; }
+            [data-support-chat] .sc-post { padding: 15px; }
+            [data-support-chat] .sc-post > .sc-avatar { height: 40px; width: 40px; }
         }
     </style>
 </div>
