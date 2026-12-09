@@ -1,20 +1,11 @@
-@php
-    $chatTour = [
-        ['target' => 'chat-online', 'title' => '1. Quién está en línea', 'description' => 'Aquí ves a las personas conectadas al chat en este momento. Pulsa una foto para ampliarla o un nombre para abrir su perfil.'],
-        ['target' => 'chat-search', 'title' => '2. Busca en la conversación', 'description' => 'Escribe un nombre, un correo o parte de un mensaje y la conversación se filtra mientras escribes. Esc limpia la búsqueda.'],
-        ['target' => 'chat-messages', 'title' => '3. Lee la conversación', 'description' => 'Aquí están los mensajes de la conversación. Puedes reaccionar con Me gusta, Me encanta o No me gusta y eliminar los tuyos.'],
-        ['target' => 'chat-composer', 'title' => '4. Escribe tu mensaje', 'description' => 'Escribe aquí. Con los tres puntos de la derecha adjuntas hasta 10 archivos o imágenes y agregas emojis o stickers. Con @ mencionas a una persona o a todos; Enter envía.'],
-        ['target' => 'chat-send', 'title' => '5. Envía el mensaje', 'description' => 'Presiona Enviar o la tecla Enter. Si falta algo, un aviso arriba te dice qué es.'],
-    ];
-@endphp
-{{-- Chat general de soporte: mismo diseño que Reloj Checador, Cronómetro, Manager Control y Gráficos generales (variables de
-     panel, texto de 15px, separaciones de 20px, tarjetas con cabecera, sin sombras ni textos grises, botones y enlaces verdes y
-     los errores como aviso emergente). Solo cambia la presentación: el chat funciona igual. --}}
+{{-- Chat general de soporte con el diseño de Administración: título de 30px, dos columnas (foro + «En línea ahora»), cajas
+     blancas con borde gris de 1px y esquinas de 18px, 50px entre bloques y 20px dentro. Funciona como foro: los mensajes se
+     quedan guardados (nadie los borra) y solo hay «Me gusta» y «No me gusta». --}}
 <div
     data-panel
     data-productivity
     data-support-chat
-    class="relative isolate flex h-[calc(var(--app-dvh)-123px)] min-h-0 w-full min-w-0 flex-col overflow-hidden text-[15px]"
+    class="relative isolate flex min-h-[calc(var(--app-dvh)-123px)] w-full min-w-0 flex-col text-[15px]"
     x-data="{
         profilePhotoOpen: false,
         profilePhotoUrl: '',
@@ -47,66 +38,17 @@
     <x-panel-styles />
 
     <div class="relative z-10 flex min-h-0 w-full min-w-0 flex-1 flex-col">
-    <main class="relative z-10 mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col gap-[20px] p-[20px] sm:gap-[30px] sm:p-[30px] xl:gap-[50px] xl:px-[50px] xl:py-[50px]">
-        <section class="flex shrink-0 flex-wrap items-center justify-between gap-x-[20px] gap-y-[15px]">
-            <div class="min-w-0">
-                <h1 class="panel-accent text-xl font-normal leading-none tracking-tight">Chat general de soporte</h1>
-                <p class="mt-[5px] leading-[30px]">Espacio compartido para conversar con todos los colaboradores.</p>
-            </div>
-            <a href="{{ route('section.guide', 'chat-soporte') }}" title="Descargar la guía del Chat general de soporte en PDF" class="clock-link whitespace-nowrap leading-none">Descargar guía PDF</a>
+    <main class="relative z-10 mx-auto flex min-h-0 w-full min-w-0 flex-1 flex-col gap-[50px] p-[20px] sm:p-[30px] xl:px-[50px] xl:py-[50px]">
+        {{-- Título como en Administración: 30px, subtítulo gris y la guía como enlace verde dentro del subtítulo --}}
+        <section class="sc-hero sc-rise shrink-0">
+            <h1 class="sc-title">Chat general de soporte</h1>
+            <p class="sc-sub">Pregunta, responde y consulta lo que ya se habló · <a href="{{ route('section.guide', 'chat-soporte') }}" title="Descargar la guía del Chat general de soporte en PDF" class="sc-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
         </section>
-        <div x-data="clockQuickTour(@js($chatTour))" class="contents">
-        <div data-support-chat-panel class="min-h-0 min-w-0 flex-1" style="display:grid;grid-template-columns:360px minmax(0,1fr);grid-template-rows:minmax(0,1fr);column-gap:50px;align-items:stretch;">
-            <aside class="panel-surface panel-border flex w-[360px] max-h-none min-h-0 shrink-0 flex-col overflow-hidden rounded-xl border" style="grid-column:1;grid-row:1;">
-                <header class="panel-header panel-border flex min-h-[98px] shrink-0 flex-wrap items-center justify-between gap-x-[20px] gap-y-[15px] border-b p-[20px]">
-                    <div class="min-w-0">
-                        <h2 class="panel-accent leading-none">En línea ahora</h2>
-                        <p class="chat-sub mt-[5px]">Ahora hay {{ count($onlineUsers) }} {{ count($onlineUsers) === 1 ? 'conectado' : 'conectados' }}</p>
-                    </div>
-                </header>
-                <div id="chat-online" data-scroll-on-hover x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" class="relative min-h-0 flex-1 overflow-hidden">
-                    <div x-ref="scroller" @scroll="update()" @scroll.debounce.150ms="(() => { const rows = [...$el.querySelectorAll('[data-online-row]')]; if (!rows.length) return; const max = $el.scrollHeight - $el.clientHeight; if ($el.scrollTop <= 2 || max - $el.scrollTop <= 2) return; const tops = rows.map(row => row.offsetTop); const target = Math.min(max, tops.reduce((a, b) => Math.abs(b - $el.scrollTop) < Math.abs(a - $el.scrollTop) ? b : a)); if (Math.abs(target - $el.scrollTop) > 2) $el.scrollTo({ top: target, behavior: 'smooth' }); })()" @mouseenter="update()" data-support-online-users class="panel-scroll h-full snap-y snap-mandatory overflow-y-auto"
-                        x-init="(() => { const box = $el; const mark = () => { box.querySelectorAll('[data-online-row]').forEach((row) => { row.toggleAttribute('data-edge', Math.abs(row.offsetTop + row.offsetHeight - box.scrollTop - box.clientHeight) <= 2); }); }; mark(); box.addEventListener('scroll', mark, { passive: true }); new ResizeObserver(mark).observe(box); window.addEventListener('support-messages-refreshed', () => $nextTick(mark)); })()">
-                            @forelse ($onlineUsers as $onlineUser)
-                                <div wire:key="online-user-{{ $onlineUser['id'] }}" data-online-row class="panel-border flex snap-start items-center gap-[15px] border-b p-[20px] transition last:border-b-0 hover:bg-white/60" style="height:20%;min-height:80px;">
-                                    @if ($onlineUser['photo_url'])
-                                        <button type="button" @click="showProfilePhoto(@js($onlineUser['photo_url']), @js($onlineUser['name']))" class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[15px] font-normal text-black ring-1 ring-zinc-200 outline-none focus:outline-none focus:ring-0" aria-label="Ampliar foto de {{ $onlineUser['name'] }}">
-                                            <img src="{{ $onlineUser['photo_url'] }}" alt="Foto de {{ $onlineUser['name'] }}" class="h-full w-full rounded-full object-cover">
-                                            <span class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-gray-100" aria-label="En línea"></span>
-                                        </button>
-                                    @else
-                                        <span class="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[15px] font-normal text-black ring-1 ring-zinc-200">
-                                            {{ $onlineUser['initials'] }}
-                                            <span class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-gray-100" aria-label="En línea"></span>
-                                        </span>
-                                    @endif
-                                    <div class="min-w-0">
-                                        <a href="{{ $onlineUser['is_current'] ? route('profile.show') : route('profiles.show', $onlineUser['id']) }}" class="block truncate text-[15px] font-normal text-black hover:text-zinc-600">
-                                            {{ $onlineUser['name'] }}
-                                            @if ($onlineUser['is_current'])
-                                                <span class="font-normal text-gray-400">(Tú)</span>
-                                            @endif
-                                        </a>
-                                        <p class="mt-[5px] truncate text-[15px] text-zinc-500">{{ $onlineUser['email'] }}</p>
-                                    </div>
-                                </div>
-                            @empty
-                                <p class="rounded-xl border border-zinc-200 bg-white/70 p-[15px] text-center text-[15px] text-zinc-500">No hay personas activas ahora.</p>
-                            @endforelse
-                    </div>
-                    <span :class="visible ? '' : 'hidden'" class="panel-scroll-thumb" style="right: 5px;" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
-                </div>
-
-                <div class="panel-border shrink-0 border-t p-[20px]">
-                    <div class="flex flex-col gap-[20px]">
-                        <button type="button" @click="startQuickTour()" class="chat-primary inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-xl px-[20px] py-[15px] focus:outline-none focus:ring-0">Tutorial rápido</button>
-                    </div>
-                </div>
-            </aside>
-
-            <div
-                class="panel-surface panel-border flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border"
-                style="grid-column:2;grid-row:1;min-width:0;"
+        {{-- Dos columnas como Administración: la conversación a la izquierda y «En línea ahora» a la derecha (400px) --}}
+        <div data-support-chat-panel class="min-h-0 min-w-0 flex-1">
+            <section
+                data-support-chat-main
+                class="flex min-h-0 min-w-0 flex-col gap-[20px]"
                 wire:poll.2s.visible="refreshMessages"
                 x-data="{
                     stayAtBottom: true,
@@ -177,18 +119,41 @@
                 @support-message-sent.window="$nextTick(() => { stayAtBottom = true; scrollToBottom(); updateReadingPosition() })"
                 @support-messages-refreshed.window="$nextTick(() => updateReadingPosition())"
             >
-                <header data-support-chat-header class="panel-header panel-border flex min-h-[98px] flex-wrap items-center justify-between gap-[20px] border-b p-[20px]">
+                <div data-support-chat-header class="sc-head sc-rise" style="--d: 1">
                     <div class="min-w-0">
-                        <h2 class="panel-accent leading-none">Conversación general</h2>
-                        <p class="chat-sub mt-[5px]" x-text="conversationSummary()">{{ data_get(collect($messages)->last(), 'date_label', 'Hoy') }} · {{ count($messages) }} {{ count($messages) === 1 ? 'mensaje' : 'mensajes' }}</p>
+                        <h2 class="sc-h2">Conversación general</h2>
+                        <p class="sc-muted">Todo queda guardado, como un foro.</p>
                     </div>
-                    <div class="flex min-w-0 items-center gap-[20px]">
-                        <div id="chat-search" class="relative w-[min(360px,calc(100vw-80px))]">
-                            <svg class="pointer-events-none absolute left-[20px] top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
-                            <input x-ref="searchInput" x-model.debounce.150ms="searchQuery" @keydown.escape.stop="searchQuery = ''" type="text" placeholder="Buscar por nombre, correo o contenido…" class="panel-field w-full rounded-xl border border-zinc-200 bg-white/75 py-[15px] pl-[50px] pr-[20px] text-[15px] text-zinc-700 outline-none transition">
+                    <div class="sc-meta">
+                        <span class="sc-chip sc-count" aria-live="polite">{{ number_format($totalMessages) }} {{ $totalMessages === 1 ? 'mensaje' : 'mensajes' }}</span>
+                    </div>
+                </div>
+
+                <div class="sc-tools sc-rise" style="--d: 2">
+                    <label id="chat-search" class="sc-search relative block">
+                        <span class="sr-only">Buscar en la conversación</span>
+                        <svg class="sc-muted-icon pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
+                        <input x-ref="searchInput" x-model.debounce.150ms="searchQuery" @keydown.escape.stop="searchQuery = ''" type="search" autocomplete="off" placeholder="Buscar por nombre, correo o contenido…" class="sc-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                    </label>
+                    <div class="sc-filter" @click.outside="filterOpen = false" @keydown.escape="filterOpen = false">
+                        <button type="button" @click="filterOpen = ! filterOpen" :aria-expanded="filterOpen" aria-haspopup="listbox" :class="{ 'is-filtered': filter !== 'all' }" class="sc-chip sc-filter-btn focus:outline-none focus:ring-0">
+                            <svg class="h-[15px] w-[15px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 6h16M7 12h10m-7 6h4" /></svg>
+                            <span class="sc-clip" x-text="filterLabel()">Todos los mensajes</span>
+                            <svg class="ml-auto h-[15px] w-[15px] shrink-0 transition-transform duration-150" :class="{ 'rotate-180': filterOpen }" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 9 6 6 6-6" /></svg>
+                        </button>
+                        <div x-show="filterOpen" x-cloak x-transition.opacity.duration.150ms class="sc-menu" role="listbox" aria-label="Filtrar mensajes">
+                            <template x-for="option in filterOptions" :key="option[0]">
+                                <button type="button" role="option" :aria-selected="filter === option[0]" @click="filter = option[0]; filterOpen = false" class="sc-menu-option focus:outline-none focus:ring-0">
+                                    <span x-text="option[1]"></span>
+                                    <svg x-show="filter === option[0]" x-cloak class="h-[15px] w-[15px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 13 4 4L19 7" /></svg>
+                                </button>
+                            </template>
                         </div>
                     </div>
-                </header>
+                </div>
+
+                {{-- Caja de la conversación: blanca, borde gris de 1px y esquinas de 18px, sin franja de cabecera --}}
+                <div class="sc-box sc-rise" style="--d: 3">
 
                 <div data-scroll-on-hover x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" class="relative min-h-0 flex-1">
                 <div id="chat-messages" x-ref="scroller" @scroll="update(); trackPosition()" @mouseenter="update()" class="panel-scroll absolute inset-0 space-y-[20px] overflow-y-auto bg-white/35 px-[20px] pb-[70px] pt-[20px]">
@@ -341,7 +306,7 @@
                 @endif
                 </div>
 
-                <form id="chat-composer" wire:submit="sendMessage" class="no-print border-t border-zinc-200 bg-white/70 p-[20px]" x-data="{ menu: null }" @click.outside="menu = null" @keydown.escape.window="menu = null">
+                <form id="chat-composer" wire:submit="sendMessage" class="sc-composer no-print" x-data="{ menu: null }" @click.outside="menu = null" @keydown.escape.window="menu = null">
                     @if ($files !== [])
                         <div class="mb-[15px] flex flex-wrap items-center gap-[10px]">
                             @foreach ($files as $index => $file)
@@ -375,7 +340,7 @@
                                 rows="1"
                                 maxlength="1000"
                                 placeholder="Escribe un mensaje…"
-                                class="support-message-input block max-h-32 w-full resize-none overflow-y-auto rounded-xl border border-zinc-200 bg-white/75 py-[15px] pl-[20px] pr-[60px] text-[15px] leading-6 text-zinc-700 outline-none transition focus:border-zinc-300 focus:outline-none focus:ring-0"
+                                class="support-message-input block max-h-32 w-full resize-none overflow-y-auto rounded-xl border border-zinc-200 bg-white/75 py-[12px] pl-[20px] pr-[60px] text-[15px] leading-6 text-zinc-700 outline-none transition focus:border-zinc-300 focus:outline-none focus:ring-0"
                             ></textarea>
 
                             <button type="button" @click="menu = menu ? null : 'main'" :aria-expanded="menu !== null" class="absolute right-[10px] top-[10px] inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg transition-colors hover:bg-zinc-100 focus:outline-none focus:ring-0" aria-label="Más opciones" title="Adjuntar, emojis y stickers">
@@ -467,38 +432,54 @@
 
                             <x-error-toast :wire:key="'chat-error-'.$errorSeq.'-'.md5((string) $errors->first())" title="No se pudo enviar" :message="$errors->first()" />
                         </div>
-                        <button id="chat-send" type="submit" wire:loading.attr="disabled" wire:target="sendMessage"
+                        <button id="chat-send" type="submit" aria-label="Enviar mensaje" wire:loading.attr="disabled" wire:target="sendMessage"
                             class="chat-primary inline-flex shrink-0 items-center justify-center gap-[10px] self-start rounded-xl px-[20px] py-[15px] font-normal disabled:cursor-wait disabled:opacity-60">
                             <svg wire:loading.remove wire:target="sendMessage" class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12l14-7-4 14-3-6-7-1zm7 1l7-8" /></svg>
                             <svg wire:loading wire:target="sendMessage" class="h-5 w-5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>
-                            <span>Enviar</span>
+                            <span class="sc-send-label">Enviar</span>
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
+                </div>
+            </section>
 
-        <template x-teleport="body">
-            <div data-panel data-productivity data-support-chat x-cloak x-show="quickTourStep > 0" x-transition.opacity class="pointer-events-none fixed inset-0 z-[299999]" style="background:transparent" @click.stop @wheel.prevent @touchmove.prevent>
-                <div :style="maskTopStyle" class="z-[300000]" aria-hidden="true"></div>
-                <div :style="maskLeftStyle" class="z-[300000]" aria-hidden="true"></div>
-                <div :style="maskRightStyle" class="z-[300000]" aria-hidden="true"></div>
-                <div :style="maskBottomStyle" class="z-[300000]" aria-hidden="true"></div>
-                <div :style="spotlightStyle" class="pointer-events-auto z-[300001]" aria-hidden="true"></div>
-                <section :style="popoverStyle" class="app-zoom-overlay-off panel-surface panel-border pointer-events-auto fixed left-1/2 top-1/2 z-[300002] w-[min(440px,calc(100vw-40px))] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-[20px] shadow-[0_18px_55px_rgba(0,0,0,0.30)]" role="dialog" aria-modal="true" aria-labelledby="clock-tour-title">
-                    <p class="panel-accent leading-[30px]" x-text="quickTourStep ? 'Paso ' + quickTourStep + ' de ' + quickTourSteps.length : ''"></p>
-                    <h2 id="clock-tour-title" class="mt-[15px] leading-[30px]" x-text="quickTourStep ? quickTourSteps[quickTourStep - 1].title : ''"></h2>
-                    <p class="mt-[15px] text-justify leading-[30px]" x-text="quickTourStep ? quickTourSteps[quickTourStep - 1].description : ''"></p>
-                    <div class="mt-[20px] flex flex-wrap items-center justify-between gap-x-[20px] gap-y-[20px]">
-                        <button type="button" @click="closeQuickTour()" class="clock-link whitespace-nowrap leading-none">Saltar recorrido</button>
-                        <div class="flex items-center gap-[20px] whitespace-nowrap">
-                            <button x-show="quickTourStep > 1" type="button" @click="previousQuickTourStep()" class="panel-button-secondary rounded-xl px-[20px] py-[15px] leading-none">Anterior</button>
-                            <button x-ref="quickTourNext" type="button" @click="nextQuickTourStep()" class="chat-primary rounded-xl px-[20px] py-[15px] leading-none" x-text="quickTourStep === quickTourSteps.length ? 'Terminar' : 'Siguiente'"></button>
-                        </div>
+            <aside data-support-chat-side class="flex min-h-0 min-w-0 flex-col gap-[20px] sc-rise" style="--d: 2">
+                <div class="sc-head sc-side-head">
+                    <div class="min-w-0">
+                        <h2 class="sc-h2">En línea ahora</h2>
+                        <p class="sc-muted">Personas conectadas al chat en este momento.</p>
                     </div>
-                </section>
-            </div>
-        </template>
+                    <div class="sc-meta">
+                        <span class="sc-chip sc-count"><span class="sc-live-dot" aria-hidden="true"></span>{{ count($onlineUsers) }} {{ count($onlineUsers) === 1 ? 'conectado' : 'conectados' }}</span>
+                    </div>
+                </div>
+                <div id="chat-online" data-scroll-on-hover x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" class="sc-side-list relative min-h-0 flex-1">
+                    <div x-ref="scroller" @scroll="update()" @mouseenter="update()" data-support-online-users class="panel-scroll h-full overflow-y-auto">
+                        @forelse ($onlineUsers as $onlineUser)
+                            <div wire:key="online-user-{{ $onlineUser['id'] }}" data-online-row class="sc-side-row" style="--i: {{ min($loop->index, 12) }}">
+                                @if ($onlineUser['photo_url'])
+                                    <button type="button" @click="showProfilePhoto(@js($onlineUser['photo_url']), @js($onlineUser['name']))" class="sc-avatar outline-none focus:outline-none focus:ring-0" aria-label="Ampliar foto de {{ $onlineUser['name'] }}">
+                                        <img src="{{ $onlineUser['photo_url'] }}" alt="Foto de {{ $onlineUser['name'] }}" class="h-full w-full rounded-full object-cover">
+                                        <span class="sc-online-dot" aria-label="En línea"></span>
+                                    </button>
+                                @else
+                                    <span class="sc-avatar">
+                                        {{ $onlineUser['initials'] }}
+                                        <span class="sc-online-dot" aria-label="En línea"></span>
+                                    </span>
+                                @endif
+                                <div class="sc-side-text">
+                                    <a href="{{ $onlineUser['is_current'] ? route('profile.show') : route('profiles.show', $onlineUser['id']) }}" class="sc-side-name sc-clip">{{ $onlineUser['name'] }}@if ($onlineUser['is_current']) <span class="sc-you">(Tú)</span>@endif</a>
+                                    <span class="sc-side-meta sc-clip">{{ $onlineUser['email'] }}</span>
+                                </div>
+                            </div>
+                        @empty
+                            <p class="sc-side-empty">No hay personas activas ahora.</p>
+                        @endforelse
+                    </div>
+                    <span :class="visible ? '' : 'hidden'" class="panel-scroll-thumb" style="right: 5px;" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+                </div>
+            </aside>
         </div>
     </main>
 
@@ -516,6 +497,7 @@
             <span class="panel-surface panel-border absolute h-[11px] w-[11px] rotate-45" :class="tip.below ? '-top-[6px] border-l border-t' : '-bottom-[6px] border-b border-r'" :style="`left:calc(50% + ${tip.arrow || 0}px - 5.5px)`"></span>
         </div>
     </template>
+
 
     <template x-teleport="body">
         <div
