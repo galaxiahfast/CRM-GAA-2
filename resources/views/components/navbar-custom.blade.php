@@ -229,7 +229,7 @@
                 </div>
             @elseif (request()->routeIs('administracion.*'))
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
-                    <span>Información</span>
+                    <span>General</span>
                     <span class="text-white">›</span>
                     <span class="text-white">Administración</span>
                 </div>
