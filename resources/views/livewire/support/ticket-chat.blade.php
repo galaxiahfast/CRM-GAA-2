@@ -52,6 +52,8 @@
                 wire:poll.2s.visible="refreshMessages"
                 x-data="{
                     stayAtBottom: true,
+                    canScrollUp: false,
+                    canScrollDown: false,
                     searchQuery: '',
                     emojiOpen: false,
                     stickerOpen: false,
@@ -75,6 +77,8 @@
                             this.scrollToBottom();
                         }
 
+                        this.canScrollUp = box.scrollTop > 4;
+                        this.canScrollDown = box.scrollHeight - box.scrollTop - box.clientHeight > 4;
                         this.updateReadingPosition();
                     },
                     updateReadingPosition() {
@@ -102,22 +106,42 @@
                         return `${label} · ${this.messageCount} ${this.messageCount === 1 ? 'mensaje' : 'mensajes'}`;
                     },
                     normalizedSearch() { return this.searchQuery.trim().toLocaleLowerCase('es-MX') },
-                    hasSearchResults() {
+                    filter: 'all',
+                    filterOpen: false,
+                    filterOptions: [['all', 'Todos los mensajes'], ['mine', 'Mis mensajes'], ['mentions', 'Me mencionan'], ['files', 'Con archivos'], ['liked', 'Con Me gusta']],
+                    filterLabel() { return (this.filterOptions.find((option) => option[0] === this.filter) || this.filterOptions[0])[1] },
+                    isFiltering() { return this.normalizedSearch() !== '' || this.filter !== 'all' },
+                    matches(message) {
                         const query = this.normalizedSearch();
+                        if (query && !(message.dataset.search || '').includes(query)) return false;
+                        if (this.filter === 'mine') return message.dataset.mine === '1';
+                        if (this.filter === 'mentions') return message.dataset.mentions === '1';
+                        if (this.filter === 'files') return message.dataset.files === '1';
+                        if (this.filter === 'liked') return Number(message.dataset.likes || 0) > 0;
+                        return true;
+                    },
+                    dayVisible(day) {
+                        if (!this.isFiltering()) return true;
                         const box = this.messageBox();
-                        return !query || !box || [...box.querySelectorAll('[data-chat-message]')]
-                            .some((message) => (message.dataset.search || '').includes(query));
+                        return !box || [...box.querySelectorAll(`[data-chat-message][data-day=&quot;${day}&quot;]`)].some((message) => this.matches(message));
+                    },
+                    hasSearchResults() {
+                        const box = this.messageBox();
+                        return !this.isFiltering() || !box || [...box.querySelectorAll('[data-chat-message]')]
+                            .some((message) => this.matches(message));
                     },
                     trackPosition() {
                         const box = this.messageBox();
                         if (!box) return;
                         this.stayAtBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+                        this.canScrollUp = box.scrollTop > 4;
+                        this.canScrollDown = box.scrollHeight - box.scrollTop - box.clientHeight > 4;
                         this.updateReadingPosition();
                     }
                 }"
                 x-init="$nextTick(() => restoreReadingPosition())"
                 @support-message-sent.window="$nextTick(() => { stayAtBottom = true; scrollToBottom(); updateReadingPosition() })"
-                @support-messages-refreshed.window="$nextTick(() => updateReadingPosition())"
+                @support-messages-refreshed.window="$nextTick(() => trackPosition())"
             >
                 <div data-support-chat-header class="sc-head sc-rise" style="--d: 1">
                     <div class="min-w-0">
@@ -156,124 +180,117 @@
                 <div class="sc-box sc-rise" style="--d: 3">
 
                 <div data-scroll-on-hover x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" class="relative min-h-0 flex-1">
-                <div id="chat-messages" x-ref="scroller" @scroll="update(); trackPosition()" @mouseenter="update()" class="panel-scroll absolute inset-0 space-y-[20px] overflow-y-auto bg-white/35 px-[20px] pb-[70px] pt-[20px]">
-                    <div x-show="searchQuery && !hasSearchResults()" class="py-[40px] text-center" style="display: none;">
-                        <svg class="mx-auto h-8 w-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg>
-                        <p class="mt-[10px] text-[15px] font-normal text-gray-500">No se encontraron mensajes.</p>
+                <div class="sc-fade sc-fade-top" :class="{ 'is-visible': canScrollUp }" aria-hidden="true"></div>
+                <div class="sc-fade sc-fade-bottom" :class="{ 'is-visible': canScrollDown }" aria-hidden="true"></div>
+                <div id="chat-messages" x-ref="scroller" @scroll="update(); trackPosition()" @mouseenter="update()" class="sc-feed panel-scroll absolute inset-0 overflow-y-auto {{ $typingUsers !== [] ? 'is-typing' : '' }}">
+                    <div x-show="isFiltering() && !hasSearchResults()" class="sc-empty" style="display: none;">
+                        <span class="sc-empty-icon" aria-hidden="true"><svg class="h-[20px] w-[20px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg></span>
+                        <p class="sc-h2">Sin resultados</p>
+                        <p class="sc-muted">Prueba con otra palabra o elige «Todos los mensajes».</p>
                     </div>
                     @if ($hasOlderMessages)
-                        <div class="flex justify-center">
-                            <button type="button" wire:click="loadOlderMessages" wire:loading.attr="disabled" wire:target="loadOlderMessages" class="clock-link leading-none">Cargar mensajes anteriores</button>
+                        <div class="flex w-full justify-center">
+                            <button type="button" wire:click="loadOlderMessages" wire:loading.attr="disabled" wire:target="loadOlderMessages" class="sc-chip focus:outline-none focus:ring-0">
+                                <svg class="h-[15px] w-[15px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 15 6-6 6 6" /></svg>
+                                <span>Cargar mensajes anteriores</span>
+                            </button>
                         </div>
                     @endif
+                    @php
+                        $previousDay = null;
+                    @endphp
                     @forelse ($messages as $chatMessage)
                         @php
                             $nameParts = array_values(array_filter(preg_split('/\s+/', trim($chatMessage['name']))));
                             $initials = collect($nameParts)->take(1)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
+                            $newDay = $chatMessage['date_key'] !== $previousDay;
+                            $previousDay = $chatMessage['date_key'];
+                            $profileUrl = $chatMessage['is_mine'] ? route('profile.show') : route('profiles.show', $chatMessage['user_id']);
                         @endphp
+                        @if ($newDay)
+                            <div wire:key="support-day-{{ $chatMessage['date_key'] }}" class="sc-day" x-show="dayVisible(@js($chatMessage['date_key']))"><span>{{ $chatMessage['date_label'] }}</span></div>
+                        @endif
                         <article
                             wire:key="support-message-{{ $chatMessage['id'] }}"
                             data-chat-message
                             data-chat-message-id="{{ $chatMessage['id'] }}"
+                            data-day="{{ $chatMessage['date_key'] }}"
                             data-day-label="{{ $chatMessage['date_label'] }}"
                             data-search="{{ mb_strtolower($chatMessage['name'].' '.$chatMessage['email'].' '.($chatMessage['is_deleted'] ? 'Mensaje eliminado' : $chatMessage['message'])) }}"
-                            x-show="!normalizedSearch() || ($el.dataset.search || '').includes(normalizedSearch())"
-                            class="flex items-end gap-[15px] {{ $chatMessage['is_mine'] ? 'flex-row-reverse justify-start' : 'justify-start' }} {{ $chatMessage['sticker_url'] && $chatMessage['is_mine'] ? 'pl-[20px]' : '' }}"
+                            data-mine="{{ $chatMessage['is_mine'] ? 1 : 0 }}"
+                            data-mentions="{{ $chatMessage['mentions_me'] ? 1 : 0 }}"
+                            data-files="{{ $chatMessage['has_files'] ? 1 : 0 }}"
+                            data-likes="{{ $chatMessage['reactions']['like'] }}"
+                            x-show="matches($el)"
+                            class="sc-post {{ $chatMessage['is_mine'] ? 'is-mine' : '' }} {{ $chatMessage['mentions_me'] ? 'is-mention' : '' }}"
                         >
                             @if ($chatMessage['photo_url'])
-                                <button type="button" @click="showProfilePhoto(@js($chatMessage['photo_url']), @js($chatMessage['name']))" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-normal outline-none focus:outline-none focus:ring-0 {{ $chatMessage['is_mine'] ? 'border border-black bg-black text-white' : 'border border-zinc-200 bg-zinc-100 text-black' }}" title="Ampliar foto de {{ $chatMessage['name'] }}" aria-label="Ampliar foto de {{ $chatMessage['name'] }}">
+                                <button type="button" @click="showProfilePhoto(@js($chatMessage['photo_url']), @js($chatMessage['name']))" class="sc-avatar outline-none focus:outline-none focus:ring-0" title="Ampliar foto de {{ $chatMessage['name'] }}" aria-label="Ampliar foto de {{ $chatMessage['name'] }}">
                                     <img src="{{ $chatMessage['photo_url'] }}" alt="Foto de {{ $chatMessage['name'] }}" class="h-full w-full rounded-full object-cover">
                                 </button>
                             @else
-                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-normal {{ $chatMessage['is_mine'] ? 'border border-black bg-black text-white' : 'border border-zinc-200 bg-zinc-100 text-black' }}" title="{{ $chatMessage['name'] }}">
-                                    {{ $initials ?: '?' }}
-                                </span>
+                                <span class="sc-avatar" title="{{ $chatMessage['name'] }}">{{ $initials ?: '?' }}</span>
                             @endif
 
-                            <div class="max-w-[min(78%,760px)] rounded-xl border shadow-[0_3px_10px_rgba(0,0,0,0.04)] {{ $chatMessage['sticker_url'] ? 'border-transparent bg-transparent p-0 shadow-none' : 'p-[20px] '.($chatMessage['is_mine'] ? 'border-zinc-300 bg-zinc-50' : 'border-zinc-200 bg-white/90') }}">
-                                <div class="{{ $chatMessage['sticker_url'] ? 'hidden' : 'flex' }} min-w-0 items-start gap-[15px] border-b border-zinc-200 pb-[15px]">
-                                    <div class="min-w-0 flex-1">
-                                        <a href="{{ $chatMessage['is_mine'] ? route('profile.show') : route('profiles.show', $chatMessage['user_id']) }}" class="block truncate font-normal text-black hover:text-zinc-600">{{ $chatMessage['name'] }}</a>
-                                        <p class="mt-[5px] truncate text-[15px] text-zinc-500">{{ $chatMessage['email'] }}</p>
-                                    </div>
-                                    <div class="flex shrink-0 items-center gap-[10px]">
-                                        <span class="text-[15px] text-zinc-500">{{ $chatMessage['time'] }}</span>
-                                        @if ($chatMessage['can_delete'])
-                                            <button
-                                                type="button"
-                                                wire:click="deleteMessage({{ $chatMessage['id'] }})"
-                                                wire:confirm="¿Deseas eliminar este mensaje?"
-                                                wire:loading.attr="disabled"
-                                                wire:target="deleteMessage({{ $chatMessage['id'] }})"
-                                                class="no-print inline-flex h-6 w-6 items-center justify-center rounded-md bg-transparent text-gray-300 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-wait disabled:opacity-50"
-                                                aria-label="Eliminar mensaje"
-                                                title="Eliminar mensaje"
-                                            >
-                                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.9 12.1A2 2 0 0116.1 21H7.9a2 2 0 01-2-1.9L5 7m3 0V4.8A1.8 1.8 0 019.8 3h4.4A1.8 1.8 0 0116 4.8V7M3 7h18" /></svg>
-                                            </button>
-                                        @endif
-                                    </div>
+                            <div class="sc-post-body">
+                                <div class="sc-post-head">
+                                    <a href="{{ $profileUrl }}" class="sc-post-name sc-clip">{{ $chatMessage['name'] }}</a>
+                                    @if ($chatMessage['is_mine'])
+                                        <span class="sc-tag">Tú</span>
+                                    @elseif ($chatMessage['mentions_me'])
+                                        <span class="sc-tag is-mention">Te menciona</span>
+                                    @endif
+                                    <span class="sc-post-time">{{ $chatMessage['time'] }}</span>
                                 </div>
+                                <span class="sc-post-mail sc-clip">{{ $chatMessage['email'] }}</span>
                                 @if ($chatMessage['is_deleted'])
-                                    <p class="mt-[15px] italic leading-6 text-zinc-400">Mensaje eliminado</p>
+                                    <p class="sc-post-text is-deleted">Mensaje eliminado</p>
                                 @else
                                     @if ($chatMessage['sticker_url'])
-                                        <div class="group">
-                                            <div class="mb-[10px] flex items-center gap-[10px] text-[15px] {{ $chatMessage['is_mine'] ? 'justify-end text-right' : 'justify-start text-left' }}">
-                                                <a href="{{ $chatMessage['is_mine'] ? route('profile.show') : route('profiles.show', $chatMessage['user_id']) }}" class="max-w-[135px] truncate font-normal text-black hover:text-zinc-600" title="Ver perfil de {{ $chatMessage['name'] }}">{{ $chatMessage['name'] }}</a>
-                                                <span class="shrink-0 text-zinc-500">{{ $chatMessage['time'] }}</span>
-                                            </div>
-                                            <div class="relative">
-                                                <img src="{{ $chatMessage['sticker_url'] }}" alt="Sticker enviado por {{ $chatMessage['name'] }}" class="block h-[180px] w-[180px] rounded-2xl object-cover" title="{{ $chatMessage['name'] }} · {{ $chatMessage['time'] }}">
-                                                @if ($chatMessage['can_delete'])
-                                                    <button type="button" wire:click="deleteMessage({{ $chatMessage['id'] }})" wire:confirm="¿Deseas eliminar este sticker?" wire:loading.attr="disabled" wire:target="deleteMessage({{ $chatMessage['id'] }})" class="no-print absolute right-[10px] top-[10px] inline-flex h-8 w-8 items-center justify-center rounded-full border border-red-200 bg-white/95 text-red-600 opacity-0 shadow-sm outline-none transition group-hover:opacity-100 hover:bg-red-50 focus:opacity-100 focus:outline-none focus:ring-0 disabled:cursor-wait disabled:opacity-50" aria-label="Eliminar sticker" title="Eliminar sticker">
-                                                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6 6l12 12M18 6 6 18" /></svg>
-                                                    </button>
-                                                @endif
-                                            </div>
-                                        </div>
+                                        <img src="{{ $chatMessage['sticker_url'] }}" alt="Sticker enviado por {{ $chatMessage['name'] }}" class="sc-sticker" title="{{ $chatMessage['name'] }} · {{ $chatMessage['time'] }}">
                                     @endif
                                     @if ($chatMessage['message_html'] !== '')
-                                        <p class="mt-[15px] whitespace-pre-wrap break-words leading-6 text-zinc-700">{!! $chatMessage['message_html'] !!}</p>
+                                        <p class="sc-post-text whitespace-pre-wrap break-words">{!! $chatMessage['message_html'] !!}</p>
                                     @endif
                                     @if ($chatMessage['attachments'] !== [])
-                                        <div class="mt-[15px] flex flex-wrap gap-[10px]">
+                                        <div class="flex flex-wrap gap-[15px]">
                                             @foreach ($chatMessage['attachments'] as $file)
                                                 @if ($file['is_image'])
-                                                    <a href="{{ $file['url'] }}" target="_blank" rel="noopener noreferrer" class="block overflow-hidden rounded-xl border border-zinc-200" title="{{ $file['name'] }}">
+                                                    <a href="{{ $file['url'] }}" target="_blank" rel="noopener noreferrer" class="sc-file-image" title="{{ $file['name'] }}">
                                                         <img src="{{ $file['url'] }}" alt="{{ $file['name'] }}" class="block h-[110px] w-[110px] object-cover">
                                                     </a>
                                                 @else
-                                                    <a href="{{ $file['url'] }}" target="_blank" rel="noopener noreferrer" download class="flex h-[50px] w-[240px] items-center gap-[10px] rounded-xl border border-zinc-200 px-[10px] text-black transition-colors hover:bg-zinc-100" title="{{ $file['name'] }}">
-                                                        <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8M8 17h5"/></svg>
+                                                    <a href="{{ $file['url'] }}" target="_blank" rel="noopener noreferrer" download class="sc-file" title="{{ $file['name'] }}">
+                                                        <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8M8 17h5"/></svg>
                                                         <span class="min-w-0 flex-1 truncate leading-none">{{ $file['name'] }}</span>
-                                                        @if ($file['size'] > 0)<span class="shrink-0 leading-none">{{ number_format($file['size'] / 1024, 0) }} KB</span>@endif
+                                                        @if ($file['size'] > 0)<span class="sc-file-size shrink-0 leading-none">{{ number_format($file['size'] / 1024, 0) }} KB</span>@endif
                                                     </a>
                                                 @endif
                                             @endforeach
                                         </div>
                                     @endif
-                                    <div class="no-print mt-[15px] flex items-center gap-[15px] {{ $chatMessage['is_mine'] ? 'justify-end' : 'justify-start' }}">
-                                        <button type="button" wire:click="toggleReaction({{ $chatMessage['id'] }}, 'like')" @mouseenter="showTip($event, 'Me gusta', @js($chatMessage['reaction_users']['like']))" @mouseleave="hideTip()" wire:loading.attr="disabled" wire:target="toggleReaction({{ $chatMessage['id'] }}, 'like')" class="inline-flex h-6 w-6 items-center justify-center bg-transparent p-0 outline-none transition-opacity hover:opacity-60 focus:outline-none focus:ring-0 disabled:opacity-50 {{ $chatMessage['my_reaction'] === 'like' ? 'text-black' : 'text-zinc-400' }}" aria-label="Me gusta" title="Me gusta · {{ $chatMessage['reactions']['like'] }}">
-                                            <svg class="h-4 w-4" fill="{{ $chatMessage['my_reaction'] === 'like' ? 'currentColor' : 'none' }}" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 10v11H3V10h4Zm0 10h10.2a2 2 0 0 0 1.94-1.52l1.5-6A2 2 0 0 0 18.7 10H14l.7-4.2A2.4 2.4 0 0 0 12.33 3L7 10Z" /></svg>
-                                        </button>
-                                        <button type="button" wire:click="toggleReaction({{ $chatMessage['id'] }}, 'heart')" @mouseenter="showTip($event, 'Me encanta', @js($chatMessage['reaction_users']['heart']))" @mouseleave="hideTip()" wire:loading.attr="disabled" wire:target="toggleReaction({{ $chatMessage['id'] }}, 'heart')" class="inline-flex h-6 w-6 items-center justify-center bg-transparent p-0 text-red-700 outline-none transition-opacity hover:opacity-60 focus:outline-none focus:ring-0 disabled:opacity-50" aria-label="Me encanta" title="Me encanta · {{ $chatMessage['reactions']['heart'] }}">
-                                            <svg class="h-4 w-4" fill="{{ $chatMessage['my_reaction'] === 'heart' ? 'currentColor' : 'none' }}" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z" /></svg>
-                                        </button>
-                                        <button type="button" wire:click="toggleReaction({{ $chatMessage['id'] }}, 'dislike')" @mouseenter="showTip($event, 'No me gusta', @js($chatMessage['reaction_users']['dislike']))" @mouseleave="hideTip()" wire:loading.attr="disabled" wire:target="toggleReaction({{ $chatMessage['id'] }}, 'dislike')" class="inline-flex h-6 w-6 items-center justify-center bg-transparent p-0 outline-none transition-opacity hover:opacity-60 focus:outline-none focus:ring-0 disabled:opacity-50 {{ $chatMessage['my_reaction'] === 'dislike' ? 'text-black' : 'text-zinc-400' }}" aria-label="No me gusta" title="No me gusta · {{ $chatMessage['reactions']['dislike'] }}">
-                                            <svg class="h-4 w-4" fill="{{ $chatMessage['my_reaction'] === 'dislike' ? 'currentColor' : 'none' }}" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 14V3H3v11h4Zm0-10h10.2a2 2 0 0 1 1.94 1.52l1.5 6A2 2 0 0 1 18.7 14H14l.7 4.2A2.4 2.4 0 0 1 12.33 21L7 14Z" /></svg>
-                                        </button>
+                                    <div class="sc-react no-print">
+                                        @foreach (['like' => ['Me gusta', 'M7 10v11H3V10h4Zm0 10h10.2a2 2 0 0 0 1.94-1.52l1.5-6A2 2 0 0 0 18.7 10H14l.7-4.2A2.4 2.4 0 0 0 12.33 3L7 10Z'], 'dislike' => ['No me gusta', 'M7 14V3H3v11h4Zm0-10h10.2a2 2 0 0 1 1.94 1.52l1.5 6A2 2 0 0 1 18.7 14H14l.7 4.2A2.4 2.4 0 0 1 12.33 21L7 14Z']] as $reactionKey => [$reactionLabel, $reactionPath])
+                                            <button type="button"
+                                                wire:click="toggleReaction({{ $chatMessage['id'] }}, '{{ $reactionKey }}')"
+                                                @click="$el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.16, 1, .3, 1)' })"
+                                                @mouseenter="showTip($event, @js($reactionLabel), @js($chatMessage['reaction_users'][$reactionKey]))" @mouseleave="hideTip()"
+                                                wire:loading.attr="disabled" wire:target="toggleReaction({{ $chatMessage['id'] }}, '{{ $reactionKey }}')"
+                                                class="sc-react-btn {{ ($chatMessage['my_reaction'] === $reactionKey) ? 'is-on' : '' }} focus:outline-none focus:ring-0"
+                                                aria-pressed="{{ ($chatMessage['my_reaction'] === $reactionKey) ? 'true' : 'false' }}" aria-label="{{ $reactionLabel }}">
+                                                <svg class="h-[15px] w-[15px] shrink-0" fill="{{ ($chatMessage['my_reaction'] === $reactionKey) ? 'currentColor' : 'none' }}" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="{{ $reactionPath }}" /></svg>
+                                                <span>{{ $chatMessage['reactions'][$reactionKey] }}</span>
+                                            </button>
+                                        @endforeach
                                     </div>
                                 @endif
                             </div>
                         </article>
                     @empty
-                        <div class="flex min-h-[390px] flex-col items-center justify-center px-6 text-center">
-                            <span class="flex h-16 w-16 items-center justify-center rounded-full border border-gray-200 text-gray-300">
-                                <svg class="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 10h8m-8 4h5m8-2a9 9 0 01-9 9 9.8 9.8 0 01-4-.84L3 21l.84-5A9 9 0 1121 12z" /></svg>
-                            </span>
-                            <p class="mt-4 font-normal text-gray-600">Inicia la conversación del día</p>
-                            <p class="mt-1 max-w-sm text-[15px] text-gray-400">Escribe el primer mensaje para solicitar ayuda o conversar con los demás colaboradores.</p>
+                        <div class="sc-empty">
+                            <span class="sc-empty-icon" aria-hidden="true"><svg class="h-[20px] w-[20px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="M8 10h8m-8 4h5m8-2a9 9 0 01-9 9 9.8 9.8 0 01-4-.84L3 21l.84-5A9 9 0 1121 12z" /></svg></span>
+                            <p class="sc-h2">Inicia la conversación</p>
+                            <p class="sc-muted">Escribe el primer mensaje para pedir ayuda o conversar con los demás colaboradores.</p>
                         </div>
                     @endforelse
                 </div>
@@ -481,6 +498,7 @@
                 </div>
             </aside>
         </div>
+
     </main>
 
     </div>
@@ -497,7 +515,6 @@
             <span class="panel-surface panel-border absolute h-[11px] w-[11px] rotate-45" :class="tip.below ? '-top-[6px] border-l border-t' : '-bottom-[6px] border-b border-r'" :style="`left:calc(50% + ${tip.arrow || 0}px - 5.5px)`"></span>
         </div>
     </template>
-
 
     <template x-teleport="body">
         <div
