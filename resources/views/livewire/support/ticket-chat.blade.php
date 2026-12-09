@@ -538,36 +538,174 @@
     </template>
 
     <style>
-        [data-support-chat-panel] {
-            display: grid !important;
-            grid-template-columns: 360px minmax(0, 1fr);
-            align-items: stretch;
-            gap: 30px;
-        }
-        [data-support-chat-panel] > aside {
-            width: 360px;
-            min-width: 360px;
-            max-height: none;
-        }
-        [data-support-chat-panel] > :last-child { min-width: 0; }
+        /* Mismo diseño que Administración: dos columnas (conversación + 400px), 50px entre bloques y 20px dentro */
+        [data-support-chat-panel] { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; align-items: stretch; gap: 50px; }
         @media (min-width: 1280px) {
-            [data-support-chat-panel] { gap: 50px; }
+            [data-support-chat-panel] { grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr); flex: none; height: max(720px, calc(var(--app-dvh) - 83px)); }
         }
         [data-support-chat] {
             --chat-green: #15803d;
-            --panel-muted: var(--panel-text);
+            --panel-border: #a1a1aa;
+            --panel-hover: #f1f1f4;
+            --panel-muted: #6b6b6b;
+            --sc-soft: color-mix(in srgb, var(--panel-accent) 6%, var(--panel-surface));
+            --sc-blue: #1d4ed8;
+            --sc-mine-bg: color-mix(in srgb, var(--sc-blue) 9%, var(--panel-surface));
+            --sc-mine-border: color-mix(in srgb, var(--sc-blue) 30%, var(--panel-border));
         }
-        html.module-dark-theme [data-support-chat] { --chat-green: #4ade80; }
+        html.module-dark-theme [data-support-chat] { --chat-green: #4ade80; --panel-border: #52525b; --panel-hover: #131316; --panel-muted: #949494; --sc-soft: #111116; --sc-blue: #60a5fa; --sc-mine-bg: color-mix(in srgb, var(--sc-blue) 14%, var(--panel-surface)); --sc-mine-border: color-mix(in srgb, var(--sc-blue) 40%, var(--panel-border)); }
         [data-support-chat] * { font-weight: 400; }
-        [data-support-chat] .chat-primary {
-            border: 1px solid var(--chat-green);
-            background-color: color-mix(in srgb, var(--chat-green) 12%, var(--panel-surface));
-            color: var(--chat-green);
-            transition: background-color 150ms ease;
+        /* Títulos con 20px visibles entre renglones (se recorta el aire de arriba y abajo de cada línea) */
+        [data-support-chat] :is(.sc-title, .sc-sub, .sc-h2, .sc-muted) { margin: 0; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
+        [data-support-chat] .sc-title { font-size: 30px; font-weight: 600; letter-spacing: -.02em; color: var(--panel-text); }
+        [data-support-chat] .sc-sub { margin-top: 20px; font-size: 15px; color: var(--panel-muted); }
+        [data-support-chat] .sc-link { color: var(--chat-green); font-weight: 500; transition: opacity 150ms ease; }
+        [data-support-chat] .sc-link:hover { opacity: .75; }
+        [data-support-chat] .sc-h2 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; color: var(--panel-text); }
+        [data-support-chat] p.sc-muted { margin-top: 20px; margin-bottom: 0; font-size: 15px; color: var(--panel-muted); }
+        [data-support-chat] .sc-muted-icon { color: var(--panel-muted); }
+        [data-support-chat] .sc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; }
+        /* El bloque del título mide lo mismo (50px) en las dos columnas: así la búsqueda, el total y las dos cajas quedan alineados */
+        [data-support-chat] .sc-head > .min-w-0 { display: flex; min-height: 50px; flex: 1 1 240px; flex-direction: column; justify-content: center; }
+        [data-support-chat] .sc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; }
+        [data-support-chat] .sc-chip { display: inline-flex; align-items: center; justify-content: center; gap: 15px; min-height: 50px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1; color: var(--panel-text); white-space: nowrap; transition: background-color 150ms ease, opacity 150ms ease; }
+        [data-support-chat] .sc-chip.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); cursor: pointer; }
+        [data-support-chat] .sc-chip.is-on:hover { opacity: .85; }
+        [data-support-chat] .sc-count { cursor: default; }
+        [data-support-chat] .sc-live-dot { height: 8px; width: 8px; flex: none; border-radius: 9999px; background: #10b981; animation: sc-pulse 2.4s ease-out infinite; }
+        [data-support-chat] .sc-field { min-height: 50px; border: 1px solid var(--panel-border) !important; border-radius: 18px !important; background: var(--panel-surface) !important; color: var(--panel-text); font-size: 15px; box-shadow: none !important; transition: background-color 150ms ease; }
+        [data-support-chat] .sc-field:hover, [data-support-chat] .sc-field:focus { background: var(--panel-hover) !important; }
+        [data-support-chat] .sc-field::placeholder { color: var(--panel-muted); }
+        [data-support-chat] .sc-field::-webkit-search-cancel-button { display: none; }
+        /* Caja de la conversación y escritura de mensajes */
+        [data-support-chat] .sc-box { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); }
+        [data-support-chat] .sc-composer { border-top: 1px solid var(--panel-border); background: var(--panel-surface); padding: 20px; }
+        [data-support-chat] .sc-composer .support-message-input { min-height: 50px; border-color: var(--panel-border) !important; border-radius: 18px; background: var(--panel-surface) !important; transition: background-color 150ms ease; }
+        [data-support-chat] .sc-composer .support-message-input:hover,
+        [data-support-chat] .sc-composer .support-message-input:focus { background: var(--panel-hover) !important; }
+        [data-support-chat] .sc-composer #chat-send { height: 50px; min-height: 50px; padding-block: 0; border-radius: 18px; }
+        [data-support-chat] .sc-composer #chat-send svg { transition: transform 200ms cubic-bezier(.16, 1, .3, 1); }
+        [data-support-chat] .sc-composer #chat-send:hover:not(:disabled) svg { transform: translate(3px, -2px); }
+        [data-support-chat] button.sc-chip { cursor: pointer; }
+        [data-support-chat] button.sc-chip:not(.is-on):hover { background: var(--panel-hover); }
+        [data-support-chat] button.sc-chip:disabled { opacity: .6; cursor: wait; }
+        /* Búsqueda y filtro en un renglón, como en Administración */
+        [data-support-chat] .sc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+        [data-support-chat] .sc-search { flex: 1 1 260px; min-width: 0; }
+        [data-support-chat] .sc-filter { position: relative; flex: 0 0 240px; min-width: 0; }
+        [data-support-chat] .sc-filter-btn { width: 100%; justify-content: flex-start; }
+        [data-support-chat] .sc-filter-btn.is-filtered { background: var(--panel-hover); }
+        [data-support-chat] .sc-menu { position: absolute; left: 0; right: 0; top: calc(100% + 10px); z-index: 40; overflow: hidden; padding: 5px 0; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
+        [data-support-chat] .sc-menu-option { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 20px; text-align: left; font-size: 15px; line-height: 15px; color: var(--panel-text); transition: background-color 150ms ease, color 150ms ease; }
+        [data-support-chat] .sc-menu-option:hover { background: var(--panel-hover); }
+        [data-support-chat] .sc-menu-option[aria-selected="true"] { background: var(--panel-hover); color: var(--sc-blue); }
+        [data-support-chat] .sc-menu-option[aria-selected="true"] svg { color: var(--sc-blue); }
+        /* Desvanecido arriba/abajo del área de mensajes: solo visible mientras hay más para hacer scroll */
+        [data-support-chat] .sc-fade { position: absolute; left: 1px; right: 1px; height: 40px; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 200ms ease; }
+        /* Como el panel lateral derecho de Administración: el contenido se desvanece 40px arriba y abajo siguiendo el
+           desplazamiento (al llegar al principio o al final el borde queda nítido). Las capas .sc-fade solo quedan para
+           navegadores sin animaciones ligadas al scroll. */
+        @@property --sc-fade-top { syntax: '<length>'; inherits: false; initial-value: 0px; }
+        @@property --sc-fade-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
+        @keyframes sc-fade-top { from { --sc-fade-top: 0px; } to { --sc-fade-top: 40px; } }
+        @keyframes sc-fade-bottom { from { --sc-fade-bottom: 40px; } to { --sc-fade-bottom: 0px; } }
+        @supports (animation-timeline: scroll()) {
+            [data-support-chat] :is(#chat-messages, [data-support-online-users]) {
+                -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sc-fade-top), #000 calc(100% - var(--sc-fade-bottom)), transparent 100%);
+                mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sc-fade-top), #000 calc(100% - var(--sc-fade-bottom)), transparent 100%);
+                animation: sc-fade-top linear both, sc-fade-bottom linear both;
+                animation-timeline: scroll(self), scroll(self);
+                animation-range: 0px 40px, calc(100% - 40px) 100%;
+            }
+            [data-support-chat] .sc-fade { display: none; }
         }
-        [data-support-chat] .chat-primary:hover { background-color: color-mix(in srgb, var(--chat-green) 20%, var(--panel-surface)); }
-        /* La fila que toca el borde de abajo no dibuja su línea: esa línea ya la dibuja el pie (así nunca se ve doble) */
-        [data-support-chat] [data-online-row][data-edge] { border-bottom-color: transparent !important; }
+        [data-support-chat] .sc-fade.is-visible { opacity: 1; }
+        [data-support-chat] .sc-fade-top { top: 20px; background: linear-gradient(to bottom, var(--panel-surface), transparent); }
+        [data-support-chat] .sc-fade-bottom { bottom: 20px; background: linear-gradient(to top, var(--panel-surface), transparent); }
+        /* Foro: un separador por día y cada mensaje en su tarjeta */
+        /* El área que se desplaza queda 20px separada del borde de arriba y de abajo de la caja: el desvanecido empieza ahí
+           y los mensajes nunca tocan el borde. Mientras se muestra el aviso de quién escribe, abajo se deja lugar para él. */
+        [data-support-chat] #chat-messages { top: 20px; bottom: 20px; }
+        [data-support-chat] .sc-feed { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 0 20px; }
+        [data-support-chat] .sc-feed.is-typing { padding-bottom: 50px; }
+        [data-support-chat] .sc-feed > * { flex-shrink: 0; }
+        [data-support-chat] .sc-day { align-self: stretch; display: flex; align-items: center; gap: 15px; color: var(--panel-muted); }
+        [data-support-chat] .sc-day::before, [data-support-chat] .sc-day::after { content: ''; height: 1px; flex: 1 1 0; background: var(--panel-border); opacity: .6; }
+        [data-support-chat] .sc-day > span { display: inline-flex; min-height: 36px; align-items: center; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); line-height: 1; white-space: nowrap; }
+        /* Burbujas de chat: no ocupan todo el ancho, las propias se alinean a la derecha con acento azul */
+        [data-support-chat] .sc-post { display: flex; width: fit-content; max-width: min(620px, 75%); min-width: 0; align-items: flex-start; gap: 15px; padding: 20px; border: 1px solid transparent; border-radius: 18px; background: var(--panel-surface); box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .06); transition: background-color 150ms ease, box-shadow 150ms ease; animation: sc-post-in 420ms cubic-bezier(.16, 1, .3, 1) backwards; }
+        [data-support-chat] .sc-post.is-mine { align-self: flex-end; background: var(--sc-mine-bg); box-shadow: 0 1px 2px rgba(29, 78, 216, .07), 0 4px 16px rgba(29, 78, 216, .1); border-bottom-right-radius: 6px; }
+        [data-support-chat] .sc-post:not(.is-mine) { border-bottom-left-radius: 6px; }
+        [data-support-chat] .sc-post.is-mention { box-shadow: inset 4px 0 0 var(--chat-green); }
+        [data-support-chat] .sc-post-body { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 15px; }
+        [data-support-chat] .sc-post-head { display: flex; min-width: 0; align-items: center; gap: 15px; }
+        [data-support-chat] .sc-post-name { min-width: 0; font-weight: 600; line-height: 15px; color: var(--panel-text); transition: opacity 150ms ease; }
+        [data-support-chat] .sc-post-name:hover { opacity: .7; }
+        [data-support-chat] .sc-post-time { margin-left: auto; flex: none; line-height: 15px; color: var(--panel-muted); }
+        [data-support-chat] .sc-post-mail { display: block; line-height: 15px; color: var(--panel-muted); }
+        [data-support-chat] .sc-post-text { margin: 0; color: var(--panel-text); }
+        [data-support-chat] .sc-post-text.is-deleted { font-style: italic; color: var(--panel-muted); }
+        [data-support-chat] .sc-tag { display: inline-flex; flex: none; min-height: 26px; align-items: center; padding: 0 10px; border-radius: 9999px; background: var(--panel-hover); line-height: 1; color: var(--panel-text); }
+        [data-support-chat] .sc-tag.is-mention { background: color-mix(in srgb, var(--chat-green) 12%, var(--panel-surface)); color: var(--chat-green); }
+        [data-support-chat] .sc-sticker { display: block; height: 180px; width: 180px; border-radius: 18px; object-fit: cover; }
+        [data-support-chat] .sc-file-image { display: block; overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; transition: opacity 150ms ease; }
+        [data-support-chat] .sc-file-image:hover { opacity: .85; }
+        [data-support-chat] .sc-file { display: flex; height: 50px; width: 260px; max-width: 100%; align-items: center; gap: 15px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; color: var(--panel-text); transition: background-color 150ms ease; }
+        [data-support-chat] .sc-file:hover { background: var(--panel-hover); }
+        [data-support-chat] .sc-file-size { color: var(--panel-muted); }
+        [data-support-chat] .sc-react { display: flex; flex-wrap: wrap; gap: 15px; }
+        [data-support-chat] .sc-react-btn { display: inline-flex; min-height: 36px; align-items: center; gap: 10px; padding: 0 15px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1; color: var(--panel-text); cursor: pointer; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
+        [data-support-chat] .sc-react-btn:hover { background: var(--panel-hover); }
+        [data-support-chat] .sc-react-btn.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
+        [data-support-chat] .sc-react-btn:disabled { opacity: .6; cursor: wait; }
+        [data-support-chat] .sc-empty { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 50px 20px; text-align: center; }
+        [data-support-chat] .sc-empty p.sc-muted { margin-top: 0; }
+        [data-support-chat] .sc-empty-icon { display: grid; height: 50px; width: 50px; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; color: var(--panel-muted); animation: sc-breathe 2.4s ease-in-out infinite; }
+        @supports (text-box: trim-both cap alphabetic) {
+            [data-support-chat] .sc-post-body:not(#_) { gap: 20px; }
+            [data-support-chat] :is(.sc-post-name, .sc-post-time, .sc-post-mail, .sc-post-text):not(#_) { line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
+        }
+        /* Vida: los bloques entran con un deslizamiento corto y las fotos de «En línea ahora» tienen un aro que gira, como en Administración */
+        [data-support-chat] .sc-rise { animation: sc-rise 560ms cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(var(--d, 0) * 80ms); }
+        [data-support-chat] .sc-side-row .sc-avatar::after { content: ''; position: absolute; inset: -1px; border-radius: 9999px; background: conic-gradient(from 0deg, transparent 0 60%, rgba(0, 0, 0, .5) 96%, transparent 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px), #000 calc(100% - .75px), transparent 100%); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px), #000 calc(100% - .75px), transparent 100%); will-change: rotate; animation: sc-ring 2.8s linear infinite; animation-delay: calc(var(--i, 0) * -350ms); pointer-events: none; }
+        html.module-dark-theme [data-support-chat] .sc-side-row .sc-avatar::after { background: conic-gradient(from 0deg, transparent 0 60%, rgba(255, 255, 255, .6) 96%, transparent 100%); }
+        [data-support-chat] .sc-online-dot { z-index: 1; animation: sc-pulse 2.4s ease-out infinite; animation-delay: calc(var(--i, 0) * -400ms); }
+        @keyframes sc-rise { from { opacity: 0; translate: 0 12px; } }
+        @keyframes sc-post-in { from { opacity: 0; translate: 0 8px; } }
+        @keyframes sc-ring { to { rotate: 360deg; } }
+        @keyframes sc-pulse { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, .45); } 70%, 100% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); } }
+        @keyframes sc-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+        @media (prefers-reduced-motion: reduce) {
+            [data-support-chat] :is(.sc-rise, .sc-post, .sc-online-dot, .sc-empty-icon), [data-support-chat] .sc-side-row .sc-avatar::after { animation: none; }
+        }
+        /* «En línea ahora»: lista como «Apartados» de Administración (círculos de 50px, nombre y correo con 20px entre ellos) */
+        [data-support-chat] .sc-side-list { overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); }
+        [data-support-chat] .sc-side-row { display: flex; width: 100%; min-width: 0; align-items: center; gap: 15px; padding: 20px; color: var(--panel-text); transition: background-color 150ms ease; animation: sc-side-drop 450ms cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+        [data-support-chat] .sc-side-row:hover { background: var(--panel-hover); }
+        [data-support-chat] .sc-avatar { position: relative; display: grid; height: 50px; width: 50px; flex: none; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; background: var(--sc-soft); font-size: 15px; font-weight: 600; color: var(--panel-text); }
+        [data-support-chat] .sc-online-dot { position: absolute; right: 0; bottom: 0; height: 12px; width: 12px; border: 2px solid var(--panel-surface); border-radius: 9999px; background: #10b981; }
+        [data-support-chat] .sc-side-text { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 15px; }
+        [data-support-chat] .sc-side-name { display: block; font-weight: 600; line-height: 15px; color: var(--panel-text); transition: opacity 150ms ease; }
+        [data-support-chat] .sc-side-name:hover { opacity: .7; }
+        [data-support-chat] .sc-side-name .sc-you { font-weight: 400; color: var(--panel-muted); }
+        [data-support-chat] .sc-side-meta { display: block; line-height: 15px; color: var(--panel-muted); }
+        [data-support-chat] .sc-clip { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+        [data-support-chat] .sc-side-empty { padding: 20px; color: var(--panel-muted); }
+        @supports (text-box: trim-both cap alphabetic) {
+            [data-support-chat] .sc-side-text:not(#_) { gap: 20px; }
+            [data-support-chat] :is(.sc-side-name, .sc-side-meta):not(#_) { line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
+            [data-support-chat] .sc-clip:not(#_) { overflow: clip; overflow-clip-margin: 6px; }
+        }
+        @keyframes sc-side-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { [data-support-chat] .sc-side-row { animation: none; } }
+        /* Botón principal en negro (blanco en oscuro), como «Agregar» de Administración */
+        [data-support-chat] .chat-primary {
+            border: 1px solid var(--panel-text);
+            background-color: var(--panel-text);
+            color: var(--panel-surface);
+            transition: opacity 150ms ease;
+        }
+        [data-support-chat] .chat-primary:hover:not(:disabled) { opacity: .85; }
         /* Puntitos de «escribiendo» (mismos que en Preguntas) */
         .chat-typing-dot { width: 4px; height: 4px; border-radius: 9999px; background: currentColor; animation: chat-typing 1.2s infinite ease-in-out; }
         .chat-typing-dot:nth-child(2) { animation-delay: 0.18s; }
