@@ -253,14 +253,14 @@ return [
         'administracion' => [
             'label' => 'Administración',
             'icon' => 'administracion',
-            'menu' => 'Información › Administración',
+            'menu' => 'General › Administración',
             'summary' => 'Administración concentra a los colaboradores y la estructura de la organización: usuarios, roles, puestos, áreas, permisos, clientes, asignaciones y actividades. Cada apartado muestra sus registros en tarjetas con buscador, filtro y el botón para agregar; al abrir una tarjeta se despliega un panel lateral para revisar, editar o eliminar.',
             'items' => [
                 'que_hay' => [
                     'question' => '¿Qué puedo gestionar en Administración?',
                     'answer' => 'Usuarios, roles, puestos, áreas, permisos, clientes, asignaciones y actividades. Eliges el apartado en la columna “Apartados” de la derecha; en pantallas pequeñas, en la lista que está debajo del título.',
                     'steps' => [
-                        'Entra a Información › Administración.',
+                        'Entra a General › Administración.',
                         'En “Apartados” elige la sección que quieres administrar; cada fila indica cuántos registros tiene.',
                         'Revisa las tarjetas: el aro muestra qué tan completo está el registro o cuántas personas tiene, y con las flechas laterales ves más datos.',
                         'Usa las flechas de abajo para pasar a la siguiente página de tarjetas.',
