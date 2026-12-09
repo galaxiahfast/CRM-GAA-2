@@ -511,36 +511,7 @@ class SupportModuleTest extends TestCase
         Carbon::setTestNow();
     }
 
-    public function test_users_can_delete_their_own_messages_but_not_messages_from_others(): void
-    {
-        $author = User::factory()->create();
-        $otherUser = User::factory()->create();
-        $ownMessage = SupportChatMessage::create([
-            'user_id' => $author->id,
-            'message' => 'Mensaje que eliminaré.',
-        ]);
-        $otherMessage = SupportChatMessage::create([
-            'user_id' => $otherUser->id,
-            'message' => 'Mensaje de otra persona.',
-        ]);
-
-        Livewire::actingAs($author)
-            ->test(TicketChat::class)
-            ->call('deleteMessage', $ownMessage->id)
-            ->assertSee('Mensaje eliminado')
-            ->assertDontSee('Mensaje que eliminaré.');
-
-        $this->assertSoftDeleted('support_chat_messages', ['id' => $ownMessage->id]);
-
-        Livewire::actingAs($author)
-            ->test(TicketChat::class)
-            ->call('deleteMessage', $otherMessage->id)
-            ->assertForbidden();
-
-        $this->assertNotSoftDeleted('support_chat_messages', ['id' => $otherMessage->id]);
-    }
-
-    public function test_administrators_can_delete_messages_from_any_user(): void
+    public function test_the_forum_keeps_every_message_and_nobody_can_delete_them(): void
     {
         $administratorRole = Role::create([
             'role' => 'Administrador',
@@ -550,16 +521,43 @@ class SupportModuleTest extends TestCase
         $author = User::factory()->create();
         $message = SupportChatMessage::create([
             'user_id' => $author->id,
-            'message' => 'Mensaje moderado por administración.',
+            'message' => 'Mensaje que se queda en el foro.',
         ]);
 
-        Livewire::actingAs($administrator)
-            ->test(TicketChat::class)
-            ->call('deleteMessage', $message->id)
-            ->assertSee('Mensaje eliminado')
-            ->assertDontSee('Mensaje moderado por administración.');
+        foreach ([$author, $administrator] as $user) {
+            Livewire::actingAs($user)
+                ->test(TicketChat::class)
+                ->assertSee('Mensaje que se queda en el foro.')
+                ->assertDontSee('Eliminar mensaje')
+                ->assertDontSee('wire:confirm', false);
+        }
 
-        $this->assertSoftDeleted('support_chat_messages', ['id' => $message->id]);
+        $this->assertFalse(method_exists(TicketChat::class, 'deleteMessage'));
+        $this->assertNotSoftDeleted('support_chat_messages', ['id' => $message->id]);
+    }
+
+    public function test_the_forum_marks_mentions_files_and_your_own_messages_for_the_filter(): void
+    {
+        $reader = User::factory()->create(['name' => 'Laura', 'last_name' => 'Méndez']);
+        $other = User::factory()->create();
+        SupportChatMessage::create(['user_id' => $reader->id, 'message' => 'Mi propio mensaje.']);
+        SupportChatMessage::create(['user_id' => $other->id, 'message' => 'Hola @laura-mendez-'.$reader->id.' ¿me ayudas?']);
+        SupportChatMessage::create(['user_id' => $other->id, 'message' => '', 'sticker_key' => 'ternura']);
+
+        $component = Livewire::actingAs($reader)->test(TicketChat::class);
+        $messages = collect($component->get('messages'))->keyBy('message');
+
+        $this->assertTrue($messages['Mi propio mensaje.']['is_mine']);
+        $this->assertTrue($messages['Hola @laura-mendez-'.$reader->id.' ¿me ayudas?']['mentions_me']);
+        $this->assertTrue($messages['']['has_files']);
+        $this->assertSame(SupportChatMessage::withTrashed()->count(), $component->get('totalMessages'));
+
+        $component
+            ->assertSee('Te menciona')
+            ->assertSee('data-mentions="1"', false)
+            ->assertSee('data-files="1"', false)
+            ->assertSee('Todos los mensajes')
+            ->assertDontSee('Tutorial rápido');
     }
 
     public function test_profile_photos_are_rendered_in_ticket_chat(): void
