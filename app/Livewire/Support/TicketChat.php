@@ -37,6 +37,9 @@ class TicketChat extends Component
 
     public bool $hasOlderMessages = false;
 
+    /** Total de mensajes guardados (el foro no se borra: se muestran los más recientes y «Cargar anteriores» trae más). */
+    public int $totalMessages = 0;
+
     private const MAX_FILES = 10;
 
     private const FILE_MIMES = ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt', 'zip'];
@@ -68,8 +71,6 @@ class TicketChat extends Component
     /** @var array<int, int> */
     public array $alwaysOnlineUserIds = [];
 
-    public bool $canDeleteAllMessages = false;
-
     /** Cambia con cada intento de envío para que el aviso emergente de error vuelva a mostrarse. */
     public int $errorSeq = 0;
 
@@ -80,7 +81,6 @@ class TicketChat extends Component
         $now = Carbon::now($this->timezone());
         $this->todayLabel = $now->locale('es')->translatedFormat('d M Y');
         $this->automatedUserId = (int) $this->automatedUser()->id;
-        $this->canDeleteAllMessages = $this->isSupportAdministrator(auth()->user()->loadMissing('role'));
         $this->alwaysOnlineUserIds = User::query()
             ->whereIn('email', (array) config('support.always_online_emails', []))
             ->pluck('id')
@@ -333,23 +333,10 @@ class TicketChat extends Component
         $this->dispatch('support-chat-seen');
     }
 
-    public function deleteMessage(int $messageId): void
-    {
-        $message = SupportChatMessage::query()->findOrFail($messageId);
-        $user = User::query()->with('role')->findOrFail((int) auth()->id());
-
-        abort_unless(
-            (int) $message->user_id === (int) $user->id || $this->isSupportAdministrator($user),
-            403
-        );
-
-        $message->delete();
-        $this->refreshMessages();
-    }
-
     public function toggleReaction(int $messageId, string $reaction): void
     {
-        abort_unless(in_array($reaction, ['like', 'heart', 'dislike'], true), 422);
+        // Solo «Me gusta» y «No me gusta». Un «Me encanta» de antes cuenta como «Me gusta».
+        abort_unless(in_array($reaction, ['like', 'dislike'], true), 422);
 
         $message = SupportChatMessage::query()->findOrFail($messageId);
         $userId = (int) auth()->id();
@@ -360,7 +347,7 @@ class TicketChat extends Component
             ->where('user_id', $userId)
             ->first();
 
-        if ($existing?->reaction === $reaction) {
+        if ($existing && $this->normalizedReaction($existing->reaction) === $reaction) {
             $existing->delete();
         } elseif ($existing) {
             $existing->update(['reaction' => $reaction]);
@@ -401,7 +388,9 @@ class TicketChat extends Component
         $currentUserId = (int) auth()->id();
 
         // Los mensajes se conservan: se cargan los más recientes y «Cargar anteriores» trae más
-        $this->hasOlderMessages = SupportChatMessage::query()->withTrashed()->count() > $this->messageLimit;
+        $this->totalMessages = SupportChatMessage::query()->withTrashed()->count();
+        $this->hasOlderMessages = $this->totalMessages > $this->messageLimit;
+        $mentionPattern = '/(?:^|\s)@todos\b|@[\pL\pN._-]+-'.$currentUserId.'\b/ui';
 
         return SupportChatMessage::query()
             ->withTrashed()
@@ -416,9 +405,15 @@ class TicketChat extends Component
             ->get()
             ->reverse()
             ->values()
-            ->map(function (SupportChatMessage $message) use ($currentUserId, $includePdfPhotos): array {
+            ->map(function (SupportChatMessage $message) use ($currentUserId, $includePdfPhotos, $mentionPattern): array {
                 $createdAt = $message->created_at->timezone($this->timezone());
                 $isToday = $createdAt->isSameDay(Carbon::now($this->timezone()));
+                $reactions = $message->reactions->map(function ($reaction) {
+                    $reaction->reaction = $this->normalizedReaction($reaction->reaction);
+
+                    return $reaction;
+                });
+                $attachments = $message->trashed() ? [] : $this->attachmentsOf($message);
 
                 return [
                     'id' => $message->id,
@@ -427,7 +422,7 @@ class TicketChat extends Component
                     'email' => $message->user?->email ?? 'Correo no disponible',
                     'message' => $message->trashed() ? '' : $message->message,
                     'message_html' => $message->trashed() ? '' : $this->highlightMentions($message->message),
-                    'attachments' => $message->trashed() ? [] : $this->attachmentsOf($message),
+                    'attachments' => $attachments,
                     'sticker_url' => ! $message->trashed() && isset(self::STICKERS[$message->sticker_key])
                         ? url('/'.self::STICKERS[$message->sticker_key])
                         : null,
@@ -439,17 +434,17 @@ class TicketChat extends Component
                     'date_label' => ($isToday ? 'Hoy · ' : '').$createdAt->locale('es')->translatedFormat('D d M'),
                     'is_mine' => (int) $message->user_id === $currentUserId,
                     'is_deleted' => $message->trashed(),
-                    'can_delete' => ! $message->trashed()
-                        && ((int) $message->user_id === $currentUserId || $this->canDeleteAllMessages),
+                    // Para el filtro del foro: tus mensajes, los que te mencionan y los que traen archivos
+                    'has_files' => $attachments !== [] || (! $message->trashed() && isset(self::STICKERS[$message->sticker_key])),
+                    'mentions_me' => ! $message->trashed() && preg_match($mentionPattern, (string) $message->message) === 1,
                     'reactions' => [
-                        'like' => $message->reactions->where('reaction', 'like')->count(),
-                        'heart' => $message->reactions->where('reaction', 'heart')->count(),
-                        'dislike' => $message->reactions->where('reaction', 'dislike')->count(),
+                        'like' => $reactions->where('reaction', 'like')->count(),
+                        'dislike' => $reactions->where('reaction', 'dislike')->count(),
                     ],
-                    'my_reaction' => $message->reactions->firstWhere('user_id', $currentUserId)?->reaction,
+                    'my_reaction' => $reactions->firstWhere('user_id', $currentUserId)?->reaction,
                     // Quiénes reaccionaron con cada una (para el globo al pasar el cursor)
-                    'reaction_users' => collect(['like', 'heart', 'dislike'])->mapWithKeys(fn (string $type): array => [
-                        $type => $message->reactions->where('reaction', $type)
+                    'reaction_users' => collect(['like', 'dislike'])->mapWithKeys(fn (string $type): array => [
+                        $type => $reactions->where('reaction', $type)
                             ->map(fn ($reaction): string => (int) $reaction->user_id === $currentUserId
                                 ? 'Tú'
                                 : trim(($reaction->user?->name ?? 'Usuario').' '.($reaction->user?->last_name ?? '')))
@@ -1011,10 +1006,9 @@ class TicketChat extends Component
         return (string) config('app.timezone', 'UTC');
     }
 
-    private function isSupportAdministrator(User $user): bool
+    private function normalizedReaction(?string $reaction): ?string
     {
-        return $user->role?->usesPermissionProfile(Role::PROFILE_ADMINISTRATOR) === true
-            || $user->role?->role === 'Administrador';
+        return $reaction === 'heart' ? 'like' : $reaction;
     }
 
     private function timezone(): string
