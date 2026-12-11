@@ -373,7 +373,6 @@
                     <p class="dash-muted">Del {{ $longDate($appliedDetailFrom) }} al {{ $longDate($appliedDetailTo) }}. Haz clic en un día para editarlo.</p>
                 </div>
                 <div class="dash-meta">
-                    <span class="dash-chip tabular-nums">Tiempo: {{ $fmt($detail->totalSeconds) }}</span>
                     <button type="button" wire:key="mc-add-chip-{{ $canWrite ? 'on' : 'off' }}" @if ($canWrite) wire:click="openCreate" @else disabled title="{{ $writeEnabled ? 'Elige un colaborador para agregar una actividad' : $readOnlyTitle }}" @endif
                             class="dash-chip crono-add focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-40" data-testid="add-activity-chip">
                         <x-hugeicons-add-01 class="h-[15px] w-[15px]" aria-hidden="true" />
