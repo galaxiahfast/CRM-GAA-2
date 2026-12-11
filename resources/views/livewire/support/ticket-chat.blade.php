@@ -268,68 +268,116 @@
                             data-files="{{ $chatMessage['has_files'] ? 1 : 0 }}"
                             data-likes="{{ $chatMessage['reactions']['like'] }}"
                             x-show="matches($el)"
-                            class="sc-post {{ $chatMessage['is_mine'] ? 'is-mine' : '' }} {{ $chatMessage['mentions_me'] ? 'is-mention' : '' }}"
+                            @contextmenu="openReact($event, $el)"
+                            @pointerdown="pressStart($event, $el)" @pointermove="pressMove($event)" @pointerup="pressEnd()" @pointercancel="pressEnd()" @pointerleave="pressEnd()"
+                            style="--name-h: {{ [212, 338, 165, 24, 268, 192, 4, 128][$chatMessage['user_id'] % 8] }}"
+                            :class="{ 'is-reacting': reactFor === {{ $chatMessage['id'] }} }"
+                            class="sc-msg {{ $chatMessage['is_mine'] ? 'is-mine' : '' }} {{ $isFirst ? 'is-first' : 'is-cont' }} {{ $chatMessage['mentions_me'] ? 'is-mention' : '' }} {{ $reactionCount > 0 ? 'has-reactions' : '' }}"
                         >
-                            @if ($chatMessage['photo_url'])
-                                <button type="button" @click="showProfilePhoto(@js($chatMessage['photo_url']), @js($chatMessage['name']))" class="sc-avatar outline-none focus:outline-none focus:ring-0" title="Ampliar foto de {{ $chatMessage['name'] }}" aria-label="Ampliar foto de {{ $chatMessage['name'] }}">
-                                    <img src="{{ $chatMessage['photo_url'] }}" alt="Foto de {{ $chatMessage['name'] }}" class="h-full w-full rounded-full object-cover">
-                                </button>
-                            @else
-                                <span class="sc-avatar" title="{{ $chatMessage['name'] }}">{{ $initials ?: '?' }}</span>
-                            @endif
-
-                            <div class="sc-post-body">
-                                <div class="sc-post-head">
-                                    <a href="{{ $profileUrl }}" class="sc-post-name sc-clip">{{ $chatMessage['name'] }}</a>
-                                    @if ($chatMessage['is_mine'])
-                                        <span class="sc-tag">Tú</span>
-                                    @elseif ($chatMessage['mentions_me'])
-                                        <span class="sc-tag is-mention">Te menciona</span>
+                            {{-- Foto solo en los mensajes de los demás (como en un grupo de WhatsApp) --}}
+                            @unless ($chatMessage['is_mine'])
+                                <div class="sc-msg-avatar">
+                                    @if ($chatMessage['photo_url'])
+                                        <button type="button" @click="showProfilePhoto(@js($chatMessage['photo_url']), @js($chatMessage['name']))" class="sc-avatar outline-none focus:outline-none focus:ring-0" title="Ampliar foto de {{ $chatMessage['name'] }}" aria-label="Ampliar foto de {{ $chatMessage['name'] }}">
+                                            <img src="{{ $chatMessage['photo_url'] }}" alt="Foto de {{ $chatMessage['name'] }}" class="h-full w-full rounded-full object-cover">
+                                        </button>
+                                    @else
+                                        <span class="sc-avatar" title="{{ $chatMessage['name'] }}">{{ $initials ?: '?' }}</span>
                                     @endif
-                                    <span class="sc-post-time">{{ $chatMessage['time'] }}</span>
                                 </div>
-                                <span class="sc-post-mail sc-clip">{{ $chatMessage['email'] }}</span>
-                                @if ($chatMessage['is_deleted'])
-                                    <p class="sc-post-text is-deleted">Mensaje eliminado</p>
-                                @else
-                                    @if ($chatMessage['sticker_url'])
-                                        <img src="{{ $chatMessage['sticker_url'] }}" alt="Sticker enviado por {{ $chatMessage['name'] }}" class="sc-sticker" title="{{ $chatMessage['name'] }} · {{ $chatMessage['time'] }}">
-                                    @endif
-                                    @if ($chatMessage['message_html'] !== '')
-                                        <p class="sc-post-text whitespace-pre-wrap break-words">{!! $chatMessage['message_html'] !!}</p>
-                                    @endif
-                                    @if ($chatMessage['attachments'] !== [])
-                                        <div class="flex flex-wrap gap-[15px]">
-                                            @foreach ($chatMessage['attachments'] as $file)
-                                                @if ($file['is_image'])
-                                                    <a href="{{ $file['url'] }}" target="_blank" rel="noopener noreferrer" class="sc-file-image" title="{{ $file['name'] }}">
-                                                        <img src="{{ $file['url'] }}" alt="{{ $file['name'] }}" class="block h-[110px] w-[110px] object-cover">
+                            @endunless
+
+                            <div class="sc-bubble-wrap">
+                                <div class="sc-bubble {{ $stickerOnly ? 'is-sticker' : '' }}">
+                                    @unless ($chatMessage['is_mine'])
+                                        <div class="sc-bname-row">
+                                            <a href="{{ $profileUrl }}" class="sc-bname sc-clip" title="{{ $chatMessage['name'] }} · {{ $chatMessage['email'] }}">{{ $chatMessage['name'] }}</a>
+                                            @if ($chatMessage['mentions_me'])
+                                                <span class="sc-tag is-mention">Te menciona</span>
+                                            @endif
+                                        </div>
+                                    @endunless
+
+                                    @if ($chatMessage['is_deleted'])
+                                        <div class="sc-bline has-text">
+                                            <p class="sc-btext is-deleted">Mensaje eliminado<span class="sc-btime-space" aria-hidden="true">{{ $chatMessage['time'] }}</span></p>
+                                            <span class="sc-btime">{{ $chatMessage['time'] }}</span>
+                                        </div>
+                                    @else
+                                        @if ($chatMessage['sticker_url'])
+                                            <img src="{{ $chatMessage['sticker_url'] }}" alt="Sticker enviado por {{ $chatMessage['name'] }}" class="sc-sticker" draggable="false">
+                                        @endif
+                                        @if ($images !== [])
+                                            <div class="sc-bimgs {{ count($images) === 1 ? 'is-single' : '' }}">
+                                                @foreach ($images as $file)
+                                                    <a href="{{ $file['url'] }}" target="_blank" rel="noopener noreferrer" class="sc-bimg" title="{{ $file['name'] }}">
+                                                        <img src="{{ $file['url'] }}" alt="{{ $file['name'] }}" draggable="false">
                                                     </a>
-                                                @else
-                                                    <a href="{{ $file['url'] }}" target="_blank" rel="noopener noreferrer" download class="sc-file" title="{{ $file['name'] }}">
-                                                        <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8M8 17h5"/></svg>
-                                                        <span class="min-w-0 flex-1 truncate leading-none">{{ $file['name'] }}</span>
-                                                        @if ($file['size'] > 0)<span class="sc-file-size shrink-0 leading-none">{{ number_format($file['size'] / 1024, 0) }} KB</span>@endif
-                                                    </a>
-                                                @endif
-                                            @endforeach
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                        @foreach ($documents as $file)
+                                            @php
+                                                $extension = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+                                                $fileKind = match (true) {
+                                                    $extension === 'pdf' => 'is-pdf',
+                                                    in_array($extension, ['xls', 'xlsx', 'csv'], true) => 'is-sheet',
+                                                    in_array($extension, ['doc', 'docx', 'txt', 'rtf'], true) => 'is-doc',
+                                                    in_array($extension, ['zip', 'rar', '7z'], true) => 'is-zip',
+                                                    default => '',
+                                                };
+                                            @endphp
+                                            <a href="{{ $file['url'] }}" target="_blank" rel="noopener noreferrer" download class="sc-bfile {{ $fileKind }}" title="{{ $file['name'] }}">
+                                                <span class="sc-bfile-icon" aria-hidden="true"><svg class="h-[20px] w-[20px]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Zm0 0v6h6M8 13h8M8 17h5"/></svg></span>
+                                                <span class="sc-bfile-text">
+                                                    <span class="sc-bfile-name sc-clip">{{ $file['name'] }}</span>
+                                                    <span class="sc-bfile-meta">{{ strtoupper($extension) ?: 'ARCHIVO' }}@if ($file['size'] >= 1048576) · {{ number_format($file['size'] / 1048576, 1) }} MB @elseif ($file['size'] > 0) · {{ number_format($file['size'] / 1024, 0) }} KB @endif</span>
+                                                </span>
+                                            </a>
+                                        @endforeach
+                                        {{-- Como WhatsApp: la hora queda en el último renglón si cabe; el espacio invisible le aparta su lugar --}}
+                                        <div class="sc-bline {{ $chatMessage['message_html'] !== '' ? 'has-text' : '' }}">
+                                            @if ($chatMessage['message_html'] !== '')
+                                                <p class="sc-btext">{!! $chatMessage['message_html'] !!}<span class="sc-btime-space" aria-hidden="true">{{ $chatMessage['time'] }}</span></p>
+                                            @endif
+                                            <span class="sc-btime">{{ $chatMessage['time'] }}</span>
                                         </div>
                                     @endif
-                                    <div class="sc-react no-print">
-                                        @foreach (['like' => ['Me gusta', 'M7 10v11H3V10h4Zm0 10h10.2a2 2 0 0 0 1.94-1.52l1.5-6A2 2 0 0 0 18.7 10H14l.7-4.2A2.4 2.4 0 0 0 12.33 3L7 10Z'], 'dislike' => ['No me gusta', 'M7 14V3H3v11h4Zm0-10h10.2a2 2 0 0 1 1.94 1.52l1.5 6A2 2 0 0 1 18.7 14H14l.7 4.2A2.4 2.4 0 0 1 12.33 21L7 14Z']] as $reactionKey => [$reactionLabel, $reactionPath])
-                                            <button type="button"
+                                </div>
+
+                                @unless ($chatMessage['is_deleted'])
+                                    {{-- Reacciones que ya tiene el mensaje: chip pegado al globo, como WhatsApp --}}
+                                    @if ($reactionCount > 0)
+                                        <button type="button"
+                                            @click.stop="openReact($event, $el.closest('[data-chat-message]'))"
+                                            @mouseenter="showTip($event, 'Reacciones', @js($reactionNames))" @mouseleave="hideTip()"
+                                            class="sc-reactions no-print {{ $chatMessage['my_reaction'] ? 'is-mine-reacted' : '' }} focus:outline-none focus:ring-0"
+                                            aria-label="Reacciones: {{ $chatMessage['reactions']['like'] }} Me gusta, {{ $chatMessage['reactions']['dislike'] }} No me gusta">
+                                            @if ($chatMessage['reactions']['like'] > 0)<span aria-hidden="true">👍</span>@endif
+                                            @if ($chatMessage['reactions']['dislike'] > 0)<span aria-hidden="true">👎</span>@endif
+                                            <span class="sc-reactions-count">{{ $reactionCount }}</span>
+                                        </button>
+                                    @endif
+
+                                    {{-- Botón discreto al pasar el cursor (computadora), igual que WhatsApp Web --}}
+                                    <button type="button" @click.stop="openReact($event, $el.closest('[data-chat-message]'))" class="sc-react-trigger no-print focus:outline-none focus:ring-0" title="Reaccionar" aria-label="Reaccionar al mensaje">
+                                        <svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-3.5-7a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></svg>
+                                    </button>
+
+                                    {{-- Menú de reacciones: aparece al mantener presionado, clic derecho o el botón de la carita --}}
+                                    <div data-react-picker x-show="reactFor === {{ $chatMessage['id'] }}" x-cloak x-transition.opacity.scale.90.duration.150ms
+                                        class="sc-picker no-print" :class="{ 'is-below': reactBelow }" role="menu" aria-label="Reaccionar al mensaje">
+                                        @foreach (['like' => ['👍', 'Me gusta'], 'dislike' => ['👎', 'No me gusta']] as $reactionKey => [$reactionEmoji, $reactionLabel])
+                                            <button type="button" role="menuitem"
                                                 wire:click="toggleReaction({{ $chatMessage['id'] }}, '{{ $reactionKey }}')"
-                                                @click="$el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.16, 1, .3, 1)' })"
-                                                @mouseenter="showTip($event, @js($reactionLabel), @js($chatMessage['reaction_users'][$reactionKey]))" @mouseleave="hideTip()"
-                                                wire:loading.attr="disabled" wire:target="toggleReaction({{ $chatMessage['id'] }}, '{{ $reactionKey }}')"
-                                                class="sc-react-btn {{ ($chatMessage['my_reaction'] === $reactionKey) ? 'is-on' : '' }} focus:outline-none focus:ring-0"
-                                                aria-pressed="{{ ($chatMessage['my_reaction'] === $reactionKey) ? 'true' : 'false' }}" aria-label="{{ $reactionLabel }}">
-                                                <svg class="h-[15px] w-[15px] shrink-0" fill="{{ ($chatMessage['my_reaction'] === $reactionKey) ? 'currentColor' : 'none' }}" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="{{ $reactionPath }}" /></svg>
-                                                <span>{{ $chatMessage['reactions'][$reactionKey] }}</span>
-                                            </button>
+                                                @click="closeReact()"
+                                                class="sc-picker-btn {{ $chatMessage['my_reaction'] === $reactionKey ? 'is-on' : '' }} focus:outline-none focus:ring-0"
+                                                aria-pressed="{{ $chatMessage['my_reaction'] === $reactionKey ? 'true' : 'false' }}"
+                                                title="{{ $chatMessage['my_reaction'] === $reactionKey ? 'Quitar '.mb_strtolower($reactionLabel) : $reactionLabel }}"
+                                                aria-label="{{ $reactionLabel }}">{{ $reactionEmoji }}</button>
                                         @endforeach
                                     </div>
-                                @endif
+                                @endunless
                             </div>
                         </article>
                     @empty
