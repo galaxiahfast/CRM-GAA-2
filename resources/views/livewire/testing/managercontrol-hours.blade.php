@@ -63,7 +63,7 @@
         [data-mc-admin] .mc-track { height: 6px; flex: 1; overflow: hidden; border-radius: 9999px; background: var(--panel-hover); }
         [data-mc-admin] .mc-fill { height: 100%; border-radius: 9999px; background: var(--panel-text); }
         [data-mc-admin] .mc-initials { display: grid; height: 40px; width: 40px; flex: none; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; font-size: 13px; line-height: 13px; }
-        .attn-marks-balloon .mc-balloon-line { display: flex; justify-content: space-between; gap: 20px; }
+        .attn-marks-balloon .mc-balloon-line { display: flex; justify-content: space-between; gap: 20px; white-space: nowrap; }
         .attn-marks-balloon .mc-balloon-title { font-weight: 600; }
         .attn-marks-balloon .mc-balloon-warning { color: #b91c1c; }
         .attn-marks-balloon .mc-balloon-btn { box-sizing: border-box; height: 47px; padding: 15px 20px; border: 1px solid var(--panel-text, #000); border-radius: 18px; background: var(--panel-text, #000); color: var(--panel-surface, #fff); font-size: 15px; line-height: 15px; }
@@ -441,6 +441,9 @@
                                                         <span class="attn-balloon-comment mc-balloon-warning">No se pudo leer el reloj checador. Inténtalo de nuevo.</span>
                                                     @else
                                                         <span class="mc-balloon-line"><span>Reloj checador</span><span>{{ $clockDay === null ? $digits($padTotal(0)) : ($clockDay['review'] ? 'Marcas incompletas' : $digits($padTotal($clockDay['seconds']))) }}</span></span>
+                                                        @if ($clockDay['estimated'] ?? false)
+                                                            <span class="attn-balloon-comment" data-testid="clock-estimated">Pronóstico: {{ lcfirst($clockDay['guess']) }}.</span>
+                                                        @endif
                                                         <span class="mc-balloon-line"><span>ManagerControl</span><span>{{ $digits($padTotal($mcSeconds)) }}</span></span>
                                                         @if ($clockDay === null)
                                                             <span class="mc-balloon-line"><span>Diferencia</span><span>{{ $digits($signed($mcSeconds)) }}</span></span>
