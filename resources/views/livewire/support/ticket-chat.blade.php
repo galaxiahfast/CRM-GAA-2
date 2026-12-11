@@ -52,8 +52,47 @@
                 wire:poll.2s.visible="refreshMessages"
                 x-data="{
                     stayAtBottom: true,
-                    canScrollUp: false,
-                    canScrollDown: false,
+                    {{-- Reacciones como WhatsApp: se abren al mantener presionado un mensaje (o clic derecho / botón al pasar el cursor) --}}
+                    reactFor: null,
+                    reactBelow: false,
+                    reactOpenedAt: 0,
+                    pressTimer: null,
+                    pressX: 0,
+                    pressY: 0,
+                    openReact(event, el) {
+                        if (!el) return;
+                        if (event && event.type === 'contextmenu') {
+                            if (String(window.getSelection() || '').trim() !== '' || event.target.closest('a[href]')) return;
+                            event.preventDefault();
+                        }
+                        const box = this.messageBox();
+                        const bubble = el.querySelector('.sc-bubble') || el;
+                        this.reactBelow = !!box && bubble.getBoundingClientRect().top - box.getBoundingClientRect().top < 70;
+                        this.reactFor = Number(el.dataset.chatMessageId);
+                        this.reactOpenedAt = Date.now();
+                    },
+                    closeReact() { this.reactFor = null },
+                    maybeCloseReact(event) {
+                        if (this.reactFor === null || Date.now() - this.reactOpenedAt < 400) return;
+                        if (event.target.closest('[data-react-picker]')) return;
+                        this.closeReact();
+                    },
+                    pressStart(event, el) {
+                        if (event.pointerType === 'mouse' && event.button !== 0) return;
+                        if (event.target.closest('a, button, [data-react-picker]')) return;
+                        this.pressEnd();
+                        this.pressX = event.clientX;
+                        this.pressY = event.clientY;
+                        this.pressTimer = setTimeout(() => {
+                            this.pressTimer = null;
+                            this.openReact(null, el);
+                            if (navigator.vibrate) navigator.vibrate(15);
+                        }, 450);
+                    },
+                    pressMove(event) {
+                        if (this.pressTimer && Math.hypot(event.clientX - this.pressX, event.clientY - this.pressY) > 10) this.pressEnd();
+                    },
+                    pressEnd() { clearTimeout(this.pressTimer); this.pressTimer = null },
                     searchQuery: '',
                     emojiOpen: false,
                     stickerOpen: false,
@@ -77,8 +116,6 @@
                             this.scrollToBottom();
                         }
 
-                        this.canScrollUp = box.scrollTop > 4;
-                        this.canScrollDown = box.scrollHeight - box.scrollTop - box.clientHeight > 4;
                         this.updateReadingPosition();
                     },
                     updateReadingPosition() {
@@ -134,12 +171,12 @@
                         const box = this.messageBox();
                         if (!box) return;
                         this.stayAtBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
-                        this.canScrollUp = box.scrollTop > 4;
-                        this.canScrollDown = box.scrollHeight - box.scrollTop - box.clientHeight > 4;
                         this.updateReadingPosition();
                     }
                 }"
                 x-init="$nextTick(() => restoreReadingPosition())"
+                @click="maybeCloseReact($event)"
+                @keydown.escape.window="closeReact()"
                 @support-message-sent.window="$nextTick(() => { stayAtBottom = true; scrollToBottom(); updateReadingPosition() })"
                 @support-messages-refreshed.window="$nextTick(() => trackPosition())"
             >
@@ -180,9 +217,7 @@
                 <div class="sc-box sc-rise" style="--d: 3">
 
                 <div data-scroll-on-hover x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" class="relative min-h-0 flex-1">
-                <div class="sc-fade sc-fade-top" :class="{ 'is-visible': canScrollUp }" aria-hidden="true"></div>
-                <div class="sc-fade sc-fade-bottom" :class="{ 'is-visible': canScrollDown }" aria-hidden="true"></div>
-                <div id="chat-messages" x-ref="scroller" @scroll="update(); trackPosition()" @mouseenter="update()" class="sc-feed panel-scroll absolute inset-0 overflow-y-auto {{ $typingUsers !== [] ? 'is-typing' : '' }}">
+                <div id="chat-messages" x-ref="scroller" @scroll="update(); trackPosition(); pressEnd(); closeReact()" @mouseenter="update()" :class="{ 'is-filtering': isFiltering() }" class="sc-feed panel-scroll absolute inset-0 overflow-y-auto {{ $typingUsers !== [] ? 'is-typing' : '' }}">
                     <div x-show="isFiltering() && !hasSearchResults()" class="sc-empty" style="display: none;">
                         <span class="sc-empty-icon" aria-hidden="true"><svg class="h-[20px] w-[20px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" /></svg></span>
                         <p class="sc-h2">Sin resultados</p>
@@ -198,14 +233,25 @@
                     @endif
                     @php
                         $previousDay = null;
+                        $previousUserId = null;
                     @endphp
                     @forelse ($messages as $chatMessage)
                         @php
                             $nameParts = array_values(array_filter(preg_split('/\s+/', trim($chatMessage['name']))));
                             $initials = collect($nameParts)->take(1)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
                             $newDay = $chatMessage['date_key'] !== $previousDay;
+                            // Como WhatsApp: los mensajes seguidos de la misma persona se agrupan (nombre y foto solo en el primero)
+                            $isFirst = $newDay || $previousUserId !== $chatMessage['user_id'];
                             $previousDay = $chatMessage['date_key'];
+                            $previousUserId = $chatMessage['user_id'];
                             $profileUrl = $chatMessage['is_mine'] ? route('profile.show') : route('profiles.show', $chatMessage['user_id']);
+                            $reactionCount = $chatMessage['reactions']['like'] + $chatMessage['reactions']['dislike'];
+                            $reactionNames = collect($chatMessage['reaction_users']['like'])->map(fn ($name) => '👍 '.$name)
+                                ->merge(collect($chatMessage['reaction_users']['dislike'])->map(fn ($name) => '👎 '.$name))
+                                ->values()->all();
+                            $images = array_values(array_filter($chatMessage['attachments'], fn ($file) => $file['is_image']));
+                            $documents = array_values(array_filter($chatMessage['attachments'], fn ($file) => ! $file['is_image']));
+                            $stickerOnly = ! $chatMessage['is_deleted'] && $chatMessage['sticker_url'] && $chatMessage['message_html'] === '' && $chatMessage['attachments'] === [];
                         @endphp
                         @if ($newDay)
                             <div wire:key="support-day-{{ $chatMessage['date_key'] }}" class="sc-day" x-show="dayVisible(@js($chatMessage['date_key']))"><span>{{ $chatMessage['date_label'] }}</span></div>
