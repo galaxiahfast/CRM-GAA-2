@@ -710,61 +710,120 @@
         @keyframes sc-fade-top { from { --sc-fade-top: 0px; } to { --sc-fade-top: 40px; } }
         @keyframes sc-fade-bottom { from { --sc-fade-bottom: 40px; } to { --sc-fade-bottom: 0px; } }
         @supports (animation-timeline: scroll()) {
-            [data-support-chat] :is(#chat-messages, [data-support-online-users]) {
+            [data-support-chat] [data-support-online-users] {
                 -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sc-fade-top), #000 calc(100% - var(--sc-fade-bottom)), transparent 100%);
                 mask-image: linear-gradient(to bottom, transparent 0, #000 var(--sc-fade-top), #000 calc(100% - var(--sc-fade-bottom)), transparent 100%);
                 animation: sc-fade-top linear both, sc-fade-bottom linear both;
                 animation-timeline: scroll(self), scroll(self);
                 animation-range: 0px 40px, calc(100% - 40px) 100%;
             }
-            [data-support-chat] .sc-fade { display: none; }
         }
-        [data-support-chat] .sc-fade.is-visible { opacity: 1; }
-        [data-support-chat] .sc-fade-top { top: 20px; background: linear-gradient(to bottom, var(--panel-surface), transparent); }
-        [data-support-chat] .sc-fade-bottom { bottom: 20px; background: linear-gradient(to top, var(--panel-surface), transparent); }
         /* Foro: un separador por día y cada mensaje en su tarjeta */
-        /* El área que se desplaza queda 20px separada del borde de arriba y de abajo de la caja: el desvanecido empieza ahí
-           y los mensajes nunca tocan el borde. Mientras se muestra el aviso de quién escribe, abajo se deja lugar para él. */
+        /* El área que se desplaza queda 20px separada del borde de arriba y de abajo de la caja: ahí se cortan los mensajes
+           en seco, sin desvanecido, y nunca tocan el borde. Mientras se muestra el aviso de quién escribe, abajo se deja
+           lugar para él. */
         [data-support-chat] #chat-messages { top: 20px; bottom: 20px; }
-        [data-support-chat] .sc-feed { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; padding: 0 20px; }
+        [data-support-chat] .sc-feed { display: flex; flex-direction: column; align-items: stretch; gap: 20px; padding: 0 20px; }
         [data-support-chat] .sc-feed.is-typing { padding-bottom: 50px; }
         [data-support-chat] .sc-feed > * { flex-shrink: 0; }
         [data-support-chat] .sc-day { align-self: stretch; display: flex; align-items: center; gap: 15px; color: var(--panel-muted); }
         [data-support-chat] .sc-day::before, [data-support-chat] .sc-day::after { content: ''; height: 1px; flex: 1 1 0; background: var(--panel-border); opacity: .6; }
         [data-support-chat] .sc-day > span { display: inline-flex; min-height: 36px; align-items: center; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); line-height: 1; white-space: nowrap; }
-        /* Burbujas de chat: no ocupan todo el ancho, las propias se alinean a la derecha con acento azul */
-        [data-support-chat] .sc-post { display: flex; width: fit-content; max-width: min(620px, 75%); min-width: 0; align-items: flex-start; gap: 15px; padding: 20px; border: 1px solid transparent; border-radius: 18px; background: var(--panel-surface); box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .06); transition: background-color 150ms ease, box-shadow 150ms ease; animation: sc-post-in 420ms cubic-bezier(.16, 1, .3, 1) backwards; }
-        [data-support-chat] .sc-post.is-mine { align-self: flex-end; background: var(--sc-mine-bg); box-shadow: 0 1px 2px rgba(29, 78, 216, .07), 0 4px 16px rgba(29, 78, 216, .1); border-bottom-right-radius: 6px; }
-        [data-support-chat] .sc-post:not(.is-mine) { border-bottom-left-radius: 6px; }
-        [data-support-chat] .sc-post.is-mention { box-shadow: inset 4px 0 0 var(--chat-green); }
-        [data-support-chat] .sc-post-body { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 15px; }
-        [data-support-chat] .sc-post-head { display: flex; min-width: 0; align-items: center; gap: 15px; }
-        [data-support-chat] .sc-post-name { min-width: 0; font-weight: 600; line-height: 15px; color: var(--panel-text); transition: opacity 150ms ease; }
-        [data-support-chat] .sc-post-name:hover { opacity: .7; }
-        [data-support-chat] .sc-post-time { margin-left: auto; flex: none; line-height: 15px; color: var(--panel-muted); }
-        [data-support-chat] .sc-post-mail { display: block; line-height: 15px; color: var(--panel-muted); }
-        [data-support-chat] .sc-post-text { margin: 0; color: var(--panel-text); }
-        [data-support-chat] .sc-post-text.is-deleted { font-style: italic; color: var(--panel-muted); }
-        [data-support-chat] .sc-tag { display: inline-flex; flex: none; min-height: 26px; align-items: center; padding: 0 10px; border-radius: 9999px; background: var(--panel-hover); line-height: 1; color: var(--panel-text); }
-        [data-support-chat] .sc-tag.is-mention { background: color-mix(in srgb, var(--chat-green) 12%, var(--panel-surface)); color: var(--chat-green); }
+        /* Mensajes como WhatsApp, con las medidas del sistema: 20px de relleno y de separación, letra de 15px y foto de 50px.
+           Los tuyos van a la derecha en azul; los de los demás a la izquierda en blanco con su foto. Los seguidos de la misma
+           persona se agrupan: solo el primero lleva nombre, foto y "pico", y la foto queda pegada a la altura del pico. */
+        [data-support-chat] .sc-msg { position: relative; display: flex; width: 100%; align-items: flex-start; gap: 20px; animation: sc-post-in 420ms cubic-bezier(.16, 1, .3, 1) backwards; }
+        [data-support-chat] .sc-msg:hover { z-index: 5; }
+        [data-support-chat] .sc-msg.is-reacting { z-index: 30; }
+        [data-support-chat] .sc-msg.is-reacting .sc-bubble { filter: brightness(.96); }
+        [data-support-chat] .sc-msg.is-mine { justify-content: flex-end; }
+        /* El chip de reacciones sobresale 15px del globo: se suma ese espacio para que debajo sigan quedando 20px libres */
+        [data-support-chat] .sc-msg.has-reactions { margin-bottom: 15px; }
+        [data-support-chat] .sc-msg-avatar { width: 50px; flex: none; }
+        [data-support-chat] .sc-msg-avatar .sc-avatar { height: 50px; width: 50px; }
+        [data-support-chat] .sc-msg.is-cont .sc-msg-avatar > * { visibility: hidden; }
+        [data-support-chat] .sc-bubble-wrap { position: relative; display: flex; min-width: 0; max-width: min(620px, 75%); flex-direction: column; align-items: flex-start; }
+        [data-support-chat] .sc-msg.is-mine .sc-bubble-wrap { align-items: flex-end; }
+        [data-support-chat] .sc-bubble { position: relative; display: flex; min-width: 0; max-width: 100%; flex-direction: column; gap: 20px; padding: 20px; border-radius: 18px; background: var(--sc-other-bg); color: var(--panel-text); transition: filter 150ms ease; }
+        [data-support-chat] .sc-msg.is-mine .sc-bubble { background: var(--sc-mine-bg); }
+        [data-support-chat] .sc-msg.is-mention:not(.is-mine) .sc-bubble { box-shadow: inset 4px 0 0 var(--chat-green); }
+        /* Pico: sale de la esquina de arriba, a la misma altura que el borde de arriba de la foto */
+        [data-support-chat] .sc-msg.is-first:not(.is-mine) .sc-bubble:not(.is-sticker) { border-top-left-radius: 0; }
+        [data-support-chat] .sc-msg.is-first.is-mine .sc-bubble:not(.is-sticker) { border-top-right-radius: 0; }
+        [data-support-chat] .sc-msg.is-first .sc-bubble:not(.is-sticker)::before { content: ''; position: absolute; top: 0; left: -10px; height: 15px; width: 11px; background: inherit; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+        [data-support-chat] .sc-msg.is-first.is-mine .sc-bubble:not(.is-sticker)::before { left: auto; right: -10px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+        [data-support-chat] .sc-bname-row { display: flex; min-width: 0; align-items: center; gap: 15px; }
+        [data-support-chat] .sc-msg.is-cont .sc-bname-row { display: none; }
+        [data-support-chat] .sc-bname { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.3; color: hsl(var(--name-h, 220) 62% var(--sc-name-l)); transition: opacity 150ms ease; }
+        [data-support-chat] .sc-bname:hover { opacity: .75; }
+        /* Al buscar o filtrar se muestran nombre y foto en todos, porque los mensajes de en medio pueden quedar ocultos */
+        [data-support-chat] #chat-messages.is-filtering .sc-msg.is-cont .sc-bname-row { display: flex; }
+        [data-support-chat] #chat-messages.is-filtering .sc-msg.is-cont .sc-msg-avatar > * { visibility: visible; }
+        /* Texto y hora en la misma línea (la hora se alinea con el último renglón); si no cabe, la hora baja a la derecha */
+        [data-support-chat] .sc-bline { position: relative; display: flex; min-width: 0; justify-content: flex-end; }
+        [data-support-chat] .sc-bline.has-text { display: block; }
+        [data-support-chat] .sc-bline.has-text .sc-btime { position: absolute; right: 0; bottom: 0; }
+        [data-support-chat] .sc-btime-space { display: inline-block; height: 0; overflow: hidden; margin-left: 20px; visibility: hidden; font-size: 15px; white-space: nowrap; vertical-align: baseline; }
+        [data-support-chat] .sc-btext { min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; color: var(--panel-text); white-space: pre-wrap; overflow-wrap: anywhere; }
+        [data-support-chat] .sc-btext.is-deleted { font-style: italic; color: var(--panel-muted); }
+        [data-support-chat] .sc-btime { flex: none; font-size: 15px; line-height: 1.3; color: var(--panel-muted); white-space: nowrap; }
+        [data-support-chat] .sc-tag { display: inline-flex; flex: none; min-height: 30px; align-items: center; margin-block: -8px; padding: 0 10px; border-radius: 9999px; background: var(--panel-hover); font-size: 15px; line-height: 1; color: var(--panel-text); }
+        [data-support-chat] .sc-tag.is-mention { background: color-mix(in srgb, var(--chat-green) 14%, var(--panel-surface)); color: var(--chat-green); }
+        /* Sticker solo: sin globo, como en WhatsApp, con la hora encima de la imagen */
         [data-support-chat] .sc-sticker { display: block; height: 180px; width: 180px; border-radius: 18px; object-fit: cover; }
-        [data-support-chat] .sc-file-image { display: block; overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; transition: opacity 150ms ease; }
-        [data-support-chat] .sc-file-image:hover { opacity: .85; }
-        [data-support-chat] .sc-file { display: flex; height: 50px; width: 260px; max-width: 100%; align-items: center; gap: 15px; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 18px; color: var(--panel-text); transition: background-color 150ms ease; }
-        [data-support-chat] .sc-file:hover { background: var(--panel-hover); }
-        [data-support-chat] .sc-file-size { color: var(--panel-muted); }
-        [data-support-chat] .sc-react { display: flex; flex-wrap: wrap; gap: 15px; }
-        [data-support-chat] .sc-react-btn { display: inline-flex; min-height: 36px; align-items: center; gap: 10px; padding: 0 15px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); font-size: 15px; line-height: 1; color: var(--panel-text); cursor: pointer; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; }
-        [data-support-chat] .sc-react-btn:hover { background: var(--panel-hover); }
-        [data-support-chat] .sc-react-btn.is-on { border-color: var(--panel-text); background: var(--panel-text); color: var(--panel-surface); }
-        [data-support-chat] .sc-react-btn:disabled { opacity: .6; cursor: wait; }
+        [data-support-chat] .sc-bubble.is-sticker { padding: 0; background: transparent; box-shadow: none; }
+        [data-support-chat] .sc-bubble.is-sticker .sc-bline { position: absolute; right: 10px; bottom: 10px; }
+        [data-support-chat] .sc-bubble.is-sticker .sc-btime { display: inline-flex; height: 30px; align-items: center; padding: 0 10px; border-radius: 9999px; background: rgba(0, 0, 0, .55); line-height: 1; color: #fff; }
+        /* Fotos dentro del globo: una grande o varias en cuadrícula */
+        [data-support-chat] .sc-bimgs { display: grid; grid-template-columns: repeat(2, 140px); gap: 15px; }
+        [data-support-chat] .sc-bimgs.is-single { grid-template-columns: minmax(0, 300px); }
+        [data-support-chat] .sc-bimg { display: block; overflow: hidden; border-radius: 18px; transition: opacity 150ms ease; }
+        [data-support-chat] .sc-bimg:hover { opacity: .9; }
+        [data-support-chat] .sc-bimg img { display: block; height: 140px; width: 100%; object-fit: cover; }
+        [data-support-chat] .sc-bimgs.is-single .sc-bimg img { height: auto; max-height: 320px; }
+        /* Documentos: tarjeta dentro del globo con ícono, nombre y tipo/tamaño */
+        [data-support-chat] .sc-bfile { display: flex; width: 300px; max-width: 100%; align-items: center; gap: 15px; padding: 20px; border-radius: 18px; background: color-mix(in srgb, var(--panel-text) 6%, transparent); color: var(--panel-text); transition: background-color 150ms ease; }
+        [data-support-chat] .sc-bfile:hover { background: color-mix(in srgb, var(--panel-text) 10%, transparent); }
+        [data-support-chat] .sc-bfile-icon { display: grid; height: 50px; width: 50px; flex: none; place-items: center; border-radius: 18px; background: var(--sc-blue); color: #fff; }
+        [data-support-chat] .sc-bfile.is-pdf .sc-bfile-icon { background: #dc2626; }
+        [data-support-chat] .sc-bfile.is-sheet .sc-bfile-icon { background: #16a34a; }
+        [data-support-chat] .sc-bfile.is-zip .sc-bfile-icon { background: #b45309; }
+        [data-support-chat] .sc-bfile-text { display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; gap: 15px; }
+        [data-support-chat] .sc-bfile-name { font-size: 15px; line-height: 1.3; }
+        [data-support-chat] .sc-bfile-meta { font-size: 15px; line-height: 1.3; color: var(--panel-muted); }
+        /* Reacciones ya puestas: chip pegado a la parte de abajo del globo, alineado con el texto (20px) */
+        [data-support-chat] .sc-reactions { position: absolute; bottom: -15px; left: 20px; z-index: 2; display: inline-flex; height: 30px; align-items: center; gap: 5px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--panel-border) 45%, transparent); border-radius: 9999px; background: var(--panel-surface); box-shadow: 0 1px 3px rgba(15, 23, 42, .14); font-size: 15px; line-height: 1; color: var(--panel-text); cursor: pointer; transition: transform 150ms ease; }
+        [data-support-chat] .sc-reactions:hover { transform: scale(1.06); }
+        [data-support-chat] .sc-reactions.is-mine-reacted { border-color: color-mix(in srgb, var(--sc-blue) 45%, transparent); }
+        [data-support-chat] .sc-reactions-count { font-size: 15px; color: var(--panel-muted); }
+        /* Carita para reaccionar: oculta, solo aparece al pasar el cursor por el mensaje (en celular se usa mantener presionado) */
+        [data-support-chat] .sc-react-trigger { position: absolute; top: 50%; right: -56px; display: grid; height: 36px; width: 36px; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; background: var(--panel-surface); color: var(--panel-muted); box-shadow: 0 2px 6px rgba(15, 23, 42, .12); opacity: 0; pointer-events: none; translate: 0 -50%; transition: opacity 150ms ease, color 150ms ease; }
+        [data-support-chat] .sc-react-trigger:hover { color: var(--panel-text); }
+        [data-support-chat] .sc-msg.is-mine .sc-react-trigger { right: auto; left: -56px; }
+        @media (hover: hover) and (pointer: fine) {
+            [data-support-chat] .sc-msg:hover .sc-react-trigger { opacity: 1; pointer-events: auto; }
+        }
+        /* Menú de reacciones flotante sobre el globo */
+        [data-support-chat] .sc-picker { position: absolute; bottom: calc(100% + 10px); left: 0; z-index: 25; display: flex; gap: 5px; padding: 5px; border-radius: 9999px; background: var(--panel-surface); box-shadow: 0 10px 30px rgba(15, 23, 42, .2), 0 0 0 1px rgba(15, 23, 42, .06); transform-origin: bottom left; }
+        [data-support-chat] .sc-picker.is-below { bottom: auto; top: calc(100% + 10px); transform-origin: top left; }
+        [data-support-chat] .sc-msg.is-mine .sc-picker { left: auto; right: 0; transform-origin: bottom right; }
+        [data-support-chat] .sc-msg.is-mine .sc-picker.is-below { transform-origin: top right; }
+        [data-support-chat] .sc-picker-btn { display: grid; height: 50px; width: 50px; place-items: center; border-radius: 9999px; font-size: 26px; line-height: 1; cursor: pointer; transition: transform 150ms cubic-bezier(.16, 1, .3, 1), background-color 150ms ease; }
+        [data-support-chat] .sc-picker-btn:hover { background: var(--panel-hover); transform: scale(1.15); }
+        [data-support-chat] .sc-picker-btn.is-on { background: var(--sc-blue-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-blue) 35%, transparent); }
+        /* Con recorte de texto los 20px se miden de letra a letra (sin el aire extra de la línea), igual que en el resto del sistema;
+           entre renglones de un mismo mensaje también quedan 20px */
+        @supports (text-box: trim-both cap alphabetic) {
+            [data-support-chat] :is(.sc-bname, .sc-btext, .sc-btime, .sc-bfile-name, .sc-bfile-meta):not(#_) { line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
+            [data-support-chat] .sc-bubble.is-sticker .sc-btime:not(#_) { line-height: 1; text-box: normal; }
+        }
+        /* En pantallas táctiles, mantener presionado abre las reacciones (sin seleccionar texto ni abrir el menú del sistema) */
+        @media (pointer: coarse) {
+            [data-support-chat] .sc-bubble { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        }
         [data-support-chat] .sc-empty { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 50px 20px; text-align: center; }
         [data-support-chat] .sc-empty p.sc-muted { margin-top: 0; }
         [data-support-chat] .sc-empty-icon { display: grid; height: 50px; width: 50px; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; color: var(--panel-muted); animation: sc-breathe 2.4s ease-in-out infinite; }
-        @supports (text-box: trim-both cap alphabetic) {
-            [data-support-chat] .sc-post-body:not(#_) { gap: 20px; }
-            [data-support-chat] :is(.sc-post-name, .sc-post-time, .sc-post-mail, .sc-post-text):not(#_) { line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
-        }
         /* Vida: los bloques entran con un deslizamiento corto y las fotos de «En línea ahora» tienen un aro que gira, como en Administración */
         [data-support-chat] .sc-rise { animation: sc-rise 560ms cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(var(--d, 0) * 80ms); }
         [data-support-chat] .sc-side-row .sc-avatar::after { content: ''; position: absolute; inset: -1px; border-radius: 9999px; background: conic-gradient(from 0deg, transparent 0 60%, rgba(0, 0, 0, .5) 96%, transparent 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px), #000 calc(100% - .75px), transparent 100%); mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 1.5px), #000 calc(100% - .75px), transparent 100%); will-change: rotate; animation: sc-ring 2.8s linear infinite; animation-delay: calc(var(--i, 0) * -350ms); pointer-events: none; }
@@ -776,7 +835,7 @@
         @keyframes sc-pulse { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, .45); } 70%, 100% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0); } }
         @keyframes sc-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
         @media (prefers-reduced-motion: reduce) {
-            [data-support-chat] :is(.sc-rise, .sc-post, .sc-online-dot, .sc-empty-icon), [data-support-chat] .sc-side-row .sc-avatar::after { animation: none; }
+            [data-support-chat] :is(.sc-rise, .sc-msg, .sc-online-dot, .sc-empty-icon), [data-support-chat] .sc-side-row .sc-avatar::after { animation: none; }
         }
         /* «En línea ahora»: lista como «Apartados» de Administración (círculos de 50px, nombre y correo con 20px entre ellos) */
         [data-support-chat] .sc-side-list { overflow: hidden; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); }
@@ -917,9 +976,20 @@
             [data-support-chat] .sc-composer > .grid { column-gap: 15px; }
             [data-support-chat] .sc-composer .support-message-input { padding-right: 50px; }
             [data-support-chat] .sc-filter { flex-basis: 100%; }
+            /* En celular se usan las mismas medidas que ya tenía el chat: 15px de relleno y foto de 40px */
             [data-support-chat] .sc-feed { padding-inline: 15px; }
-            [data-support-chat] .sc-post { padding: 15px; }
-            [data-support-chat] .sc-post > .sc-avatar { height: 40px; width: 40px; }
+            [data-support-chat] .sc-msg { gap: 15px; }
+            [data-support-chat] .sc-bubble-wrap { max-width: calc(100% - 55px); }
+            [data-support-chat] .sc-msg.is-mine .sc-bubble-wrap { max-width: 85%; }
+            [data-support-chat] .sc-bubble { padding: 15px; }
+            [data-support-chat] .sc-msg-avatar { width: 40px; }
+            [data-support-chat] .sc-msg-avatar .sc-avatar { height: 40px; width: 40px; }
+            [data-support-chat] .sc-reactions { left: 15px; }
+            [data-support-chat] .sc-bimgs { grid-template-columns: repeat(2, minmax(0, 120px)); gap: 10px; }
+            [data-support-chat] .sc-bimgs .sc-bimg img { height: 120px; }
+            [data-support-chat] .sc-bimgs.is-single .sc-bimg img { height: auto; }
+            [data-support-chat] .sc-bfile { width: 260px; padding: 15px; }
+            [data-support-chat] .sc-sticker { height: 150px; width: 150px; }
         }
     </style>
 </div>
