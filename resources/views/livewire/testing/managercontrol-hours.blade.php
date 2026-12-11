@@ -61,7 +61,20 @@
         /* Distribuciones: nombre y tiempo en un renglón y, 20px abajo, la barra con su porcentaje */
         [data-mc-admin] .mc-dist-row { display: flex; min-height: 90px; flex-direction: column; justify-content: center; gap: 20px; padding: 20px; border-top: 1px solid var(--panel-border); font-size: 15px; line-height: 15px; }
         [data-mc-admin] .mc-track { height: 6px; flex: 1; overflow: hidden; border-radius: 9999px; background: var(--panel-hover); }
-        [data-mc-admin] .mc-fill { height: 100%; border-radius: 9999px; background: var(--panel-text); }
+        [data-mc-admin] .mc-fill { height: 100%; border-radius: 9999px; background: linear-gradient(90deg, var(--panel-text) 0%, color-mix(in srgb, var(--panel-text) 72%, #2563eb) 50%, var(--panel-text) 100%) 0 0 / 200% 100%; animation: mc-fill-glow 2.4s linear infinite; }
+        @keyframes mc-fill-glow { from { background-position: 200% 0; } to { background-position: 0 0; } }
+        @media (prefers-reduced-motion: reduce) { [data-mc-admin] .mc-fill { animation: none; } }
+        /* Cabecera (52px) + 5 filas de 91px: la tarjeta conserva su alto aunque la página tenga menos filas */
+        [data-mc-admin] .mc-history-example td { color: var(--dash-muted); }
+        [data-mc-admin] .mc-history-example .mc-clip:not(.mc-sub) { color: var(--dash-muted); }
+        /* Todo justificado a la izquierda (encabezados y celdas) y el primer renglón de cada celda a la misma altura */
+        [data-mc-admin] .attn-results-table.mc-history-table :is(th, td) { text-align: left !important; }
+        [data-mc-admin] .attn-results-table.mc-history-table tbody td { vertical-align: top; }
+        [data-mc-admin] .mc-cell2 { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; min-width: 0; }
+        [data-mc-admin] .mc-cell2 > .mc-clip { max-width: 100%; }
+        [data-mc-admin] .mc-cell2 .mc-sub { color: var(--dash-muted); }
+        [data-mc-admin] .mc-history-filler td { padding-top: 20px; padding-bottom: 20px; height: 50px; line-height: 15px; }
+        [data-mc-admin] .mc-dist-feed { min-height: 507px; }
         [data-mc-admin] .mc-initials { display: grid; height: 40px; width: 40px; flex: none; place-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; font-size: 13px; line-height: 13px; }
         .attn-marks-balloon .mc-balloon-line { display: flex; justify-content: space-between; gap: 20px; white-space: nowrap; }
         .attn-marks-balloon .mc-balloon-title { font-weight: 600; }
@@ -540,7 +553,7 @@
                 @foreach (['customer' => ['Distribución por cliente', $summary->byCustomer], 'activity' => ['Distribución por actividad', $summary->byActivity]] as $distKey => [$distTitle, $items])
                     <div class="flex min-w-0 flex-col gap-[20px]" wire:key="mc-dist-{{ $distKey }}-{{ $employeeId }}-{{ $appliedFrom }}-{{ $appliedTo }}-{{ count($items) }}"
                          x-data="{ page: 0, pages: {{ max(1, (int) ceil(count($items) / 5)) }}, {{ $peoplePagerList }} }">
-                        <div class="dash-feed">
+                        <div class="dash-feed mc-dist-feed">
                             <div class="attn-area-row !border-b-0"><span class="dash-t dash-card-title">{{ $distTitle }}</span></div>
                             @forelse ($items as $name => $seconds)
                                 <div class="mc-dist-row" x-show="page === {{ intdiv($loop->index, 5) }}" @if ($loop->index > 4) x-cloak @endif>
