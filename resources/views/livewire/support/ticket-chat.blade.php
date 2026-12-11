@@ -644,10 +644,15 @@
             --panel-muted: #6b6b6b;
             --sc-soft: color-mix(in srgb, var(--panel-accent) 6%, var(--panel-surface));
             --sc-blue: #1d4ed8;
-            --sc-mine-bg: color-mix(in srgb, var(--sc-blue) 9%, var(--panel-surface));
-            --sc-mine-border: color-mix(in srgb, var(--sc-blue) 30%, var(--panel-border));
+            --sc-blue-strong: #1e3a8a;
+            --sc-blue-soft: color-mix(in srgb, var(--sc-blue) 11%, var(--panel-surface));
+            /* Conversación tipo WhatsApp: fondo gris claro, globos blancos (los demás) y azules (los tuyos) */
+            --sc-chat-bg: var(--panel-surface);
+            --sc-other-bg: #f0f2f5;
+            --sc-mine-bg: #dde7fb;
+            --sc-name-l: 38%;
         }
-        html.module-dark-theme [data-support-chat] { --chat-green: #4ade80; --panel-border: #52525b; --panel-hover: #131316; --panel-muted: #949494; --sc-soft: #111116; --sc-blue: #60a5fa; --sc-mine-bg: color-mix(in srgb, var(--sc-blue) 14%, var(--panel-surface)); --sc-mine-border: color-mix(in srgb, var(--sc-blue) 40%, var(--panel-border)); }
+        html.module-dark-theme [data-support-chat] { --chat-green: #4ade80; --panel-border: #52525b; --panel-hover: #131316; --panel-muted: #949494; --sc-soft: #111116; --sc-blue: #60a5fa; --sc-blue-strong: #93c5fd; --sc-blue-soft: color-mix(in srgb, var(--sc-blue) 16%, var(--panel-surface)); --sc-chat-bg: var(--panel-surface); --sc-other-bg: #1c1c21; --sc-mine-bg: #1b2a4a; --sc-name-l: 72%; }
         [data-support-chat] * { font-weight: 400; }
         /* Títulos con 20px visibles entre renglones (se recorta el aire de arriba y abajo de cada línea) */
         [data-support-chat] :is(.sc-title, .sc-sub, .sc-h2, .sc-muted) { margin: 0; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
@@ -692,13 +697,14 @@
         [data-support-chat] .sc-menu { position: absolute; left: 0; right: 0; top: calc(100% + 10px); z-index: 40; overflow: hidden; padding: 5px 0; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); box-shadow: 0 0 30px rgba(15, 23, 42, .12); }
         [data-support-chat] .sc-menu-option { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 20px; padding: 15px 20px; text-align: left; font-size: 15px; line-height: 15px; color: var(--panel-text); transition: background-color 150ms ease, color 150ms ease; }
         [data-support-chat] .sc-menu-option:hover { background: var(--panel-hover); }
-        [data-support-chat] .sc-menu-option[aria-selected="true"] { background: var(--panel-hover); color: var(--sc-blue); }
-        [data-support-chat] .sc-menu-option[aria-selected="true"] svg { color: var(--sc-blue); }
-        /* Desvanecido arriba/abajo del área de mensajes: solo visible mientras hay más para hacer scroll */
-        [data-support-chat] .sc-fade { position: absolute; left: 1px; right: 1px; height: 40px; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 200ms ease; }
-        /* Como el panel lateral derecho de Administración: el contenido se desvanece 40px arriba y abajo siguiendo el
-           desplazamiento (al llegar al principio o al final el borde queda nítido). Las capas .sc-fade solo quedan para
-           navegadores sin animaciones ligadas al scroll. */
+        /* Opción elegida: todo el renglón remarcado en azul y el texto en negritas azul fuerte (la regla general de peso 400
+           se aplica directo al <span>, por eso se le da la negrita a él) */
+        [data-support-chat] .sc-menu-option[aria-selected="true"],
+        [data-support-chat] .sc-menu-option[aria-selected="true"]:hover { background: var(--sc-blue-soft); color: var(--sc-blue-strong); }
+        [data-support-chat] .sc-menu-option[aria-selected="true"] span { font-weight: 700; color: var(--sc-blue-strong); }
+        [data-support-chat] .sc-menu-option[aria-selected="true"] svg { color: var(--sc-blue-strong); }
+        /* Lista de conectados: como el panel lateral derecho de Administración, el contenido se desvanece 40px arriba y
+           abajo siguiendo el desplazamiento (al llegar al principio o al final el borde queda nítido). */
         @@property --sc-fade-top { syntax: '<length>'; inherits: false; initial-value: 0px; }
         @@property --sc-fade-bottom { syntax: '<length>'; inherits: false; initial-value: 0px; }
         @keyframes sc-fade-top { from { --sc-fade-top: 0px; } to { --sc-fade-top: 40px; } }
