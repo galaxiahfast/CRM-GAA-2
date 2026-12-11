@@ -576,34 +576,80 @@
         @if ($section === 'history')
             <section aria-label="Historial de cambios" class="min-w-0" x-show="section === 'history'" wire:key="mc-history-{{ count($historyRows) }}"
                      x-data="{ page: 0, pages: {{ max(1, (int) ceil(count($historyRows) / 10)) }}, {{ $peoplePagerList }} }">
+                @php
+                    // Filas ficticias (en gris): completan la primera página para ver cómo queda la tabla; los cambios reales van primero
+                    $historyExamples = [
+                        ['when' => '11/12/2026 09:15', 'actor' => 'Ana Pérez Lara', 'action' => 'Agregó', 'employee' => 'Carlos Ruiz Soto', 'date' => '10/12/2026', 'hours' => '1.5', 'description' => 'Revisión de pólizas del mes de noviembre'],
+                        ['when' => '11/12/2026 10:40', 'actor' => 'Ana Pérez Lara', 'action' => 'Editó', 'employee' => 'Carlos Ruiz Soto', 'date' => '10/12/2026', 'hours' => '2', 'description' => 'Conciliación bancaria'],
+                        ['when' => '11/12/2026 12:05', 'actor' => 'Luis Mena Díaz', 'action' => 'Dio de baja', 'employee' => 'María Gómez Cruz', 'date' => '09/12/2026', 'hours' => '0.5', 'description' => 'Actividad capturada por error'],
+                        ['when' => '10/12/2026 16:20', 'actor' => 'Luis Mena Díaz', 'action' => 'Agregó', 'employee' => 'María Gómez Cruz', 'date' => '10/12/2026', 'hours' => '3', 'description' => 'Elaboración de control de calidad'],
+                        ['when' => '10/12/2026 13:10', 'actor' => 'Ana Pérez Lara', 'action' => 'Agregó', 'employee' => 'Jorge Tun May', 'date' => '09/12/2026', 'hours' => '4.5', 'description' => 'Instalación y configuración de equipos'],
+                        ['when' => '10/12/2026 11:45', 'actor' => 'Rosa Chan Pool', 'action' => 'Editó', 'employee' => 'Jorge Tun May', 'date' => '09/12/2026', 'hours' => '4', 'description' => 'Instalación y configuración de equipos'],
+                        ['when' => '09/12/2026 17:30', 'actor' => 'Rosa Chan Pool', 'action' => 'Agregó', 'employee' => 'Carlos Ruiz Soto', 'date' => '09/12/2026', 'hours' => '1', 'description' => 'Informes semanales'],
+                        ['when' => '09/12/2026 09:05', 'actor' => 'Ana Pérez Lara', 'action' => 'Dio de baja', 'employee' => 'Jorge Tun May', 'date' => '08/12/2026', 'hours' => '2.5', 'description' => 'Soporte remoto duplicado'],
+                        ['when' => '08/12/2026 15:50', 'actor' => 'Luis Mena Díaz', 'action' => 'Editó', 'employee' => 'María Gómez Cruz', 'date' => '08/12/2026', 'hours' => '1.5', 'description' => 'Respaldo de bases de datos'],
+                        ['when' => '08/12/2026 08:30', 'actor' => 'Rosa Chan Pool', 'action' => 'Agregó', 'employee' => 'Carlos Ruiz Soto', 'date' => '07/12/2026', 'hours' => '0.5', 'description' => 'Revisión de correos'],
+                    ];
+                    $historyRealCount = count($historyRows);
+                    $historyShown = collect($historyRows)->map(fn (array $row): array => $row + ['example' => false])
+                        ->concat(collect($historyExamples)->slice(0, max(0, 10 - $historyRealCount))->map(fn (array $row, int $n): array => $row + ['id' => 'ej-'.$n, 'example' => true]))
+                        ->values()->all();
+                    $historyIsExample = $historyRealCount < 10;
+                    $historyFillers = (10 - count($historyShown) % 10) % 10;
+                    $twoLines = function (array $row): array {
+                        [$day, $time] = array_pad(explode(' ', $row['when']), 2, '');
+                        $weekday = '';
+                        if (preg_match('#^\d{2}/\d{2}/\d{4}$#', $row['date']) === 1) {
+                            $weekday = ucfirst(\Illuminate\Support\Carbon::createFromFormat('d/m/Y', $row['date'])->locale('es')->translatedFormat('l'));
+                        }
+                        $hours = is_numeric($row['hours']) ? (float) $row['hours'] : null;
+                        $minutes = $hours === null ? null : (int) round($hours * 60);
+
+                        return [
+                            'when' => [$day, $time],
+                            'actor' => [$row['actor'], 'Usuario del CRM'],
+                            'action' => [$row['action'], 'En ManagerControl'],
+                            'employee' => [$row['employee'], 'Colaborador'],
+                            'date' => [$row['date'], $weekday],
+                            'hours' => [$row['hours'] === '—' ? '—' : $row['hours'].' h', $minutes === null ? '' : intdiv($minutes, 60).' h '.str_pad((string) ($minutes % 60), 2, '0', STR_PAD_LEFT).' min'],
+                            'description' => [$row['description'], ''],
+                        ];
+                    };
+                @endphp
                 <div class="dash-head">
                     <div class="min-w-0">
                         <h2 class="dash-h2">Historial de cambios</h2>
                         <p class="dash-muted">Actividades agregadas, editadas o dadas de baja desde el CRM.</p>
                     </div>
-                    <div class="dash-meta"><span class="dash-chip">{{ count($historyRows) }} {{ count($historyRows) === 1 ? 'cambio' : 'cambios' }}</span></div>
+                    <div class="dash-meta"><span class="dash-chip">{{ $historyRealCount }} {{ $historyRealCount === 1 ? 'cambio' : 'cambios' }}</span></div>
                 </div>
                 <div class="flex flex-col gap-[20px]">
                     <div class="dash-card attn-results-card min-w-0 !p-0">
                         <div class="attendance-scrollbar attn-results-scroll overflow-x-auto">
-                            <table class="attn-results-table" aria-label="Historial de cambios de ManagerControl">
+                            <table class="attn-results-table mc-history-table" aria-label="Historial de cambios de ManagerControl">
                                 <colgroup><col style="width: 15%;"><col style="width: 16%;"><col style="width: 11%;"><col style="width: 18%;"><col style="width: 11%;"><col style="width: 8%;"><col style="width: 21%;"></colgroup>
                                 <thead><tr><th scope="col">Cuándo</th><th scope="col">Quién</th><th scope="col">Cambio</th><th scope="col">Colaborador</th><th scope="col">Día</th><th scope="col">Horas</th><th scope="col">Descripción</th></tr></thead>
                                 <tbody>
-                                    @forelse ($historyRows as $row)
-                                        <tr wire:key="mc-audit-{{ $row['id'] }}" x-show="page === {{ intdiv($loop->index, 10) }}" @if ($loop->index > 9) x-cloak @endif>
-                                            @foreach (['when', 'actor', 'action', 'employee', 'date', 'hours', 'description'] as $key)
-                                                <td><span class="mc-clip" title="{{ $row[$key] }}">{{ $row[$key] }}</span></td>
+                                    @foreach ($historyShown as $row)
+                                        <tr wire:key="mc-audit-{{ $row['id'] }}" @class(['mc-history-example' => $row['example']]) x-show="page === {{ intdiv($loop->index, 10) }}" @if ($loop->index > 9) x-cloak @endif>
+                                            @php $cells = $twoLines($row); @endphp
+                                            @foreach ($cells as $key => [$first, $second])
+                                                <td><span class="mc-cell2"><span class="mc-clip" title="{{ $first }}">{{ $first }}</span>@if ($second !== '')<span class="mc-clip mc-sub" title="{{ $second }}">{{ $second }}</span>@endif</span></td>
                                             @endforeach
                                         </tr>
-                                    @empty
-                                        <tr><td colspan="7" class="attn-results-empty">Todavía no hay cambios hechos desde el CRM.</td></tr>
-                                    @endforelse
+                                    @endforeach
+                                    {{-- Filas vacías: la última página mide lo mismo que las demás --}}
+                                    @for ($filler = 0; $filler < $historyFillers; $filler++)
+                                        <tr class="mc-history-filler" aria-hidden="true" x-show="page === {{ intdiv(count($historyShown) - 1, 10) }}" @if (intdiv(count($historyShown) - 1, 10) > 0) x-cloak @endif><td colspan="7">&nbsp;</td></tr>
+                                    @endfor
                                 </tbody>
                             </table>
                         </div>
                     </div>
-                    @if (count($historyRows) > 10)
+                    @if ($historyIsExample)
+                        <p class="dash-muted" data-testid="history-empty">{{ $historyRealCount === 0 ? 'Todavía no hay cambios hechos desde el CRM. ' : '' }}Las filas en gris son ejemplos ficticios para ver cómo se verán; se quitan solas cuando haya 10 cambios reales.</p>
+                    @endif
+                    @if (count($historyShown) > 10)
                         @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas del historial'])
                     @endif
                 </div>

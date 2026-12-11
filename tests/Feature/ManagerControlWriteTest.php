@@ -361,7 +361,9 @@ class ManagerControlWriteTest extends TestCase
         $this->assertSame(1, substr_count($own->html(), 'aria-label="Periodo del informe"'));
         $own->call('showSection', 'prepare')->assertSet('section', 'records')
             ->call('showSection', 'productivity')->assertSet('section', 'records')
-            ->call('showSection', 'history')->assertSet('section', 'history');
+            ->call('showSection', 'history')->assertSet('section', 'history')
+            // Sin cambios reales el historial se completa con 10 filas ficticias de dos líneas
+            ->assertSeeHtml('data-testid="history-empty"')->assertSee('Carlos Ruiz Soto')->assertSee('Usuario del CRM')->assertSee('Jueves');
 
         // El administrador conserva sus cinco apartados.
         $admin = $this->user('Administrador', 'admin-two@datamid.test');
