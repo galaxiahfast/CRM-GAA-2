@@ -52,6 +52,8 @@
         [data-mc-admin] .attn-results-table tr.prod-day-head { cursor: pointer; }
         [data-mc-admin] .attn-results-table tr.prod-day-head:hover, [data-mc-admin] .attn-results-table tr.mc-activity:hover { background: var(--panel-hover); }
         [data-mc-admin] .attn-results-table tr.mc-activity { background: color-mix(in srgb, var(--panel-text) 3%, transparent); }
+        /* Registro por día: todo alineado a la izquierda, a 20px del borde de su celda (encabezado, días, actividades, acciones y total) */
+        [data-mc-admin] .attn-results-table.mc-records-table :is(th, td) { text-align: left !important; }
         /* Preparar informe: las personas en recuadros (mínimo 230px), sin el relleno extra de la lista por áreas */
         [data-mc-admin] .attn-pair-grid.mc-pick-grid { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); padding: 0; }
         [data-mc-admin] .mc-pick-grid .attn-person-card { border-radius: 18px; }
@@ -396,7 +398,7 @@
                  }" @mc-day-open.window="showDay($event.detail.date)">
                 <div class="dash-card attn-results-card min-w-0 !p-0">
                     <div class="attendance-scrollbar attn-results-scroll overflow-x-auto">
-                        <table class="attn-results-table" aria-label="Registro de horas por día">
+                        <table class="attn-results-table mc-records-table" aria-label="Registro de horas por día">
                             <colgroup><col style="width: 27%;"><col style="width: 22%;"><col style="width: 23%;"><col style="width: 15%;"><col style="width: 155px;"></colgroup>
                             <thead>
                                 <tr>
