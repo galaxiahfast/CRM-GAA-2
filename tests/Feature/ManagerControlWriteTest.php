@@ -333,11 +333,41 @@ class ManagerControlWriteTest extends TestCase
 
         // Las guías PDF hablan de captura, calendario, reloj checador y errores (ya no de «solo lectura»).
         $guide = json_encode(config('section-guides.managercontrol'), JSON_UNESCAPED_UNICODE);
-        foreach (['Agregar actividad', 'verde', 'reloj checador', 'Dar de baja', 'Solicitar agregar nuevo cliente o actividad', '3 segundos'] as $text) {
+        foreach (['Agregar actividad', 'verde', 'reloj checador', 'Dar de baja', '3 segundos'] as $text) {
             $this->assertStringContainsString($text, $guide);
         }
         $this->assertStringNotContainsString('modo de solo lectura', $guide);
         $this->assertStringNotContainsString('nunca escribe', $guide);
+        $this->assertStringNotContainsString('Solicitar agregar nuevo cliente', $guide);
+    }
+
+    public function test_interns_get_two_sections_with_period_records_and_productivity_together(): void
+    {
+        $this->user('Administrador', 'first-admin-two@datamid.test'); // el rol con id 1 es administrador en la app
+        $aux = $this->user('Auxiliar', 'aux-two@datamid.test');
+        ManagerControlEmployeeLink::query()->create(['user_id' => $aux->id, 'legacy_employee_id' => 7, 'legacy_employee_name' => 'Ana Pérez']);
+
+        // Becarios: solo «Informe» (periodo junto a las descargas, registro por día y productividad al final) e «Historial de cambios».
+        $own = Livewire::actingAs($aux)->test(ManagerControlOwnHours::class)
+            ->assertSet('section', 'records')
+            ->assertSeeHtml('wire:key="mc-tab-records"')->assertSeeHtml('wire:key="mc-tab-history"')
+            ->assertDontSeeHtml('wire:key="mc-tab-prepare"')->assertDontSeeHtml('wire:key="mc-tab-productivity"')
+            ->assertSee('Informe')->assertDontSee('Personas del informe')
+            ->assertSeeHtml('class="min-w-0 attn-top-people"')->assertSeeHtml('attn-top mc-own-top')
+            // «Descargar y capturar» con el mismo ancho y alto que el periodo: sin «Reporte de productividad»
+            ->assertSee('Reporte de horas')->assertDontSee('Reporte de productividad')
+            ->assertSeeHtml("x-show=\"section === 'records'\" ");
+        $this->assertSame(1, substr_count($own->html(), 'aria-label="Periodo del informe"'));
+        $own->call('showSection', 'prepare')->assertSet('section', 'records')
+            ->call('showSection', 'productivity')->assertSet('section', 'records')
+            ->call('showSection', 'history')->assertSet('section', 'history');
+
+        // El administrador conserva sus cinco apartados.
+        $admin = $this->user('Administrador', 'admin-two@datamid.test');
+        Livewire::actingAs($admin)->test(ManagerControlHours::class)
+            ->assertSeeHtml('wire:key="mc-tab-prepare"')->assertSeeHtml('wire:key="mc-tab-productivity"')->assertSeeHtml('wire:key="mc-tab-links"')
+            ->assertSee('Reporte de productividad')->assertDontSeeHtml('mc-own-top"')
+            ->call('showSection', 'productivity')->assertSet('section', 'productivity');
     }
 
     public function test_the_write_check_command_reports_permissions_without_writing(): void
@@ -450,8 +480,9 @@ class ManagerControlWriteTest extends TestCase
         ManagerControlEmployeeLink::query()->create(['user_id' => $aux->id, 'legacy_employee_id' => 7, 'legacy_employee_name' => 'Ana Pérez']);
 
         Livewire::actingAs($aux)->test(ManagerControlOwnHours::class)
-            // en lugar de «Solo lectura», un enlace al chat general para pedir clientes o actividades nuevos
-            ->assertSee('Solicitar agregar nuevo cliente o actividad')->assertSeeHtml(route('soporte.ticket'))->assertDontSee('— Solo lectura')
+            // ya no hay enlace para solicitar clientes o actividades; y debajo de las tarjetas va el resumen del periodo
+            ->assertDontSee('Solicitar agregar nuevo cliente o actividad')->assertDontSee('— Solo lectura')
+            ->assertSeeHtml('data-testid="own-summary"')->assertSee('Días con actividad')
             ->assertSeeHtml('wire:click="openCreate"')
             ->call('openCreate')->assertSet('formOpen', true)
             ->set('formCustomer', '10')->set('formActivity', '20')->set('formHours', '1.5')->set('formDescription', 'Pólizas')

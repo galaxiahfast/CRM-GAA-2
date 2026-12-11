@@ -9,7 +9,10 @@
     $peoplePagerList = view('livewire.time-control.admin.partials.people-page-list')->render();
     $rowBalloonState = view('livewire.time-control.admin.partials.row-balloon-state')->render();
     $readOnlyTitle = 'Solo lectura: agregar, editar y dar de baja se activará cuando se den los permisos de escritura en ManagerControl.';
-    $tabs = ['prepare' => 'Preparar informe', 'records' => 'Ver resultados', 'productivity' => 'Productividad', 'history' => 'Historial de cambios'] + ($ownMode ? [] : ['links' => 'Asignar usuarios']);
+    // Becarios: solo dos apartados. «Informe» junta el periodo, las descargas, el registro por día y, al final, la productividad.
+    $tabs = $ownMode
+        ? ['records' => 'Informe', 'history' => 'Historial de cambios']
+        : ['prepare' => 'Preparar informe', 'records' => 'Ver resultados', 'productivity' => 'Productividad', 'history' => 'Historial de cambios', 'links' => 'Asignar usuarios'];
     $reportPeople = collect($employees)->filter(fn ($employee) => $selectedEmployeeIds === [] || in_array((int) $employee['id'], $selectedEmployeeIds, true))->values();
 @endphp
 
@@ -137,6 +140,15 @@
         [data-mc-modal] .mc-drawer .mc-tab:nth-child(2) { background: color-mix(in srgb, var(--panel-text) 13%, var(--panel-surface)); }
         [data-mc-modal] .mc-drawer .mc-tab:nth-child(3) { background: color-mix(in srgb, var(--panel-text) 16%, var(--panel-surface)); }
         [data-mc-modal] .mc-drawer .mc-tab.is-on { background: var(--panel-surface); }
+        /* Informe de becarios: «Descargar y capturar» ocupa el mismo ancho que «Periodo» y sus tarjetas tienen la forma de las de Inicio:
+           rejilla de mínimo 220px, una al lado de la otra y con su alto natural (ilustración de 185px, título, texto y acción), sin estirarse. */
+        [data-mc-admin] .mc-own-top > .attn-top-downloads { flex: 1 1 0; max-width: none; min-width: min(100%, 420px); }
+        [data-mc-admin] .mc-own-top > .attn-top-people { flex: 0 1 440px; max-width: 100%; }
+        /* Debajo de las tarjetas, el resumen del periodo llena el espacio hasta donde termina el periodo */
+        [data-mc-admin] .mc-own-summary { display: grid; flex: 1 1 auto; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; margin-top: 20px; align-content: stretch; }
+        [data-mc-admin] .mc-own-summary .attn-vcard { justify-content: center; }
+        [data-mc-admin] .mc-own-top .attn-downloads { flex: none; align-content: start; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+        [data-mc-admin] .mc-own-top .attn-download-visual { flex: none; }
         [data-mc-modal] .mc-drawer footer { border: 0; }
         [data-mc-modal] .mc-drawer footer :is(.mc-modal-primary, .mc-modal-outline) { width: auto; min-width: 160px; flex: none; height: 47px; white-space: nowrap; }
         [data-mc-modal] .mc-drawer .panel-field:not(textarea) { height: 47px; }
@@ -147,7 +159,7 @@
         <section class="dash-hero">
             <div class="min-w-0">
                 <h1 class="dash-title">Manager Control</h1>
-                <p class="dash-sub">{{ $ownMode ? 'Tus actividades de ManagerControl' : 'Horas laboradas por colaborador' }} · <a href="{{ route('section.guide', 'managercontrol') }}" title="Descargar la guía de ManagerControl en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a>@if ($ownMode) · <a href="{{ route('soporte.ticket') }}" class="dash-link focus:outline-none focus:ring-0" data-testid="request-catalog-link">Solicitar agregar nuevo cliente o actividad</a>@endif</p>
+                <p class="dash-sub">{{ $ownMode ? 'Tus actividades de ManagerControl' : 'Horas laboradas por colaborador' }} · <a href="{{ route('section.guide', 'managercontrol') }}" title="Descargar la guía de ManagerControl en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
             </div>
             <nav class="dash-meta" aria-label="Secciones de Manager Control">
                 @foreach ($tabs as $tabKey => $tabLabel)
@@ -165,6 +177,7 @@
             <div class="dash-card" role="status" data-testid="write-notice"><span class="dash-t dash-card-text !mt-0">{{ $writeNotice }}</span></div>
         @endif
 
+        @unless ($ownMode)
         {{-- ===== PREPARAR INFORME: personas a la izquierda; periodo al costado (como Cronómetro y Reloj Checador) ===== --}}
         <div x-show="section === 'prepare'" @if ($section !== 'prepare') x-cloak @endif wire:key="mc-prepare-{{ count($employees) }}"
              x-data="{
@@ -237,69 +250,13 @@
                     </section>
                 @endunless
 
-                <section aria-label="Periodo del informe" class="min-w-0 {{ $ownMode ? 'max-w-[440px]' : 'xl:sticky xl:top-[20px]' }}">
-                    <div class="dash-head dash-head-stack">
-                        <div class="min-w-0">
-                            <h2 class="dash-h2">Periodo</h2>
-                            <p class="dash-muted">Elige las fechas y genera los resultados.</p>
-                        </div>
-                    </div>
-                    <form @submit.prevent="$wire.generateReport([...selectedIds])" class="flex flex-col gap-[20px]">
-                        <div class="dash-card attn-tile flex flex-col gap-[20px]" style="--d: 0" x-data="{
-                            iso(date) { return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0'); },
-                            range(key) {
-                                const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                                if (key === 'week') { const from = new Date(today); from.setDate(today.getDate() - ((today.getDay() + 6) % 7)); return [from, today]; }
-                                if (key === 'fortnight') { const from = new Date(today); from.setDate(today.getDate() - 14); return [from, today]; }
-                                if (key === 'month') return [new Date(today.getFullYear(), today.getMonth(), 1), today];
-                                return [new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0)];
-                            },
-                            apply(key) { const [from, to] = this.range(key); $wire.set('from', this.iso(from)); $wire.set('to', this.iso(to)); },
-                            isActive(key) { const [from, to] = this.range(key); return $wire.from === this.iso(from) && $wire.to === this.iso(to); },
-                        }">
-                            <div class="grid grid-cols-2 gap-[20px]">
-                                @foreach (['week' => ['Esta semana', 'Del lunes a hoy'], 'fortnight' => ['Quincena', 'Los últimos 15 días'], 'month' => ['Este mes', 'Del día 1 a hoy'], 'last-month' => ['Mes pasado', 'El mes completo']] as $rangeKey => [$rangeTitle, $rangeNote])
-                                    <button type="button" @click="apply('{{ $rangeKey }}')" :aria-pressed="isActive('{{ $rangeKey }}')" :class="isActive('{{ $rangeKey }}') ? 'is-on' : ''" style="--i: {{ $loop->index }}" class="attn-range attn-turn focus:outline-none focus:ring-0">
-                                        <span class="attn-range-title">{{ $rangeTitle }}</span>
-                                        <span class="attn-range-note">{{ $rangeNote }}</span>
-                                    </button>
-                                @endforeach
-                            </div>
-                            <div class="flex flex-col gap-[20px]">
-                                <label for="mc-from" class="dash-label">Desde</label>
-                                <x-date-picker input-id="mc-from" model="from" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
-                            </div>
-                            <div class="flex flex-col gap-[20px]">
-                                <label for="mc-to" class="dash-label">Hasta</label>
-                                <x-date-picker input-id="mc-to" model="to" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
-                            </div>
-                            <button type="submit" wire:loading.attr="disabled" wire:target="generateReport" @unless ($ownMode) :disabled="selectedIds.length === 0" @endunless class="dash-primary focus:outline-none focus:ring-0">Generar informe</button>
-                            @unless ($ownMode)
-                                <span class="dash-t dash-card-text !mt-0 text-center" x-cloak x-show="selectedIds.length === 0">Marca al menos a una persona.</span>
-                            @endunless
-                        </div>
-                        <div class="dash-card attn-tile" style="--d: 60">
-                            <div class="grid grid-cols-2 gap-[20px]" x-data="{
-                                parse(value) { const [y, m, d] = String(value || '').split('-').map(Number); return y ? new Date(y, m - 1, d) : null; },
-                                get days() { const from = this.parse($wire.from), to = this.parse($wire.to); return from && to && to >= from ? Math.round((to - from) / 86400000) + 1 : 0; },
-                            }">
-                                <div class="dash-card attn-vcard">
-                                    <span class="attn-tile-label">Personas</span>
-                                    <span class="attn-tile-value">@if ($ownMode) 1 @else <span x-text="selectedIds.length">{{ count($selectedEmployeeIds) }}</span><span class="attn-tile-of"> de {{ count($employees) }}</span> @endif</span>
-                                </div>
-                                <div class="dash-card attn-vcard">
-                                    <span class="attn-tile-label">Días</span>
-                                    <span class="attn-tile-value" x-text="days"></span>
-                                </div>
-                            </div>
-                        </div>
-                    </form>
-                </section>
+                @include('livewire.testing.partials.managercontrol-period', ['periodClass' => 'xl:sticky xl:top-[20px]'])
             </div>
         </div>
+        @endunless
 
         {{-- ===== Descargas y colaboradores ===== --}}
-        <div class="attn-top" x-show="section === 'records' || section === 'productivity'" @if (! in_array($section, ['records', 'productivity'], true)) x-cloak @endif>
+        <div class="attn-top {{ $ownMode ? 'mc-own-top' : '' }}" x-show="section === 'records' || section === 'productivity'" @if (! in_array($section, ['records', 'productivity'], true)) x-cloak @endif>
             <section aria-label="Descargar y capturar" class="attn-top-downloads">
                 <div class="dash-head">
                     <div class="min-w-0">
@@ -312,6 +269,8 @@
                         ['label' => 'Reporte de horas', 'description' => 'Formato original de ManagerControl.', 'video' => 'proteccion-cuenta', 'mirror' => false, 'enabled' => $detailLoaded, 'query' => ['from' => $appliedDetailFrom, 'to' => $appliedDetailTo, 'formato' => 'managercontrol']],
                         ['label' => 'Reporte de productividad', 'description' => 'Tiempo por cliente y actividad.', 'video' => 'panel-movil', 'mirror' => true, 'enabled' => $loaded, 'query' => ['from' => $appliedFrom, 'to' => $appliedTo]],
                     ] as $download)
+                        {{-- Becarios: sin «Reporte de productividad» (la productividad se ve al final del informe) --}}
+                        @continue($ownMode && $download['label'] === 'Reporte de productividad')
                         @if ($download['enabled'])
                             <a href="{{ route($pdfRoute, $pdfExtra + $download['query']) }}" wire:key="mc-download-{{ $loop->index }}-on" class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: {{ 80 + $loop->index * 60 }}">
                                 <x-loop-video :name="$download['video']" class="attn-download-visual {{ $download['mirror'] ? 'is-mirrored' : '' }}" />
@@ -336,6 +295,26 @@
                         <span class="attn-download-foot"><span>Agregar</span></span>
                     </button>
                 </div>
+                @if ($ownMode)
+                    @php
+                        $ownRows = $detail->rows;
+                        $ownStats = [
+                            ['Tiempo', $fmt($detail->totalSeconds)],
+                            ['Días con actividad', (string) count($detail->byDay)],
+                            ['Actividades', (string) count($ownRows)],
+                            ['Clientes', (string) count(array_unique(array_column($ownRows, 'customer')))],
+                        ];
+                    @endphp
+                    {{-- Becarios: resumen del periodo consultado debajo de las tarjetas --}}
+                    <div class="mc-own-summary" aria-label="Resumen del periodo" data-testid="own-summary">
+                        @foreach ($ownStats as [$statLabel, $statValue])
+                            <div class="dash-card attn-vcard">
+                                <span class="attn-tile-label">{{ $statLabel }}</span>
+                                <span class="attn-tile-value tabular-nums">{{ $statValue }}</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
             </section>
 
             @unless ($ownMode)
@@ -379,6 +358,8 @@
                         @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de colaboradores'])
                     </div>
                 </section>
+            @else
+                @include('livewire.testing.partials.managercontrol-period', ['periodClass' => 'attn-top-people'])
             @endunless
         </div>
 
@@ -542,7 +523,7 @@
         </section>
 
         {{-- ===== PRODUCTIVIDAD DEL PERIODO ===== --}}
-        <section aria-label="Productividad del periodo" class="min-w-0" x-show="section === 'productivity'" @if ($section !== 'productivity') x-cloak @endif>
+        <section aria-label="Productividad del periodo" class="min-w-0" x-show="section === '{{ $ownMode ? 'records' : 'productivity' }}'" @if ($section !== ($ownMode ? 'records' : 'productivity')) x-cloak @endif>
             <div class="dash-head">
                 <div class="min-w-0">
                     <h2 class="dash-h2">Productividad del periodo</h2>

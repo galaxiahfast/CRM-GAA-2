@@ -243,9 +243,10 @@ class ManagerControlHours extends Component
 
     private function allowedSection(string $section): string
     {
-        $sections = ['prepare', 'records', 'productivity', 'history'];
+        // Becarios: «Informe» (periodo, registro por día y productividad en una sola vista) e «Historial de cambios».
+        $sections = $this->ownMode() ? ['records', 'history'] : ['prepare', 'records', 'productivity', 'history', 'links'];
 
-        return in_array($section, $this->ownMode() ? $sections : [...$sections, 'links'], true) ? $section : 'records';
+        return in_array($section, $sections, true) ? $section : 'records';
     }
 
     /** «Generar informe»: consulta el periodo elegido para las personas marcadas y abre los resultados. */
