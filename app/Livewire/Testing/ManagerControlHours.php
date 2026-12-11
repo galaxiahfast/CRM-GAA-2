@@ -995,7 +995,8 @@ class ManagerControlHours extends Component
             $service = app(ClockComparison::class);
             $user = $this->ownMode() ? auth()->user() : $service->userForLegacyEmployee($employeeId);
 
-            return $service->days($user, $this->appliedDetailFrom, $this->appliedDetailTo);
+            // Con estimate, un día con chequeos impares se compara con el chequeo que falta pronosticado (como en Reloj Checador)
+            return $service->days($user, $this->appliedDetailFrom, $this->appliedDetailTo, true);
         } catch (\Throwable $e) {
             Log::warning('ManagerControl (reloj checador): '.$e->getMessage());
 

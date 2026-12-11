@@ -6,6 +6,7 @@ use App\Models\ManagerControlEmployeeLink;
 use App\Models\User;
 use App\Services\TimeControl\AttendanceService;
 use App\Services\TimeControl\AttendanceSettingsService;
+use App\Services\TimeControl\MissingMarkPredictor;
 
 /**
  * Tiempo que cada día marca el reloj checador del CRM (tabla control_de_horas, por ID de checador del usuario), para compararlo
@@ -31,7 +32,7 @@ class ClockComparison
      * @return array{state: string, days: array<string, array{seconds: int, review: bool, marks: int}>}
      *                                                                                                  state: ok | no_user | no_clock_id
      */
-    public function days(?User $user, string $from, string $to): array
+    public function days(?User $user, string $from, string $to, bool $estimate = false): array
     {
         if ($user === null) {
             return ['state' => 'no_user', 'days' => []];
@@ -49,13 +50,40 @@ class ClockComparison
         );
         $result = $this->attendance->processPayroll($this->attendance->fetchRecords($clockId, $from, $to), $settings, $from, $to);
 
+        // Jornadas completas de la persona: con ellas se pronostica el chequeo que falta en un día impar
+        $history = $estimate
+            ? collect($result['resumen'])
+                ->filter(fn (array $row): bool => ! $row['requiere_revision'] && count($row['marks']) >= 2)
+                ->map(fn (array $row): array => ['weekend' => (bool) $row['is_weekend'], 'marks' => array_values($row['marks'])])
+                ->values()->all()
+            : [];
+        $predictor = new MissingMarkPredictor;
+
         $days = [];
         foreach ($result['resumen'] as $row) {
-            $days[(string) $row['fecha']] = [
+            $day = [
                 'seconds' => (int) $row['tiempo_segundos'],
                 'review' => (bool) $row['requiere_revision'],
                 'marks' => count($row['marks']),
+                'estimated' => false,
             ];
+            if ($estimate && $day['review'] && ! ($row['excluded'] ?? false)) {
+                $guess = $predictor->predict(array_values($row['marks']), $history, (bool) $row['is_weekend']);
+                if ($guess !== null) {
+                    $marks = $guess['marks'];
+                    if ($guess['type'] === 'double') {
+                        array_splice($marks, $guess['position'], 1);
+                    }
+                    $worked = $predictor->workedSeconds($marks);
+                    if ($worked !== null && $worked > 0) {
+                        $day['seconds'] = $worked;
+                        $day['review'] = false;
+                        $day['estimated'] = true;
+                        $day['guess'] = $guess['type'] === 'double' ? 'Se ignoró un chequeo repetido' : $guess['label'].' estimada a las '.substr($guess['time'], 0, 5);
+                    }
+                }
+            }
+            $days[(string) $row['fecha']] = $day;
         }
 
         return ['state' => 'ok', 'days' => $days];

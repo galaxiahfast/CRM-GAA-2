@@ -307,11 +307,12 @@ class ManagerControlWriteTest extends TestCase
         }
         Livewire::actingAs($aux)->test(ManagerControlOwnHours::class)->assertSeeText('Los tiempos coinciden.')->assertDontSeeHtml('data-testid="clock-warning"');
 
-        // Marcas impares: no se puede comparar y se avisa.
+        // Marcas impares: se pronostica el chequeo que falta para poder comparar y cuadrar, y el globo lo dice.
         \Illuminate\Support\Facades\DB::table('control_de_horas')->insert([
             'employeeID' => '88', 'personName' => 'Ana', 'authDateTime' => '2026-11-10 17:00:00', 'authDate' => '2026-11-10', 'authTime' => '17:00:00', 'direction' => 'IN',
         ]);
-        Livewire::actingAs($aux)->test(ManagerControlOwnHours::class)->assertSeeText('Marcas incompletas')->assertSeeText('número impar de marcas');
+        Livewire::actingAs($aux)->test(ManagerControlOwnHours::class)
+            ->assertSeeText('Pronóstico:')->assertSeeHtml('data-testid="clock-estimated"')->assertDontSeeText('Marcas incompletas');
 
         // Solo lectura: el globo nunca escribe nada en ManagerControl.
         $this->assertSame([], $this->writes->calls);
