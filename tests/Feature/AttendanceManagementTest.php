@@ -152,7 +152,7 @@ class AttendanceManagementTest extends TestCase
             ->assertSet('reportSection', 'history')
             ->assertSet('changeHistoryIsExample', true)
             ->assertCount('changeHistory', 8)
-            ->assertSee('Vista de ejemplo')
+            ->assertSee('el motivo y el autor (ejemplo).')
             ->assertDontSeeHtml('>Ejemplo</span>')
             ->assertSeeHtml('wire:click="exportChangeHistory"')
             ->assertSeeHtml('attn-results-table attn-history-table')

@@ -148,15 +148,13 @@ class AttendanceManagement extends Component
 
     public function mount(): void
     {
-        abort_unless(Gate::allows('view-time-admin'), 403);
+        $this->authorizeAccess();
         $this->from = Carbon::now()->subDays(15)->toDateString();
         $this->to = Carbon::now()->toDateString();
         $this->lastReportGeneratedAt = Carbon::now()->subDay()->format('d/m/Y H:i');
 
         // Entra marcada la primera persona de la lista (el mismo orden por nombre con el que se pintan); se puede quitar
-        $firstReportUserId = User::query()
-            ->whereNotNull('employee_id')
-            ->where('employee_id', '!=', '')
+        $firstReportUserId = $this->reportUsersQuery()
             ->orderBy('name')
             ->orderBy('last_name')
             ->value('id');
@@ -175,9 +173,7 @@ class AttendanceManagement extends Component
 
     public function selectAllReportUsers(): void
     {
-        $this->selectedReportUserIds = User::query()
-            ->whereNotNull('employee_id')
-            ->where('employee_id', '!=', '')
+        $this->selectedReportUserIds = $this->reportUsersQuery()
             ->orderBy('name')
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
@@ -335,9 +331,7 @@ class AttendanceManagement extends Component
             'selectedReportUserIds.min' => 'Selecciona al menos un colaborador para generar el informe.',
         ]);
 
-        $allowedIds = User::query()
-            ->whereNotNull('employee_id')
-            ->where('employee_id', '!=', '')
+        $allowedIds = $this->reportUsersQuery()
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
@@ -374,13 +368,11 @@ class AttendanceManagement extends Component
 
     public function showHistorySection(AttendanceSettingsService $settingsService): void
     {
-        abort_unless(Gate::allows('view-time-admin'), 403);
+        $this->authorizeAccess();
 
         if (! $this->changeHistoryLoaded) {
-            $employees = User::query()
+            $employees = $this->reportUsersQuery()
                 ->select('id', 'name', 'last_name', 'employee_id', 'profile_photo_path', 'gender')
-                ->whereNotNull('employee_id')
-                ->where('employee_id', '!=', '')
                 ->get();
 
             $changes = $employees->flatMap(function (User $user) use ($settingsService) {
@@ -459,7 +451,7 @@ class AttendanceManagement extends Component
     /** Descarga el historial completo o, si se indica una persona, solo sus cambios. */
     public function exportChangeHistory(AttendanceExportService $attendanceExportService, ?string $person = null): StreamedResponse
     {
-        abort_unless(Gate::allows('view-time-admin'), 403);
+        $this->authorizeAccess();
         abort_unless($this->changeHistoryLoaded && $this->changeHistory !== [], 422);
 
         $changes = $person === null
@@ -478,7 +470,7 @@ class AttendanceManagement extends Component
     /** Descarga solo los cambios que la tabla muestra con la persona, el filtro y la búsqueda actuales (por su posición). */
     public function exportFilteredChangeHistory(AttendanceExportService $attendanceExportService, array $indexes = []): StreamedResponse
     {
-        abort_unless(Gate::allows('view-time-admin'), 403);
+        $this->authorizeAccess();
         abort_unless($this->changeHistoryLoaded && $this->changeHistory !== [], 422);
 
         $changes = array_values(array_intersect_key(
@@ -510,10 +502,8 @@ class AttendanceManagement extends Component
     ): StreamedResponse {
         abort_unless($this->selectionReportIsCurrent, 422);
 
-        $users = User::query()
+        $users = $this->reportUsersQuery()
             ->whereIn('id', $this->reportedUserIds)
-            ->whereNotNull('employee_id')
-            ->where('employee_id', '!=', '')
             ->with('activeOrganizationalProfile')
             ->orderBy('name')
             ->orderBy('last_name')
@@ -582,6 +572,8 @@ class AttendanceManagement extends Component
 
     public function saveGeneralRates(AttendanceSettingsService $settingsService): void
     {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+
         if (empty($this->employeeId)) {
             return;
         }
@@ -1231,19 +1223,37 @@ class AttendanceManagement extends Component
         return $exportService->download($format, $result, $meta);
     }
 
+    /** Quién puede abrir la pantalla. Los becarios (App\Livewire\TimeControl\AttendanceClock) usan su propio permiso. */
+    protected function authorizeAccess(): void
+    {
+        abort_unless(Gate::allows('view-time-admin'), 403);
+    }
+
+    /** Becarios: la misma pantalla, pero solo con sus jornadas, sin editar y con «Informe» e «Historial de cambios». */
+    protected function ownMode(): bool
+    {
+        return false;
+    }
+
+    /** Personas que esta pantalla puede consultar: todas las que tienen ID del checador (en modo propio, solo quien entra). */
+    protected function reportUsersQuery()
+    {
+        return User::query()
+            ->whereNotNull('employee_id')
+            ->where('employee_id', '!=', '');
+    }
+
     public function render(ReferenceDataCache $references)
     {
-        $reportUsers = User::query()
+        $reportUsers = $this->reportUsersQuery()
             ->select('id', 'name', 'last_name', 'employee_id', 'profile_photo_path', 'gender')
-            ->whereNotNull('employee_id')
-            ->where('employee_id', '!=', '')
             ->with('activeOrganizationalProfile.physicalArea:id,name')
             ->orderBy('name')
             ->orderBy('last_name')
             ->get();
 
         // Quienes aún no tienen ID del checador (sin contar los bots del CRM): se listan aparte para asignárselo desde aquí
-        $unlinkedUsers = User::query()
+        $unlinkedUsers = $this->ownMode() ? collect() : User::query()
             ->select('id', 'name', 'last_name', 'profile_photo_path', 'gender')
             ->where(fn ($query) => $query->whereNull('employee_id')->orWhere('employee_id', ''))
             ->where('email', 'not like', '%@sistema.local')
@@ -1276,6 +1286,7 @@ class AttendanceManagement extends Component
             'reportedUsers' => $reportedUsers,
             'selectedAreaCount' => $selectedAreaCount,
             'employeeIdSuggestions' => $employeeIdSuggestions,
+            'ownMode' => $this->ownMode(),
         ])->layout('layouts.app');
     }
 }

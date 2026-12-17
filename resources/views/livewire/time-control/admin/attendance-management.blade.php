@@ -201,6 +201,74 @@
         /* Siete columnas con 20px por lado: si la pantalla es angosta, la tabla se desliza en lugar de encimarse */
         [data-reloj-admin] .attn-results-table.attn-days-table { min-width: 1240px; }
         [data-reloj-admin] .attn-results-table.attn-days-table .attn-mark-more { position: static; }
+        /* Becarios (igual que su Manager Control): las descargas ocupan el ancho que deja el periodo (440px) y sus tarjetas
+           tienen la forma de las de Inicio; debajo, el resumen del periodo llena el espacio hasta donde termina el periodo.
+           Sin la columna de acciones, la tabla necesita menos ancho antes de deslizarse. */
+        [data-reloj-admin] .attn-own-top > .attn-top-downloads { flex: 1 1 0; max-width: none; min-width: min(100%, 420px); }
+        [data-reloj-admin] .attn-own-top > .attn-top-people { flex: 0 1 440px; max-width: 100%; }
+        /* La tarjeta mide lo mismo que las de Inicio: 256px de ancho y 353.5px de alto (ilustración de 185px y texto en dos líneas) */
+        [data-reloj-admin] .attn-own-top .attn-downloads { flex: none; align-content: start; grid-template-columns: repeat(auto-fill, 256px); }
+        [data-reloj-admin] .attn-own-top .attn-download { min-height: 353.5px; }
+        /* Mismo borde que los recuadros de abajo, el periodo y las tarjetas de Inicio (gris claro de 1px, también en oscuro) */
+        [data-reloj-admin] .attn-own-top .attn-download, html.module-dark-theme [data-reloj-admin] .attn-own-top .attn-download { border-color: var(--panel-border); }
+        [data-reloj-admin] .attn-own-top .attn-download-visual { flex: none; }
+        /* El resumen sigue la medida de las tarjetas (hasta 256px por recuadro, cuatro por renglón) y su alto natural: no se estira a todo el ancho ni al alto del periodo */
+        [data-reloj-admin] .attn-own-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 256px)); gap: 20px; margin-top: 20px; align-content: start; }
+        [data-reloj-admin] .attn-results-table.attn-days-table.is-own { min-width: 1085px; }
+        /* Las dos pestañas de becarios («Informe» e «Historial») miden lo mismo */
+        [data-reloj-admin] .attn-own-tab { width: 120px; }
+        [data-reloj-admin] .attn-results-table.attn-days-table.is-own tbody tr { cursor: default; }
+        /* Tabla de becarios: encabezado, jornadas y total con 40px arriba y abajo (los estilos de tablas fijan 20px y filas de 87px) */
+        [data-reloj-admin] .attn-results-table.attn-days-table.is-own :is(th, td) { padding-top: 40px !important; padding-bottom: 40px !important; }
+        [data-reloj-admin] .attn-results-table.attn-days-table.is-own :is(thead, tbody, tfoot) tr { height: auto !important; }
+        /* Las horas decimales entre paréntesis van del mismo color que el tiempo neto */
+        [data-reloj-admin] .attn-results-table.attn-days-table.is-own .attn-hours { color: inherit; }
+        /* Filas vacías de la última página: mismo alto y líneas que una jornada, sin cambiar de fondo con el puntero */
+        [data-reloj-admin] .attn-results-table.attn-days-table.is-own tbody tr.attn-filler-row { background: transparent !important; }
+        /* Historial de becarios: el mismo formato que la tabla del informe (40px arriba y abajo, filas vacías sin fondo) */
+        /* Resumen de becarios: cada etiqueta va en una sola línea (si no cabe, termina en «…» con el texto completo al pasar el puntero) */
+        [data-reloj-admin] .attn-own-summary .attn-tile-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        /* Historial: cada fila ya tiene dos líneas, por eso el relleno de arriba y abajo es de 20px (la tabla del informe usa 40px) */
+        [data-reloj-admin] .attn-results-table.attn-history-table.is-own :is(th, td) { padding-top: 20px !important; padding-bottom: 20px !important; }
+        /* …salvo el encabezado y el pie, que llevan 40px arriba y abajo como la tabla del informe */
+        [data-reloj-admin] .attn-results-table.attn-history-table.is-own :is(thead th, tfoot td) { padding-top: 40px !important; padding-bottom: 40px !important; }
+        /* Menú «Filtrar datos» de becarios: todo con la misma letra (15px) y la opción elegida en azul fuerte y negritas */
+        [data-reloj-admin] .attn-filter-menu.is-own .attn-filter-label { font-size: 15px; }
+        [data-reloj-admin] .attn-filter-menu.is-own .attn-filter-option[aria-selected="true"] { color: #1d4ed8; font-weight: 600; }
+        html.module-dark-theme [data-reloj-admin] .attn-filter-menu.is-own .attn-filter-option[aria-selected="true"] { color: #60a5fa; }
+        [data-reloj-admin] .attn-results-table.attn-history-table.is-own :is(thead, tbody, tfoot) tr { height: auto !important; }
+        [data-reloj-admin] .attn-results-table.attn-history-table.is-own .attn-history-filler tr { background: transparent !important; }
+
+        /* Animación cíclica: un fondo gris suave pasa de un elemento al siguiente, como una ola. Para que sea fluida:
+           - solo se anima la opacidad de una capa encima (::before) con su propia capa (will-change), que la mueve la tarjeta
+             gráfica sin repintar ni depender del resto de la página (videos, mensajes, Livewire);
+           - cada elemento se enciende y se apaga despacio (0.9s y 1.5s) y se cruza con el siguiente, sin saltos;
+           - los retrasos son negativos: al abrir la página todos ya van a su ritmo, nadie espera apagado.
+           Periodo: 4 atajos (6s). Resumen: 8 recuadros (12s). Tabla: las 5 jornadas de la página (7.5s). Cada turno dura 1.5s. */
+        [data-reloj-admin] .attn-own-top .attn-turn::before,
+        [data-reloj-admin] .attn-own-summary .attn-turn::before,
+        [data-reloj-admin] .attn-days-table.is-own tbody tr.attendance-row > td::before,
+        [data-reloj-admin] .attn-history-table.is-own tbody tr.attendance-row > td::before {
+            will-change: opacity; backface-visibility: hidden;
+            animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-fill-mode: both;
+        }
+        [data-reloj-admin] .attn-own-top .attn-range.attn-turn::before { animation-name: attn-own-wave-4; animation-duration: 6s; animation-delay: calc((var(--i, 0) - 4) * 1.5s); }
+        [data-reloj-admin] .attn-own-summary .attn-turn::before { animation-name: attn-own-wave-8; animation-duration: 12s; animation-delay: calc((var(--i, 0) - 8) * 1.5s); }
+        @keyframes attn-own-wave-4 { 0% { opacity: 0; } 15% { opacity: 1; } 40% { opacity: 0; } 100% { opacity: 0; } }
+        @keyframes attn-own-wave-8 { 0% { opacity: 0; } 7.5% { opacity: 1; } 20% { opacity: 0; } 100% { opacity: 0; } }
+        /* Tabla: la capa va dentro de cada celda (debajo del texto y sin tapar la línea de arriba); en las filas rojas solo suma un tinte */
+        [data-reloj-admin] :is(.attn-days-table, .attn-history-table).is-own tbody tr.attendance-row > td { position: relative; isolation: isolate; }
+        [data-reloj-admin] :is(.attn-days-table, .attn-history-table).is-own tbody tr.attendance-row > td::before {
+            content: ''; position: absolute; inset: 1px 0 0; z-index: -1; pointer-events: none; opacity: 0;
+            background: color-mix(in srgb, var(--panel-text) 5%, transparent);
+            animation-name: attn-own-wave-5; animation-duration: 7.5s; animation-delay: calc((var(--i, 0) - 5) * 1.5s);
+        }
+        @keyframes attn-own-wave-5 { 0% { opacity: 0; } 12% { opacity: 1; } 32% { opacity: 0; } 100% { opacity: 0; } }
+        [data-reloj-admin] :is(.attn-days-table, .attn-history-table).is-own tbody tr.attendance-row:hover > td::before { animation-play-state: paused; }
+        @media (prefers-reduced-motion: reduce) {
+            [data-reloj-admin] .attn-own-top .attn-turn::before, [data-reloj-admin] .attn-own-summary .attn-turn::before,
+            [data-reloj-admin] :is(.attn-days-table, .attn-history-table).is-own tbody tr.attendance-row > td::before { animation: none; }
+        }
     </style>
 
     {{-- Sin alto fijado por JavaScript: se quedaba con la medida de antes de ocultar las demás páginas de personas y dejaba un hueco al final --}}
@@ -251,8 +319,23 @@
                 <section class="dash-hero">
                     <div class="min-w-0">
                         <h1 class="dash-title">Reloj Checador</h1>
-                        <p class="dash-sub">Marcas, ajustes por día y exportación · <a href="{{ route('section.guide', 'reloj-checador-admin') }}" title="Descargar la guía del Reloj Checador de administración en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
+                        @if ($ownMode)
+                            <p class="dash-sub">Tus marcas del checador · <a href="{{ route('section.guide', 'reloj-checador') }}" title="Descargar la guía del Reloj Checador en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
+                        @else
+                            <p class="dash-sub">Marcas, ajustes por día y exportación · <a href="{{ route('section.guide', 'reloj-checador-admin') }}" title="Descargar la guía del Reloj Checador de administración en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
+                        @endif
                     </div>
+                    {{-- Becarios: solo dos apartados. «Informe» junta las descargas, el periodo y la tabla de jornadas. --}}
+                    @if ($ownMode)
+                        <nav class="dash-meta" aria-label="Secciones del informe">
+                            <button type="button" wire:click="showResultsSection"
+                                    aria-selected="{{ $reportSection === 'results' ? 'true' : 'false' }}" @if ($reportSection === 'results') aria-current="page" @endif
+                                    class="dash-chip attn-own-tab {{ $reportSection === 'results' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Informe</button>
+                            <button type="button" wire:click="showHistorySection"
+                                    aria-selected="{{ $reportSection === 'history' ? 'true' : 'false' }}" @if ($reportSection === 'history') aria-current="page" @endif
+                                    class="dash-chip attn-own-tab {{ $reportSection === 'history' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Historial</button>
+                        </nav>
+                    @else
                     <nav class="dash-meta" aria-label="Secciones del informe">
                         <button type="button" wire:click="showPreparationSection"
                                 aria-selected="{{ $reportSection === 'prepare' ? 'true' : 'false' }}" @if ($reportSection === 'prepare') aria-current="page" @endif
@@ -264,6 +347,7 @@
                                 aria-selected="{{ $reportSection === 'history' ? 'true' : 'false' }}" @if ($reportSection === 'history') aria-current="page" @endif
                                 class="dash-chip {{ $reportSection === 'history' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Historial de cambios</button>
                     </nav>
+                    @endif
                 </section>
 
                 {{-- Generar informe con la estructura de Inicio y Panel General: a la izquierda las personas en una lista (como
@@ -404,102 +488,24 @@
                         </section>
 
                         {{-- Costado: el periodo, lo que se va a incluir y el botón --}}
-                        <section aria-label="Periodo del informe" class="min-w-0 xl:sticky xl:top-[20px]">
-                            <div class="dash-head dash-head-stack">
-                                <div class="min-w-0">
-                                    <h2 class="dash-h2">Periodo</h2>
-                                    <p class="dash-muted">Elige las fechas y genera los resultados.</p>
-                                </div>
-                            </div>
-                            <form @submit.prevent="syncSelection(); $wire.generateSelectionReport()" class="flex flex-col gap-[20px]">
-                                {{-- Fechas del informe en un cuadro: atajos arriba y, debajo, «Desde» y «Hasta» con el calendario de la app --}}
-                                <div class="dash-card attn-tile flex flex-col gap-[20px]" style="--d: 0" x-data="{
-                                    iso(date) { return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0'); },
-                                    range(key) {
-                                        const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                                        if (key === 'week') { const from = new Date(today); from.setDate(today.getDate() - ((today.getDay() + 6) % 7)); return [from, today]; }
-                                        if (key === 'fortnight') { const from = new Date(today); from.setDate(today.getDate() - 15); return [from, today]; }
-                                        if (key === 'month') return [new Date(today.getFullYear(), today.getMonth(), 1), today];
-                                        return [new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0)];
-                                    },
-                                    apply(key) { const [from, to] = this.range(key); $wire.set('from', this.iso(from)); $wire.set('to', this.iso(to)); },
-                                    isActive(key) { const [from, to] = this.range(key); return $wire.from === this.iso(from) && $wire.to === this.iso(to); },
-                                }">
-                                    {{-- Atajos de periodo: cuatro cuadros en dos filas y dos columnas; el que coincide con las fechas elegidas queda marcado --}}
-                                    <div class="grid grid-cols-2 gap-[20px]">
-                                        <button type="button" @click="apply('week')" :aria-pressed="isActive('week')" :class="isActive('week') ? 'is-on' : ''" style="--i: 0" class="attn-range attn-turn focus:outline-none focus:ring-0">
-                                            <span class="attn-range-title">Esta semana</span>
-                                            <span class="attn-range-note">Del lunes a hoy</span>
-                                        </button>
-                                        <button type="button" @click="apply('fortnight')" :aria-pressed="isActive('fortnight')" :class="isActive('fortnight') ? 'is-on' : ''" style="--i: 1" class="attn-range attn-turn focus:outline-none focus:ring-0">
-                                            <span class="attn-range-title">Quincena</span>
-                                            <span class="attn-range-note">Los últimos 15 días</span>
-                                        </button>
-                                        <button type="button" @click="apply('month')" :aria-pressed="isActive('month')" :class="isActive('month') ? 'is-on' : ''" style="--i: 2" class="attn-range attn-turn focus:outline-none focus:ring-0">
-                                            <span class="attn-range-title">Este mes</span>
-                                            <span class="attn-range-note">Del día 1 a hoy</span>
-                                        </button>
-                                        <button type="button" @click="apply('last-month')" :aria-pressed="isActive('last-month')" :class="isActive('last-month') ? 'is-on' : ''" style="--i: 3" class="attn-range attn-turn focus:outline-none focus:ring-0">
-                                            <span class="attn-range-title">Mes pasado</span>
-                                            <span class="attn-range-note">El mes completo</span>
-                                        </button>
-                                    </div>
-                                    <div class="flex flex-col gap-[20px]">
-                                        <label for="attendance-report-from" class="dash-label">Desde</label>
-                                        <x-date-picker input-id="attendance-report-from" model="from" min="2020-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
-                                    </div>
-                                    <div class="flex flex-col gap-[20px]">
-                                        <label for="attendance-report-to" class="dash-label">Hasta</label>
-                                        <x-date-picker input-id="attendance-report-to" model="to" min="2020-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
-                                    </div>
-                                    <button type="submit" wire:loading.attr="disabled" wire:target="generateSelectionReport" :disabled="selectedIds.length === 0" class="dash-primary focus:outline-none focus:ring-0">
-                                        <svg wire:loading wire:target="generateSelectionReport" class="h-[15px] w-[15px] animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"/></svg>
-                                        Generar informe
-                                    </button>
-                                    <span class="dash-t dash-card-text !mt-0 text-center" x-show="selectedIds.length === 0">Marca al menos a una persona.</span>
-                                </div>
-
-                                {{-- Resumen dentro de su propio recuadro (como el de las fechas): personas y días, y abajo el último reporte a todo lo ancho; el fondo gris recorre los atajos y luego estos --}}
-                                @php
-                                    $lastReportDate = preg_match('/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/', (string) $lastReportGeneratedAt)
-                                        ? \Carbon\Carbon::createFromFormat('d/m/Y H:i', $lastReportGeneratedAt) : null;
-                                    $lastReportLong = $lastReportDate
-                                        ? \Illuminate\Support\Str::ucfirst($lastReportDate->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY, HH:mm'))
-                                        : ($lastReportGeneratedAt ?? 'Aún no generado');
-                                @endphp
-                                <div class="dash-card attn-tile" style="--d: 60">
-                                <div class="grid grid-cols-2 gap-[20px]" x-data="{
-                                    parse(value) { const [y, m, d] = String(value || '').split('-').map(Number); return y ? new Date(y, m - 1, d) : null; },
-                                    get days() { const from = this.parse($wire.from), to = this.parse($wire.to); return from && to && to >= from ? Math.round((to - from) / 86400000) + 1 : 0; },
-                                    fmt(value) { const date = this.parse(value); return date ? String(date.getDate()).padStart(2, '0') + '/' + String(date.getMonth() + 1).padStart(2, '0') + '/' + date.getFullYear() : '—'; },
-                                }">
-                                    <div class="dash-card attn-vcard attn-turn" style="--i: 4">
-                                        <span class="attn-tile-label">Personas</span>
-                                        <span class="attn-tile-value"><span x-text="selectedIds.length" x-effect="selectedIds.length; $el.animate([{ opacity: .2, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.16, 1, .3, 1)' })">{{ count($selectedReportUserIds) }}</span><span class="attn-tile-of"> de {{ $reportUsers->count() }}</span></span>
-                                    </div>
-                                    <div class="dash-card attn-vcard attn-turn" style="--i: 5">
-                                        <span class="attn-tile-label">Días</span>
-                                        <span class="attn-tile-value" x-text="days" x-effect="days; $el.animate([{ opacity: .2, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.16, 1, .3, 1)' })"></span>
-                                    </div>
-                                    <div class="dash-card attn-vcard attn-turn col-span-2" style="--i: 6">
-                                        <span class="attn-tile-label">Último reporte</span>
-                                        <span class="attn-tile-value">{{ $lastReportLong }}</span>
-                                    </div>
-                                    </div>
-                                </div>
-
-                            </form>
-                        </section>
+                        @include('livewire.time-control.admin.partials.attendance-period', ['periodClass' => 'xl:sticky xl:top-[20px]'])
                     </div>
                 @endif
 
-                @if ($selectionReportIsCurrent && $reportSection === 'results')
+                {{-- Becarios: el «Informe» se ve siempre (con su periodo al costado), aunque aún no haya jornadas consultadas --}}
+                @if ($reportSection === 'results' && ($selectionReportIsCurrent || $ownMode))
                     @php
                         $attendanceReportActions = [
                             'individual' => ['label' => 'Reporte individual', 'description' => 'Información de una persona.', 'video' => 'proteccion-cuenta', 'enabled' => count($reportedUserIds) === 1],
                             'group' => ['label' => 'Reporte grupal', 'description' => 'Información de los seleccionados.', 'video' => 'compartir-archivo', 'enabled' => count($reportedUserIds) > 1],
                             'general' => ['label' => 'Reporte general', 'description' => 'Consolidado del periodo.', 'video' => 'panel-movil', 'mirror' => true, 'enabled' => count($reportedUserIds) > 1],
                         ];
+                        // Becarios: solo su reporte, y solo cuando el periodo elegido ya se consultó
+                        if ($ownMode) {
+                            $attendanceReportActions = ['individual' => ['label' => 'Reporte del periodo', 'description' => 'Descarga en PDF tus jornadas del periodo.', 'video' => 'proteccion-cuenta', 'enabled' => $selectionReportIsCurrent && count($reportedUserIds) === 1],
+                                // Un clic: los últimos 15 días (el mismo rango que el atajo «Quincena»), sin tener que generar el informe antes
+                                'fortnight' => ['label' => 'Reporte de la quincena', 'description' => 'Descarga en PDF tus últimos 15 días.', 'video' => 'compartir-archivo', 'call' => 'exportFortnightReport', 'enabled' => $selectedReportUserIds !== []]];
+                        }
                     @endphp
                     @php
                         $activeReportUser = $reportedUsers->firstWhere('id', $activeReportUserId);
@@ -521,18 +527,18 @@
                     @endphp
                     <div class="attn-prepare-card grid items-start gap-[50px]">
                     {{-- Arriba: las descargas y, a su lado, las personas del informe (si no caben, bajan a su propio renglón) --}}
-                    <div class="attn-top">
+                    <div class="attn-top {{ $ownMode ? 'attn-own-top' : '' }}">
                     <section aria-label="Descargar informe" class="attn-top-downloads">
                         <div class="dash-head">
                             <div class="min-w-0">
                                 <h2 class="dash-h2">Descargar informe</h2>
-                                <p class="dash-muted">Descarga en PDF el informe individual, de las seleccionadas o de todo el periodo.</p>
+                                <p class="dash-muted">{{ $ownMode ? 'Descarga en PDF tus jornadas del periodo consultado.' : 'Descarga en PDF el informe individual, de las seleccionadas o de todo el periodo.' }}</p>
                             </div>
                         </div>
                         {{-- Descargas con el diseño de las tarjetas de Inicio: animación arriba, título, nota y la acción en verde al pie, a 20px --}}
                         <div class="attn-downloads grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-[20px]">
                             @foreach ($attendanceReportActions as $mode => $action)
-                                <button type="button" wire:key="attendance-download-{{ $mode }}" wire:click="exportSelectionReport('{{ $mode }}')"
+                                <button type="button" wire:key="attendance-download-{{ $mode }}" wire:click="{{ $action['call'] ?? "exportSelectionReport('".$mode."')" }}"
                                         @disabled(! $action['enabled'])
                                         class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: {{ 80 + $loop->index * 60 }}">
                                     <x-loop-video :name="$action['video']" class="attn-download-visual {{ ($action['mirror'] ?? false) ? 'is-mirrored' : '' }}" />
@@ -542,8 +548,39 @@
                                 </button>
                             @endforeach
                         </div>
+                        @if ($ownMode)
+                            @php
+                                $ownMoney = fn ($value) => (float) str_replace(['$', ','], '', (string) $value);
+                                // Promedio por día: el tiempo neto del periodo entre los días con marcas
+                                preg_match('/(\d+)h (\d+)m (\d+)s/', (string) ($totalsFooter['tiempo'] ?? ''), $ownTime);
+                                $ownSeconds = $ownTime ? (int) $ownTime[1] * 3600 + (int) $ownTime[2] * 60 + (int) $ownTime[3] : 0;
+                                $ownAverage = count($payrollRows) > 0 ? intdiv($ownSeconds, count($payrollRows)) : 0;
+                                $ownStats = [
+                                    ['Tiempo neto', $totalsFooter['tiempo'] ?? '00h 00m 00s'],
+                                    ['Días con marcas', (string) count($payrollRows)],
+                                    ['Pago por horas', $totalsFooter['pago_h'] ?? '$0.00'],
+                                    ['Total', $totalsFooter['general'] ?? '$0.00'],
+                                    ['Horas decimales', $totalsFooter['decimal'] ?? '0.00'],
+                                    ['Comida + bono', '$'.number_format($ownMoney($totalsFooter['comida'] ?? 0) + $ownMoney($totalsFooter['bonos'] ?? 0), 2)],
+                                    ['Promedio por día', sprintf('%02dh %02dm %02ds', intdiv($ownAverage, 3600), intdiv($ownAverage % 3600, 60), $ownAverage % 60)],
+                                    ['Días por revisar', (string) collect($payrollRows)->where('requiere_revision', true)->count()],
+                                ];
+                            @endphp
+                            {{-- Becarios: resumen del periodo consultado debajo de la tarjeta, hasta donde termina el periodo --}}
+                            <div class="attn-own-summary" aria-label="Resumen del periodo" data-testid="own-summary">
+                                @foreach ($ownStats as [$statLabel, $statValue])
+                                    <div class="dash-card attn-vcard attn-turn" style="--i: {{ $loop->index }}">
+                                        <span class="attn-tile-label" title="{{ $statLabel }}">{{ $statLabel }}</span>
+                                        <span class="attn-tile-value">{!! $digits($statValue) !!}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
                     </section>
 
+                    @if ($ownMode)
+                        @include('livewire.time-control.admin.partials.attendance-period', ['periodClass' => 'attn-top-people'])
+                    @else
                     <section aria-label="Personas del informe" class="attn-top-people">
                         <div class="dash-head">
                             <div class="min-w-0">
@@ -585,6 +622,7 @@
                                 @include('livewire.time-control.admin.partials.people-pager')
                             </div>
                     </section>
+                    @endif
                     </div>
 
                     {{-- Debajo: el informe con su tabla --}}
@@ -594,37 +632,54 @@
                                 <h2 class="dash-h2">Informe de asistencia</h2>
                                 <p class="dash-muted">Jornadas {{ $resultPeriod }}.</p>
                             </div>
+                            @unless ($ownMode)
                             <div class="dash-meta">
                                 <button type="button" wire:click="openAddDay" wire:loading.attr="disabled" wire:target="openAddDay" class="dash-chip crono-add focus:outline-none focus:ring-0" title="Agregar un día que el reloj no registró">
                                     <x-hugeicons-add-01 class="h-[15px] w-[15px]" aria-hidden="true" />
                                     <span>Agregar jornada</span>
                                 </button>
                             </div>
+                            @endunless
                         </div>
 
                             {{-- Tabla de jornadas con la estructura de la de becarios (tabla real con columnas fijas y pie de totales): crece con
                                  las jornadas, sin scroll vertical. Al hacer clic en una fila se abre el panel de la jornada (Editar / Eliminar). --}}
                             {{-- Las jornadas van de cuatro en cuatro, con el menú de páginas centrado abajo (solo si hay más de cuatro); el pie sigue sumando todas.
                                  Al cambiar de persona, de fechas o de número de jornadas se vuelve a la primera página --}}
+                            {{-- Becarios: de cinco en cinco; en la última página, los lugares que faltan quedan como filas vacías del mismo alto --}}
+                            @php
+                                $daysPerPage = $ownMode ? 5 : 4;
+                                $dayCount = count($payrollRows);
+                                $fillerRows = $ownMode && $dayCount > 0 ? ($daysPerPage - $dayCount % $daysPerPage) % $daysPerPage : 0;
+                                $lastDayPage = max(0, (int) ceil($dayCount / $daysPerPage) - 1);
+                            @endphp
                             <div class="flex flex-col gap-[20px]" wire:key="attendance-days-{{ $activeReportUserId }}-{{ $from }}-{{ $to }}-{{ count($payrollRows) }}"
-                                 x-data="{ page: 0, pages: {{ max(1, (int) ceil(count($payrollRows) / 4)) }}, {{ view('livewire.time-control.admin.partials.people-page-list')->render() }} }">
+                                 x-data="{ page: 0, pages: {{ max(1, (int) ceil($dayCount / $daysPerPage)) }}, {{ view('livewire.time-control.admin.partials.people-page-list')->render() }} }">
                             <div class="dash-card attn-results-card min-w-0 !p-0">
                                 <div x-ref="attendanceTableBody" class="attendance-scrollbar attn-results-scroll overflow-x-auto">
                                     @php
                                         $rowBalloon = view('livewire.time-control.admin.partials.row-balloon-state')->render();
                                     @endphp
-                                    <table class="attn-results-table attn-days-table">
+                                    <table class="attn-results-table attn-days-table{{ $ownMode ? ' is-own' : '' }}">
                                         <colgroup>
-                                            {{-- En porcentaje: Marcas la más ancha, Tiempo después; Acciones fija para sus dos botones --}}
+                                            {{-- En porcentaje: Marcas la más ancha, Tiempo después; Acciones fija para sus dos botones (los becarios no la tienen) --}}
+                                            @if ($ownMode)
+                                                {{-- Becarios: la fecha va completa («Martes 16 de diciembre de 2026»), por eso su columna es más ancha --}}
+                                                <col style="width: 24%;"><col style="width: 28%;"><col style="width: 14%;">
+                                                <col style="width: 11%;"><col style="width: 11%;"><col style="width: 12%;">
+                                            @else
                                             <col style="width: 10%;">
                                             <col style="width: 30%;">
                                             <col style="width: 17%;">
                                             <col style="width: 10%;"><col style="width: 11.5%;"><col style="width: 10%;">
-                                            <col style="width: 155px;">
+                                            @endif
+                                            @unless ($ownMode)
+                                                <col style="width: 155px;">
+                                            @endunless
                                         </colgroup>
                                         <thead>
                                             <tr>
-                                                @foreach (['Fecha' => '', 'Marcas / Chequeos' => '', 'Tiempo neto (horas)' => 'attn-num', 'Pago base' => 'attn-num', 'Comida + bono' => 'attn-num', 'Total del día' => 'attn-num', 'Acciones' => 'crono-edit-cell'] as $heading => $headingClass)
+                                                @foreach (['Fecha' => '', 'Marcas / Chequeos' => '', 'Tiempo neto (horas)' => 'attn-num', ($ownMode ? 'Pago por horas' : 'Pago base') => 'attn-num', 'Comida + bono' => 'attn-num', 'Total del día' => 'attn-num'] + ($ownMode ? [] : ['Acciones' => 'crono-edit-cell']) as $heading => $headingClass)
                                                     <th scope="col" class="{{ $headingClass }}">{{ $heading }}</th>
                                                 @endforeach
                                             </tr>
@@ -645,13 +700,13 @@
                                                     $foodAndBonus = '$'.number_format($money($row['comida']) + $money($row['bono']), 2);
                                                     $longDate = \Illuminate\Support\Str::ucfirst(\Carbon\Carbon::parse($row['fecha'])->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY'));
                                                 @endphp
-                                                <tr class="attendance-row {{ $rowClass }}" wire:key="attendance-day-{{ $row['fecha'] }}"
-                                                    wire:click="editRow('{{ $row['fecha'] }}')" @keydown.enter.prevent="close(); $wire.editRow('{{ $row['fecha'] }}')"
-                                                    x-show="page === {{ intdiv($loop->index, 4) }}" @if ($loop->index > 3) x-cloak @endif
+                                                <tr class="attendance-row {{ $rowClass }}" wire:key="attendance-day-{{ $row['fecha'] }}" @if ($ownMode) style="--i: {{ $loop->index % $daysPerPage }}" @endif
+                                                    @unless ($ownMode) wire:click="editRow('{{ $row['fecha'] }}')" @keydown.enter.prevent="close(); $wire.editRow('{{ $row['fecha'] }}')" @endunless
+                                                    x-show="page === {{ intdiv($loop->index, $daysPerPage) }}" @if ($loop->index >= $daysPerPage) x-cloak @endif
                                                     x-data="{ {{ $rowBalloon }} }" @mouseenter="show($el, $event)" @mousemove="$event.target.closest('.crono-actions') ? close() : (open ? move($event) : show($el, $event))" @mouseleave="hide()" @click="close()"
                                                     @focus="$el.matches(':focus-visible') && show($el)" @blur="hide()" @scroll.window="close()"
-                                                    tabindex="0" role="button" aria-label="Abrir la jornada del {{ $longDate }}">
-                                                    <td class="whitespace-nowrap tabular-nums" data-label="Fecha">{!! $digits($row['fecha']) !!}</td>
+                                                    tabindex="0" @if ($ownMode) aria-label="Jornada del {{ $longDate }}" @else role="button" aria-label="Abrir la jornada del {{ $longDate }}" @endif>
+                                                    <td class="whitespace-nowrap tabular-nums" data-label="Fecha">{!! $digits($ownMode ? $longDate : $row['fecha']) !!}</td>
                                                     <td data-label="Marcas / Chequeos" data-balloon-anchor>
                                                         @if (count($attendanceMarks) > 0)
                                                             <div class="attn-mark-list">
@@ -685,9 +740,10 @@
                                                         </template>
                                                     </td>
                                                     <td class="attn-num" data-label="Tiempo neto (horas)">{!! $digits($row['neto']) !!} <span class="attn-hours">({!! $digits($row['horas_decimal']) !!})</span></td>
-                                                    <td class="attn-num" data-label="Pago base">{!! $digits($row['pago_horas']) !!}</td>
+                                                    <td class="attn-num" data-label="{{ $ownMode ? 'Pago por horas' : 'Pago base' }}">{!! $digits($row['pago_horas']) !!}</td>
                                                     <td class="attn-num" data-label="Comida + bono">{!! $digits($foodAndBonus) !!}</td>
                                                     <td class="attn-num" data-label="Total del día">{!! $digits($row['total']) !!}</td>
+                                                    @unless ($ownMode)
                                                     <td class="crono-edit-cell" data-label="Acciones">
                                                         <span class="crono-actions">
                                                             <button type="button" wire:click.stop="editRow('{{ $row['fecha'] }}')" @click.stop="close()" @keydown.enter.stop
@@ -708,30 +764,50 @@
                                                             @endif
                                                         </span>
                                                     </td>
+                                                    @endunless
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="7" class="attn-results-empty">Esta persona no tiene jornadas registradas en el periodo seleccionado.</td>
+                                                    <td colspan="{{ $ownMode ? 6 : 7 }}" class="attn-results-empty">
+                                                        @if ($ownMode && $selectedReportUserIds === [])
+                                                            Aún no tienes un ID del checador asignado. Pídeselo a administración para ver tus jornadas.
+                                                        @elseif ($ownMode)
+                                                            No tienes jornadas registradas en el periodo seleccionado.
+                                                        @else
+                                                            Esta persona no tiene jornadas registradas en el periodo seleccionado.
+                                                        @endif
+                                                    </td>
                                                 </tr>
                                             @endforelse
+                                            @for ($filler = 0; $filler < $fillerRows; $filler++)
+                                                <tr class="attn-filler-row" aria-hidden="true" wire:key="attendance-day-filler-{{ $filler }}"
+                                                    x-show="page === {{ $lastDayPage }}" @if ($lastDayPage > 0) x-cloak @endif>
+                                                    @for ($fillerCell = 0; $fillerCell < 6; $fillerCell++)
+                                                        <td>&nbsp;</td>
+                                                    @endfor
+                                                </tr>
+                                            @endfor
                                         </tbody>
                                         @if ($searched && count($payrollRows) > 0)
                                             <tfoot>
                                                 <tr>
                                                     <td>Total</td>
                                                     <td></td>
-                                                    <td class="attn-num">{!! $digits($totalsFooter['tiempo'] ?? '00h 00m 00s') !!} <span class="attn-hours">({!! $digits($totalsFooter['decimal'] ?? '0.00') !!})</span></td>
+                                                    {{-- Becarios: el total solo lleva el tiempo (las horas decimales ya están en su recuadro de arriba) --}}
+                                                    <td class="attn-num">{!! $digits($totalsFooter['tiempo'] ?? '00h 00m 00s') !!}@unless ($ownMode) <span class="attn-hours">({!! $digits($totalsFooter['decimal'] ?? '0.00') !!})</span>@endunless</td>
                                                     <td class="attn-num">{!! $digits($totalsFooter['pago_h'] ?? '$0.00') !!}</td>
                                                     <td class="attn-num">{!! $digits('$'.number_format((float) str_replace(['$', ','], '', (string) ($totalsFooter['comida'] ?? 0)) + (float) str_replace(['$', ','], '', (string) ($totalsFooter['bonos'] ?? 0)), 2)) !!}</td>
                                                     <td class="attn-num">{!! $digits($totalsFooter['general'] ?? '$0.00') !!}</td>
-                                                    <td class="crono-edit-cell"></td>
+                                                    @unless ($ownMode)
+                                                        <td class="crono-edit-cell"></td>
+                                                    @endunless
                                                 </tr>
                                             </tfoot>
                                         @endif
                                     </table>
                                 </div>
                             </div>
-                            @if (count($payrollRows) > 4)
+                            @if (count($payrollRows) > $daysPerPage)
                                 @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de jornadas'])
                             @endif
                             </div>
@@ -753,6 +829,11 @@
                             $change['search'] = mb_strtolower($change['employee_name'].' '.$change['employee_id'].' '.$change['comment'].' '.$change['admin_name'].' '.$change['date'].' '.$change['label']);
 
                             $change['person'] = \App\Livewire\TimeControl\Admin\AttendanceManagement::historyPersonKey($change);
+                            // La jornada con su fecha completa («Martes 16 de diciembre de 2026»), para la vista de becarios y la búsqueda
+                            $change['date_long'] = preg_match('/^\d{2}\/\d{2}\/\d{4}$/', (string) $change['date'])
+                                ? \Illuminate\Support\Str::ucfirst(\Carbon\Carbon::createFromFormat('d/m/Y', $change['date'])->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY'))
+                                : (string) $change['date'];
+                            $change['search'] .= ' '.mb_strtolower($change['date_long']);
                             // Para el globo: la fecha completa en que se hizo el cambio y, aparte, la hora
                             $changedAt = preg_match('/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/', (string) $change['changed_at'])
                                 ? \Carbon\Carbon::createFromFormat('d/m/Y H:i', $change['changed_at']) : null;
@@ -782,21 +863,29 @@
                         kind: 'all',
                         kinds: @js($historyRows->pluck('kinds')),
                         days: @js($historyRows->map(fn (array $change) => $change['person'].'|'.$change['date'])),
-                        matches(index) { return (this.person === null || this.owners[index] === this.person) && (this.kind === 'all' || this.kinds[index].includes(this.kind)) && (this.q === '' || this.searches[index].includes(this.q.toLowerCase())); },
+                        {{-- Becarios: el periodo de la derecha filtra por la fecha de la jornada (AAAA-MM-DD, para compararlas como texto) --}}
+                        range: @js($ownMode ? ['from' => $from, 'to' => $to] : null),
+                        isoDates: @js($historyRows->map(fn (array $change) => preg_match('/^(\d{2})\/(\d{2})\/(\d{4})$/', (string) $change['date'], $parts) ? $parts[3].'-'.$parts[2].'-'.$parts[1] : '')),
+                        actions: @js($historyRows->pluck('label')),
+                        get visibleChanges() { return this.owners.map((owner, index) => index).filter(index => this.matches(index)); },
+                        inRange(index) { return this.range === null || (this.isoDates[index] !== '' && (! this.range.from || this.isoDates[index] >= this.range.from) && (! this.range.to || this.isoDates[index] <= this.range.to)); },
+                        matches(index) { return (this.person === null || this.owners[index] === this.person) && (this.kind === 'all' || this.kinds[index].includes(this.kind)) && (this.q === '' || this.searches[index].includes(this.q.toLowerCase())) && this.inRange(index); },
                         page: 0,
                         pages: {{ max(1, $historyPeoplePages->count()) }},
                         {{ $peoplePagerList }}
                     }">
-                    <div class="attn-top">
+                    <div class="attn-top {{ $ownMode ? 'attn-own-top' : '' }}">
                     <section aria-label="Descargar historial" class="attn-top-downloads">
                         <div class="dash-head">
                             <div class="min-w-0">
                                 <h2 class="dash-h2">Descargar historial</h2>
-                                <p class="dash-muted">Descarga en PDF las correcciones de una persona, las filtradas o todas.</p>
+                                <p class="dash-muted">{{ $ownMode ? 'Descarga en PDF las correcciones de tus jornadas, todas o las filtradas.' : 'Descarga en PDF las correcciones de una persona, las filtradas o todas.' }}</p>
                             </div>
                         </div>
                         {{-- La misma rejilla que en «Ver resultados», para que cada tarjeta mida lo mismo en las dos pestañas --}}
                         <div class="attn-downloads grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-[20px]">
+                            {{-- Becarios: todos los cambios son suyos, así que no hay historial individual --}}
+                            @unless ($ownMode)
                             <button type="button" disabled x-bind:disabled="person === null" x-on:click="$wire.exportChangeHistory(person)"
                                     class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: 80">
                                 <x-loop-video name="proteccion-cuenta" class="attn-download-visual" />
@@ -804,25 +893,53 @@
                                 <span class="dash-t dash-card-text attn-download-text">Cambios de una persona.</span>
                                 <span class="attn-download-foot"><span>Descargar</span></span>
                             </button>
+                            @endunless
                             <button type="button" wire:click="exportChangeHistory" @disabled(empty($changeHistory))
-                                    class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: 140">
+                                    class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: {{ $ownMode ? 80 : 140 }}">
                                 <x-loop-video name="panel-movil" class="attn-download-visual is-mirrored" />
-                                <span class="dash-t dash-card-title truncate">Historial general</span>
-                                <span class="dash-t dash-card-text attn-download-text">Todos los cambios consultados.</span>
+                                <span class="dash-t dash-card-title truncate">{{ $ownMode ? 'Historial completo' : 'Historial general' }}</span>
+                                <span class="dash-t dash-card-text attn-download-text">{{ $ownMode ? 'Todos tus cambios.' : 'Todos los cambios consultados.' }}</span>
                                 <span class="attn-download-foot"><span>Descargar</span></span>
                             </button>
                             {{-- Lo mismo que se ve en la tabla: junta la persona elegida, el filtro y lo escrito en el buscador (todas sus páginas) --}}
                             <button type="button" x-bind:disabled="! owners.some((owner, index) => matches(index))" @disabled(empty($changeHistory))
                                     x-on:click="$wire.exportFilteredChangeHistory(owners.map((owner, index) => index).filter(index => matches(index)))"
-                                    class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: 200">
+                                    class="dash-card attn-download min-w-0 focus:outline-none focus:ring-0" style="--d: {{ $ownMode ? 140 : 200 }}">
                                 <x-loop-video name="compartir-archivo" class="attn-download-visual" />
                                 <span class="dash-t dash-card-title truncate">Historial filtrado</span>
                                 <span class="dash-t dash-card-text attn-download-text">Los cambios que muestra la tabla.</span>
                                 <span class="attn-download-foot"><span>Descargar</span></span>
                             </button>
                         </div>
+                        @if ($ownMode)
+                            {{-- Becarios: el mismo resumen que en «Informe», calculado con lo que muestra la tabla (periodo, búsqueda y filtro) --}}
+                            @php
+                                $historyStats = [
+                                    ['Cambios', 'visibleChanges.length'],
+                                    ['Días corregidos', 'new Set(visibleChanges.map(i => days[i])).size'],
+                                    ['Marcas', "visibleChanges.filter(i => kinds[i].includes('marks')).length"],
+                                    ['Pago por hora', "visibleChanges.filter(i => kinds[i].includes('rate')).length"],
+                                    ['Comida + bono', "visibleChanges.filter(i => kinds[i].includes('food')).length"],
+                                    ['Días quitados', "visibleChanges.filter(i => actions[i] === 'Quitada del informe').length"],
+                                    ['Ajustes quitados', "visibleChanges.filter(i => actions[i] === 'Ajustes quitados').length"],
+                                    ['Vueltas a incluir', "visibleChanges.filter(i => actions[i] === 'Vuelta a incluir').length"],
+                                ];
+                            @endphp
+                            <div class="attn-own-summary" aria-label="Resumen del historial" data-testid="own-history-summary">
+                                @foreach ($historyStats as [$statLabel, $statExpression])
+                                    <div class="dash-card attn-vcard attn-turn" style="--i: {{ $loop->index }}">
+                                        <span class="attn-tile-label" title="{{ $statLabel }}">{{ $statLabel }}</span>
+                                        <span class="attn-tile-value" x-html="String({{ $statExpression }}).replace(/[0-9]/g, digit => '<span class=attn-dg>' + digit + '</span>')"></span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
                     </section>
 
+                    @if ($ownMode)
+                        @include('livewire.time-control.admin.partials.attendance-period', ['periodClass' => 'attn-top-people', 'periodFilter' => true])
+                    @endif
+                    @unless ($ownMode)
                     <section aria-label="Personas del historial" class="attn-top-people">
                         <div class="dash-head">
                             <div class="min-w-0">
@@ -864,6 +981,7 @@
                             @include('livewire.time-control.admin.partials.people-pager')
                         </div>
                     </section>
+                    @endunless
                     </div>
 
                     {{-- Los cambios van de cuatro en cuatro, con su menú de páginas centrado abajo: así la tabla no crece sin fin.
@@ -886,7 +1004,7 @@
                                 word(changed('food'), 'cambio', 'cambios'),
                             ];
                         },
-                        init() { ['q', 'person', 'kind'].forEach(name => this.$watch(name, () => this.page = 0)); },
+                        init() { ['q', 'person', 'kind', 'range'].forEach(name => this.$watch(name, () => this.page = 0)); },
                         get matching() { return this.owners.map((owner, index) => index).filter(index => this.matches(index)); },
                         get pages() { return Math.max(1, Math.ceil(this.matching.length / this.perPage)); },
                         onPage(index) { const position = this.matching.indexOf(index); return position >= this.page * this.perPage && position < (this.page + 1) * this.perPage; },
@@ -895,7 +1013,7 @@
                         <div class="dash-head">
                             <div class="min-w-0">
                                 <h2 class="dash-h2">Historial de cambios</h2>
-                                <p class="dash-muted">Consulta las correcciones realizadas en las jornadas; pasa el puntero sobre una para ver el motivo y quién la hizo.@if ($changeHistoryIsExample) Vista de ejemplo.@endif</p>
+                                <p class="dash-muted">Pasa el puntero sobre una corrección para ver el motivo y el autor{{ $changeHistoryIsExample ? ' (ejemplo)' : '' }}.</p>
                             </div>
                             {{-- El mismo recuadro sirve de filtro: deja solo los cambios de marcas, de pago por hora o de comida + bono --}}
                             <div class="dash-meta relative" x-data="{ menu: false, labels: @js($historyFilters) }" @click.outside="menu = false" @keydown.escape="menu = false">
@@ -905,7 +1023,7 @@
                                     <span x-cloak x-show="kind !== 'all'" x-text="'· ' + labels[kind]"></span>
                                     <svg class="h-[15px] w-[15px] transition-transform duration-200" :class="menu ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m6 9 6 6 6-6"/></svg>
                                 </button>
-                                <div x-cloak x-show="menu" class="attn-filter-menu" role="listbox" aria-label="Filtrar los cambios">
+                                <div x-cloak x-show="menu" class="attn-filter-menu{{ $ownMode ? ' is-own' : '' }}" role="listbox" aria-label="Filtrar los cambios">
                                     <span class="attn-filter-label">Mostrar</span>
                                     @foreach ($historyFilters as $filterKey => $filterLabel)
                                         <button type="button" role="option" @click="kind = '{{ $filterKey }}'; menu = false" :aria-selected="kind === '{{ $filterKey }}'" class="attn-filter-option focus:outline-none focus:ring-0">{{ $filterLabel }}</button>
@@ -925,14 +1043,21 @@
 
                             <div class="dash-card attn-results-card min-w-0 !p-0">
                                 <div class="attendance-scrollbar attn-results-scroll overflow-x-auto">
-                                    <table class="attn-results-table attn-history-table">
+                                    <table class="attn-results-table attn-history-table{{ $ownMode ? ' is-own' : '' }}">
+                                        {{-- Becarios: sin «Persona» (todos los cambios son suyos); el globo del motivo pasa a «Jornada» --}}
                                         <colgroup>
+                                            @if ($ownMode)
+                                                <col style="width: 28%;"><col style="width: 38%;"><col style="width: 17%;"><col style="width: 17%;">
+                                            @else
                                             <col style="width: 21%;"><col style="width: 14%;"><col style="width: 35%;">
                                             <col style="width: 14%;"><col style="width: 16%;">
+                                            @endif
                                         </colgroup>
                                         <thead>
                                             <tr>
+                                                @unless ($ownMode)
                                                 <th scope="col" class="!text-left">Persona</th>
+                                                @endunless
                                                 <th scope="col">Jornada</th>
                                                 <th scope="col">Marcas / Chequeos</th>
                                                 <th scope="col">Pago por hora</th>
@@ -960,7 +1085,12 @@
                                                    x-data="{ {{ $historyBalloon }} }"
                                                    x-show="onPage({{ $loop->index }})" @if ($loop->index > 4) x-cloak @endif>
                                                 <tr class="attendance-row" tabindex="0" @mouseenter="show($el)" @mouseleave="hide()" @focus="show($el)" @blur="hide()" @scroll.window="close()"
+                                                    @if ($ownMode) :style="'--i: ' + (matching.indexOf({{ $loop->index }}) % perPage)" @endif
                                                     aria-label="Cambio de {{ $change['employee_name'] }}: {{ $change['comment'] }}">
+                                                    @php
+                                                        $historyBalloonMarkup = view('livewire.time-control.admin.partials.history-balloon', ['change' => $change, 'digits' => $digits])->render();
+                                                    @endphp
+                                                    @unless ($ownMode)
                                                     <td class="attn-history-person">
                                                         <div class="flex min-w-0 items-center gap-[20px]">
                                                             @if (($change['employee_photo'] ?? '') !== '')
@@ -971,22 +1101,17 @@
                                                                 <span class="attn-history-muted">ID {!! $digits($change['employee_id']) !!}</span>
                                                             </span>
                                                         </div>
-                                                        <template x-teleport="body">
-                                                            <div x-show="open" x-cloak x-transition:enter="transition-opacity duration-100" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" @mouseenter="clearTimeout(timer)" @mouseleave="hide()" :style="style" :class="up ? 'is-up' : 'is-down'" class="attn-marks-balloon" role="tooltip">
-                                                                <span class="attn-marks-balloon-muted">{{ $change['changed_long'] }}</span>
-                                                                <span class="attn-balloon-comment">{{ $change['comment'] }}</span>
-                                                                <span class="attn-balloon-comment">Modificado por: {{ $change['admin_name'] }}</span>
-                                                                @if ($change['changed_time'])
-                                                                    <span class="attn-balloon-comment">Hora: {!! $digits($change['changed_time']) !!}</span>
-                                                                @endif
-                                                            </div>
-                                                        </template>
+                                                        {!! $historyBalloonMarkup !!}
                                                     </td>
+                                                    @endunless
                                                     <td>
                                                         <span class="attn-history-values">
-                                                            <span>{!! $digits($change['date']) !!}</span>
+                                                            <span class="whitespace-nowrap">{!! $digits($ownMode ? $change['date_long'] : $change['date']) !!}</span>
                                                             <span class="attn-history-muted">{{ $change['label'] }}</span>
                                                         </span>
+                                                        @if ($ownMode)
+                                                            {!! $historyBalloonMarkup !!}
+                                                        @endif
                                                     </td>
                                                     <td data-balloon-anchor>
                                                         <span class="attn-history-values">
@@ -1018,16 +1143,27 @@
                                             </tbody>
                                         @empty
                                             <tbody>
-                                                <tr><td colspan="5" class="attn-results-empty">Aún no hay cambios registrados. Las correcciones de jornadas aparecerán aquí.</td></tr>
+                                                <tr><td colspan="{{ $ownMode ? 4 : 5 }}" class="attn-results-empty">Aún no hay cambios registrados. Las correcciones de jornadas aparecerán aquí.</td></tr>
                                             </tbody>
                                         @endforelse
                                         @if ($historyRows->isNotEmpty())
+                                            @if ($ownMode)
+                                                {{-- Becarios: la página siempre mide cinco cambios; los lugares que faltan quedan vacíos con el mismo alto --}}
+                                                <tbody class="attn-history-filler" aria-hidden="true">
+                                                    @for ($filler = 1; $filler <= 5; $filler++)
+                                                        <tr x-cloak x-show="matching.length > 0 && {{ $filler }} <= perPage - Math.min(perPage, matching.length - page * perPage)">
+                                                            <td><span class="attn-history-values"><span>&nbsp;</span><span>&nbsp;</span></span></td>
+                                                            <td></td><td></td><td></td>
+                                                        </tr>
+                                                    @endfor
+                                                </tbody>
+                                            @endif
                                             <tbody x-cloak x-show="! owners.some((owner, index) => matches(index))">
-                                                <tr><td colspan="5" class="attn-results-empty">Ningún cambio coincide con la búsqueda.</td></tr>
+                                                <tr><td colspan="{{ $ownMode ? 4 : 5 }}" class="attn-results-empty">Ningún cambio coincide con la búsqueda.</td></tr>
                                             </tbody>
                                             <tfoot class="attn-history-totals" x-cloak x-show="matching.length > 0">
                                                 <tr>
-                                                    <template x-for="(total, column) in totals" :key="column">
+                                                    <template x-for="(total, column) in {{ $ownMode ? 'totals.slice(1)' : 'totals' }}" :key="column">
                                                         <td class="tabular-nums" x-html="total.replace(/[0-9]/g, digit => '<span class=attn-dg>' + digit + '</span>')"></td>
                                                     </template>
                                                 </tr>
