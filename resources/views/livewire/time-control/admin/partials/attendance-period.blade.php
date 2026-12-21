@@ -1,16 +1,19 @@
-{{-- Periodo del informe (Reloj Checador). Lo usan «Preparar informe» del administrador y el «Informe» y el «Historial» de los becarios.
-     En el historial ($periodFilter) no consulta al servidor: el botón filtra la tabla de cambios por la fecha de la jornada. --}}
+{{-- Periodo (Reloj Checador y Gráficos Generales). Lo usan «Preparar informe» del administrador, el «Informe» y el «Historial» de los
+     becarios y las gráficas de los becarios. En el historial ($periodFilter) no consulta al servidor: el botón filtra la tabla de
+     cambios por la fecha de la jornada. Otra página puede dar su propia acción ($periodAction, el método de Livewire que consulta),
+     su texto ($periodNote) y el del botón ($periodButton). --}}
 @php
     $periodFilter = $periodFilter ?? false;
+    $periodAction = $periodAction ?? 'generateSelectionReport';
 @endphp
 <section aria-label="Periodo del informe" class="min-w-0 {{ $periodClass ?? '' }}">
     <div class="dash-head dash-head-stack">
         <div class="min-w-0">
             <h2 class="dash-h2">Periodo</h2>
-            <p class="dash-muted">{{ $periodFilter ? 'Elige las fechas y filtra los cambios.' : 'Elige las fechas y genera los resultados.' }}</p>
+            <p class="dash-muted">{{ $periodNote ?? ($periodFilter ? 'Elige las fechas y filtra los cambios.' : 'Elige las fechas y genera los resultados.') }}</p>
         </div>
     </div>
-    <form @submit.prevent="{{ $periodFilter ? 'range = { from: $wire.from, to: $wire.to }' : ($ownMode ? '' : 'syncSelection(); ').'$wire.generateSelectionReport()' }}" class="flex flex-col gap-[20px]">
+    <form @submit.prevent="{{ $periodFilter ? 'range = { from: $wire.from, to: $wire.to }' : ($ownMode ? '' : 'syncSelection(); ').'$wire.'.$periodAction.'()' }}" class="flex flex-col gap-[20px]">
         {{-- Fechas del informe en un cuadro: atajos arriba y, debajo, «Desde» y «Hasta» con el calendario de la app --}}
         <div class="dash-card attn-tile flex flex-col gap-[20px]" style="--d: 0" x-data="{
             iso(date) { return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0'); },
@@ -51,11 +54,11 @@
                 <label for="attendance-report-to" class="dash-label">Hasta</label>
                 <x-date-picker input-id="attendance-report-to" model="to" min="2020-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" :weekday="$ownMode" />
             </div>
-            <button type="submit" wire:loading.attr="disabled" wire:target="generateSelectionReport" @unless ($ownMode) :disabled="selectedIds.length === 0" @endunless class="dash-primary focus:outline-none focus:ring-0">
+            <button type="submit" wire:loading.attr="disabled" wire:target="{{ $periodAction }}" @unless ($ownMode) :disabled="selectedIds.length === 0" @endunless class="dash-primary focus:outline-none focus:ring-0">
                 @unless ($periodFilter)
-                    <svg wire:loading wire:target="generateSelectionReport" class="h-[15px] w-[15px] animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"/></svg>
+                    <svg wire:loading wire:target="{{ $periodAction }}" class="h-[15px] w-[15px] animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v4a4 4 0 0 0-4 4H4Z"/></svg>
                 @endunless
-                {{ $periodFilter ? 'Filtrar historial' : 'Generar informe' }}
+                {{ $periodButton ?? ($periodFilter ? 'Filtrar historial' : 'Generar informe') }}
             </button>
             @unless ($ownMode)
                 <span class="dash-t dash-card-text !mt-0 text-center" x-show="selectedIds.length === 0">Marca al menos a una persona.</span>

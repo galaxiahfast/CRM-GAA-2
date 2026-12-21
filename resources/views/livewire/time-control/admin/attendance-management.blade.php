@@ -212,8 +212,6 @@
         /* Mismo borde que los recuadros de abajo, el periodo y las tarjetas de Inicio (gris claro de 1px, también en oscuro) */
         [data-reloj-admin] .attn-own-top .attn-download, html.module-dark-theme [data-reloj-admin] .attn-own-top .attn-download { border-color: var(--panel-border); }
         [data-reloj-admin] .attn-own-top .attn-download-visual { flex: none; }
-        /* El resumen sigue la medida de las tarjetas (hasta 256px por recuadro, cuatro por renglón) y su alto natural: no se estira a todo el ancho ni al alto del periodo */
-        [data-reloj-admin] .attn-own-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 256px)); gap: 20px; margin-top: 20px; align-content: start; }
         [data-reloj-admin] .attn-results-table.attn-days-table.is-own { min-width: 1085px; }
         /* Las dos pestañas de becarios («Informe» e «Historial») miden lo mismo */
         [data-reloj-admin] .attn-own-tab { width: 120px; }
@@ -226,16 +224,11 @@
         /* Filas vacías de la última página: mismo alto y líneas que una jornada, sin cambiar de fondo con el puntero */
         [data-reloj-admin] .attn-results-table.attn-days-table.is-own tbody tr.attn-filler-row { background: transparent !important; }
         /* Historial de becarios: el mismo formato que la tabla del informe (40px arriba y abajo, filas vacías sin fondo) */
-        /* Resumen de becarios: cada etiqueta va en una sola línea (si no cabe, termina en «…» con el texto completo al pasar el puntero) */
-        [data-reloj-admin] .attn-own-summary .attn-tile-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         /* Historial: cada fila ya tiene dos líneas, por eso el relleno de arriba y abajo es de 20px (la tabla del informe usa 40px) */
         [data-reloj-admin] .attn-results-table.attn-history-table.is-own :is(th, td) { padding-top: 20px !important; padding-bottom: 20px !important; }
         /* …salvo el encabezado y el pie, que llevan 40px arriba y abajo como la tabla del informe */
         [data-reloj-admin] .attn-results-table.attn-history-table.is-own :is(thead th, tfoot td) { padding-top: 40px !important; padding-bottom: 40px !important; }
-        /* Menú «Filtrar datos» de becarios: todo con la misma letra (15px) y la opción elegida en azul fuerte y negritas */
-        [data-reloj-admin] .attn-filter-menu.is-own .attn-filter-label { font-size: 15px; }
-        [data-reloj-admin] .attn-filter-menu.is-own .attn-filter-option[aria-selected="true"] { color: #1d4ed8; font-weight: 600; }
-        html.module-dark-theme [data-reloj-admin] .attn-filter-menu.is-own .attn-filter-option[aria-selected="true"] { color: #60a5fa; }
+        @include('livewire.time-control.admin.partials.own-styles')
         [data-reloj-admin] .attn-results-table.attn-history-table.is-own :is(thead, tbody, tfoot) tr { height: auto !important; }
         [data-reloj-admin] .attn-results-table.attn-history-table.is-own .attn-history-filler tr { background: transparent !important; }
 
@@ -245,17 +238,11 @@
            - cada elemento se enciende y se apaga despacio (0.9s y 1.5s) y se cruza con el siguiente, sin saltos;
            - los retrasos son negativos: al abrir la página todos ya van a su ritmo, nadie espera apagado.
            Periodo: 4 atajos (6s). Resumen: 8 recuadros (12s). Tabla: las 5 jornadas de la página (7.5s). Cada turno dura 1.5s. */
-        [data-reloj-admin] .attn-own-top .attn-turn::before,
-        [data-reloj-admin] .attn-own-summary .attn-turn::before,
         [data-reloj-admin] .attn-days-table.is-own tbody tr.attendance-row > td::before,
         [data-reloj-admin] .attn-history-table.is-own tbody tr.attendance-row > td::before {
             will-change: opacity; backface-visibility: hidden;
             animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-fill-mode: both;
         }
-        [data-reloj-admin] .attn-own-top .attn-range.attn-turn::before { animation-name: attn-own-wave-4; animation-duration: 6s; animation-delay: calc((var(--i, 0) - 4) * 1.5s); }
-        [data-reloj-admin] .attn-own-summary .attn-turn::before { animation-name: attn-own-wave-8; animation-duration: 12s; animation-delay: calc((var(--i, 0) - 8) * 1.5s); }
-        @keyframes attn-own-wave-4 { 0% { opacity: 0; } 15% { opacity: 1; } 40% { opacity: 0; } 100% { opacity: 0; } }
-        @keyframes attn-own-wave-8 { 0% { opacity: 0; } 7.5% { opacity: 1; } 20% { opacity: 0; } 100% { opacity: 0; } }
         /* Tabla: la capa va dentro de cada celda (debajo del texto y sin tapar la línea de arriba); en las filas rojas solo suma un tinte */
         [data-reloj-admin] :is(.attn-days-table, .attn-history-table).is-own tbody tr.attendance-row > td { position: relative; isolation: isolate; }
         [data-reloj-admin] :is(.attn-days-table, .attn-history-table).is-own tbody tr.attendance-row > td::before {
@@ -263,10 +250,8 @@
             background: color-mix(in srgb, var(--panel-text) 5%, transparent);
             animation-name: attn-own-wave-5; animation-duration: 7.5s; animation-delay: calc((var(--i, 0) - 5) * 1.5s);
         }
-        @keyframes attn-own-wave-5 { 0% { opacity: 0; } 12% { opacity: 1; } 32% { opacity: 0; } 100% { opacity: 0; } }
         [data-reloj-admin] :is(.attn-days-table, .attn-history-table).is-own tbody tr.attendance-row:hover > td::before { animation-play-state: paused; }
         @media (prefers-reduced-motion: reduce) {
-            [data-reloj-admin] .attn-own-top .attn-turn::before, [data-reloj-admin] .attn-own-summary .attn-turn::before,
             [data-reloj-admin] :is(.attn-days-table, .attn-history-table).is-own tbody tr.attendance-row > td::before { animation: none; }
         }
     </style>
@@ -874,6 +859,10 @@
                         pages: {{ max(1, $historyPeoplePages->count()) }},
                         {{ $peoplePagerList }}
                     }">
+                    @if ($ownMode)
+                        {{-- Becarios: bitácora con periodo, resumen y descargas al costado (otro diseño que el del «Informe») --}}
+                        @include('livewire.time-control.admin.partials.own-history')
+                    @else
                     <div class="attn-top {{ $ownMode ? 'attn-own-top' : '' }}">
                     <section aria-label="Descargar historial" class="attn-top-downloads">
                         <div class="dash-head">
@@ -1176,6 +1165,7 @@
                             @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de cambios'])
                         </div>
                     </section>
+                    @endif
                     </div>
                 @endif
 

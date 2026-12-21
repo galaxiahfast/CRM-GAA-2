@@ -1168,6 +1168,13 @@ class AttendanceManagement extends Component
                 ? ['09:02:11', '14:03:20', '16:11:04']
                 : ['08:55:18', '13:58:42', '14:43:10', '16:06:35'];
             $marksAfter = ['09:02:11', '14:03:20', '14:42:16', '16:11:04'];
+            // Dos ejemplos con más de 4 marcas (se ven 4 y «…», y el globo las muestra todas)
+            if ($index === 3) {
+                $marksBefore = ['09:02:11', '09:02:14', '14:03:20', '14:42:16', '16:11:04'];
+            } elseif ($index === 6) {
+                $marksBefore = ['09:02:11', '12:30:05', '14:03:20', '11:58:40', '14:42:16', '16:11:04'];
+                $marksAfter = ['09:02:11', '11:58:40', '12:30:05', '14:03:20', '14:42:16', '16:11:04'];
+            }
 
             return [
                 'is_example' => true,
