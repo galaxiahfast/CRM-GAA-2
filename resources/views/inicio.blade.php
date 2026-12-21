@@ -86,14 +86,14 @@
         $illustrations['Cronómetro'] = 'ecualizador';
         $monitoring[] = ['Cronómetro', 'Prepara informes de horas y consulta quién está trabajando.', route('time.admin.dashboard'), 'eye'];
     }
+    if (! $isTimeAdmin && $canActivities) {
+        $monitoring[] = ['Cronómetro', 'Registra tus actividades y el tiempo de cada una.', route('time.index'), 'check'];
+    }
     if ($isTimeAdmin || $canClock) {
         $monitoring[] = ['Reloj Checador', 'Registra tu entrada, salida y descansos.', $isTimeAdmin ? route('time.admin.attendance') : route('time.attendance'), 'clock'];
     }
     if (Gate::allows('view-legacy-managercontrol')) {
         $monitoring[] = ['Manager Control', 'Administra las horas registradas del equipo.', route('testing.managercontrol.index'), 'report'];
-    }
-    if (! $isTimeAdmin && $canActivities) {
-        $monitoring[] = ['Cronómetro', 'Registra tus actividades y el tiempo de cada una.', route('time.index'), 'check'];
     }
     if (Gate::allows('view-legacy-own-hours') && ! $user->isAdmin()) {
         $monitoring[] = ['Manager Control', 'Consulta tus horas registradas.', route('testing.own-hours.index'), 'report'];

@@ -159,8 +159,6 @@
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
                     <span>Monitoreo</span>
                     <span class="text-white">›</span>
-                    <span>Control de Actividades</span>
-                    <span class="text-white">›</span>
                     <span class="text-white">Cronómetro</span>
                 </div>
             @elseif (request()->routeIs('time.dashboard'))
@@ -173,8 +171,6 @@
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
                     <span>Monitoreo</span>
                     <span class="text-white">›</span>
-                    <span>Control de Actividades</span>
-                    <span class="text-white">›</span>
                     <span class="text-white">Productividad</span>
                 </div>
             @elseif (request()->routeIs('testing.managercontrol.*'))
@@ -186,8 +182,6 @@
             @elseif (request()->routeIs('testing.own-hours.*'))
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
                     <span>Monitoreo</span>
-                    <span class="text-white">›</span>
-                    <span>Control de Actividades</span>
                     <span class="text-white">›</span>
                     <span class="text-white">Manager Control</span>
                 </div>
@@ -616,7 +610,7 @@
                 </li>
 
                 <!-- ========================================================== -->
-                <!-- Cronómetro, Reloj Checador y Control de Actividades -->
+                <!-- Cronómetro, Reloj Checador, Manager Control y Gráficos Generales (todos al mismo nivel) -->
                 <!-- ========================================================== -->
                 @php $isTimeAdmin = $canTimeControl && $canTimeSupervision; @endphp
                 @if ($canTimeControl)
@@ -626,6 +620,17 @@
                             :class="collapsed ? 'justify-start px-[15px] py-[15px]' : 'justify-start p-[15px]'"
                             class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('time.admin.dashboard') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
                             <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.admin.dashboard') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 2h4M12 14l3-3" /><circle cx="12" cy="14" r="8" /></svg>
+                            <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Cronómetro</span>
+                        </a>
+                    </li>
+                    @endif
+                    {{-- Cronómetro propio (con Productividad en la misma página): al mismo nivel que los demás, como el del administrador --}}
+                    @if (! $isTimeAdmin && $canTimeActivities)
+                    <li class="relative pt-[20px] px-[15px] pb-0 m-0">
+                        <a href="{{ route('time.index') }}"
+                            :class="collapsed ? 'justify-start px-[15px] py-[15px]' : 'justify-start p-[15px]'"
+                            class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('time.index', 'time.reports') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
+                            <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.index', 'time.reports') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10 2h4M12 14l3-3" /><circle cx="12" cy="14" r="8" /></svg>
                             <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Cronómetro</span>
                         </a>
                     </li>
@@ -641,6 +646,19 @@
                     </li>
                     @endif
                     <x-sidebar-managercontrol />
+                    {{-- Manager Control propio (horas registradas): al mismo nivel, donde el administrador tiene el suyo --}}
+                    @can('view-legacy-own-hours')
+                    @unless (auth()->user()->isAdmin())
+                    <li class="relative pt-[20px] px-[15px] pb-0 m-0">
+                        <a href="{{ route('testing.own-hours.index') }}"
+                            :class="collapsed ? 'justify-start px-[15px] py-[15px]' : 'justify-start p-[15px]'"
+                            class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('testing.own-hours.*') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
+                            <x-hugeicons-briefcase-01 class="w-5 h-5 shrink-0 transition-colors {{ request()->routeIs('testing.own-hours.*') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" />
+                            <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Manager Control</span>
+                        </a>
+                    </li>
+                    @endunless
+                    @endcan
                     @if ($isTimeAdmin || $canTimeProductivity)
                     <li class="relative pt-[20px] px-[15px] pb-0 m-0">
                         <a href="{{ route('time.dashboard') }}"
@@ -649,67 +667,6 @@
                             <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.dashboard') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 20V11m5.5 9V4m5 16v-7m5.5 7V8" /></svg>
                             <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Gráficos Generales</span>
                         </a>
-                    </li>
-                    @endif
-                    {{-- El submenú solo aparece si le queda algo dentro (al administrador ya no) --}}
-                    @if ((! $isTimeAdmin && $canTimeActivities) || (! auth()->user()->isAdmin() && auth()->user()->can('view-legacy-own-hours')))
-                    <li x-data="{ open: window.sidebarOpenGet('time-activities'), init() { this.$watch('open', (value) => window.sidebarOpenSet('time-activities', value)); } }" class="relative pt-[20px] px-[15px] pb-0 m-0">
-                        <button @click="open = !open"
-                            :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-between p-[15px]'"
-                            class="flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 cursor-pointer font-medium {{ request()->routeIs('time.index', 'time.reports') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
-                            <div class="flex items-center">
-                                <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.index', 'time.reports') ? 'text-green-600' : 'text-gray-400' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4" /></svg>
-                                <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Control de Actividades</span>
-                            </div>
-                            <div class="ml-[15px] shrink-0">
-                                <svg class="w-5 h-5 text-gray-400 transition-transform duration-200"
-                                    :class="{ 'rotate-180': open, 'rotate-0': !open }"
-                                    fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </div>
-                        </button>
-                        <!-- Sub-elementos del submenú -->
-                        <div x-show="open"
-                            x-transition:enter="transition ease-out duration-150"
-                            x-transition:enter-start="opacity-0 -translate-y-2"
-                            x-transition:enter-end="opacity-100 translate-y-0"
-                            x-transition:leave="transition ease-in duration-100"
-                            x-transition:leave-start="opacity-100 translate-y-0"
-                            x-transition:leave-end="opacity-0 -translate-y-2"
-                            :class="collapsed ? 'pl-[15px]' : 'block'"
-                            class="relative mt-0 dynamic-sub-menu"
-                            style="display: none;">
-                            <!-- Línea vertical siempre visible -->
-                            <div class="absolute left-[29px] top-[10px] bottom-0 w-[2px] bg-gray-200"></div>
-                            <ul class="space-y-0 w-full">
-@if (! $isTimeAdmin && $canTimeActivities)
-<li class="pt-[20px] pl-[27px] pr-0 pb-0 m-0 w-full" :class="collapsed ? 'pl-[15px]' : 'pl-[37px]'">
-                                    <a href="{{ route('time.index') }}" 
-                                        :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
-                                        class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('time.index', 'time.reports') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
-                                        <svg class="w-5 h-5 transition-colors {{ request()->routeIs('time.index', 'time.reports') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                        </svg>
-                                        <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Cronómetro</span>
-                                    </a>
-                                </li>
-@endif
-@can('view-legacy-own-hours')
-@unless (auth()->user()->isAdmin())
-<li class="pt-[20px] pl-[27px] pr-0 pb-0 m-0 w-full" :class="collapsed ? 'pl-[15px]' : 'pl-[37px]'">
-                                    <a href="{{ route('testing.own-hours.index') }}"
-                                        :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
-                                        class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('testing.own-hours.*') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
-                                        <svg class="w-5 h-5 transition-colors {{ request()->routeIs('testing.own-hours.*') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3h6M10 3v6.5L5 19a1.5 1.5 0 0 0 1.3 2h11.4A1.5 1.5 0 0 0 19 19l-5-9.5V3" /></svg>
-                                        <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Manager Control</span>
-                                    </a>
-                                </li>
-@endunless
-@endcan
-                            </ul>
-                        </div>
                     </li>
                     @endif
                 @endif
