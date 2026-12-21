@@ -356,7 +356,7 @@ return [
                     'question' => '¿Cómo inicio una actividad en el Cronómetro?',
                     'answer' => 'En “Nuevo registro” elige el Cliente y la Actividad y presiona “Iniciar actividad”. El cronómetro empieza a contar de inmediato.',
                     'steps' => [
-                        'Entra a Monitoreo › Control de Actividades › Cronómetro.',
+                        'Entra a Monitoreo › Cronómetro.',
                         'En Cliente, escribe o selecciona el cliente donde trabajarás.',
                         'En Actividad, escribe o selecciona la actividad que realizarás.',
                         'Presiona “Iniciar actividad”.',
@@ -376,7 +376,7 @@ return [
                     'question' => '¿Cómo consulto mi productividad de un periodo?',
                     'answer' => 'En “Periodo de consulta” elige Desde y Hasta y presiona “Consultar periodo”.',
                     'steps' => [
-                        'Entra a Monitoreo › Control de Actividades › Productividad.',
+                        'Entra a Monitoreo › Cronómetro; la productividad aparece debajo del cronómetro.',
                         'En Desde y Hasta selecciona las fechas.',
                         'Presiona “Consultar periodo”.',
                         'Revisa el resumen y el detalle del periodo.',
@@ -611,7 +611,7 @@ return [
                     'steps' => [
                         'Recorre la lista de categorías de la primera columna.',
                         'Cada categoría indica cuántas preguntas contiene.',
-                        'Monitoreo reúne en una sola categoría Gráficos Generales, Control de Actividades (Cronómetro y Productividad) y Control de Horas (Reloj Checador y Cronómetro del equipo).',
+                        'Monitoreo reúne en una sola categoría el Cronómetro (con Productividad), el Reloj Checador, Manager Control y Gráficos Generales.',
                         'Algunos apartados, como Administración u Hoja de Entrega, solo están disponibles según tu rol, aunque su guía aparece aquí.',
                     ],
                 ],

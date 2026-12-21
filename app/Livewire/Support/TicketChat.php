@@ -860,7 +860,7 @@ class TicketChat extends Component
         }
 
         if (Str::contains($text, ['cronometro', 'temporizador', 'actividad', 'control de horas', 'registrar tiempo'])) {
-            return 'Entra a Monitoreo > Control de Actividades > Cronómetro. Selecciona el cliente y la actividad, y después pulsa Iniciar actividad. Solo puede existir un cronómetro activo a la vez.';
+            return 'Entra a Monitoreo > Cronómetro. Selecciona el cliente y la actividad, y después pulsa Iniciar actividad. Solo puede existir un cronómetro activo a la vez.';
         }
 
         if (Str::contains($text, ['reloj checador', 'entrada', 'salida', 'marcar hora', 'asistencia'])) {
