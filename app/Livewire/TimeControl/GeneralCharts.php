@@ -9,6 +9,7 @@ use App\Services\ManagerControl\ClockComparison;
 use App\Services\ManagerControl\LegacyEmployeeResolver;
 use App\Services\ManagerControl\ManagerControlException;
 use App\Services\ManagerControl\ManagerControlRepository;
+use App\Services\TimeControl\WorkCalendar;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -47,6 +48,8 @@ class GeneralCharts extends Component
 
     /** No se pudo guardar la consulta en el historial: se avisa en pantalla. */
     public bool $historyFailed = false;
+    /** La consulta que se quiso abrir desde el historial ya no existe (se avisa con un error). */
+    public bool $queryMissing = false;
 
     public function mount(): void
     {
@@ -81,6 +84,7 @@ class GeneralCharts extends Component
     {
         $this->section = in_array($section, self::SECTIONS, true) ? $section : 'cron';
         $this->historyFailed = false;
+        $this->queryMissing = false;
         $this->errorSeq++;
     }
 
@@ -107,6 +111,28 @@ class GeneralCharts extends Component
             Cache::forget($this->mcCacheKey((int) $employeeId));
         }
         $this->remember();
+    }
+
+    /**
+     * Abre en las gráficas el periodo de una consulta del historial (solo las que la persona puede ver), en la fuente
+     * elegida. No crea otra consulta: la del historial ya existe.
+     */
+    public function openQuery(int $id, string $source = 'cron'): void
+    {
+        $query = $this->visibleQueries()->find($id);
+        if ($query === null) {
+            $this->queryMissing = true;
+            $this->errorSeq++;
+
+            return;
+        }
+        if ($this->isAdmin()) {
+            $this->userId = (string) $query->subject_user_id;
+        }
+        $this->from = $query->date_from->toDateString();
+        $this->to = $query->date_to->toDateString();
+        $this->resetFilters();
+        $this->showSection(in_array($source, ['cron', 'clock', 'mc'], true) ? $source : 'cron');
     }
 
     public function render()
@@ -284,7 +310,8 @@ class GeneralCharts extends Component
         $weeks = [];
         foreach ($day['isoDates'] as $index => $date) {
             $monday = Carbon::parse($date)->startOfWeek(Carbon::MONDAY);
-            $weeks[$monday->toDateString()] ??= ['label' => 'Semana del '.$monday->format('d/m'), 'seconds' => 0];
+            // «key»: el primer día de la semana dentro del periodo, para abrir su detalle al tocar la barra
+            $weeks[$monday->toDateString()] ??= ['label' => 'Semana del '.$monday->format('d/m'), 'key' => $date, 'seconds' => 0];
             $weeks[$monday->toDateString()]['seconds'] += $day['values'][$index];
         }
 
@@ -292,9 +319,11 @@ class GeneralCharts extends Component
             'state' => $clock['state'],
             'total' => $day['total'],
             'day' => $day,
-            'weeks' => ['kind' => 'rank', 'labels' => array_column($weeks, 'label'), 'values' => array_column($weeks, 'seconds'), 'total' => $day['total']],
+            'weeks' => ['kind' => 'rank', 'filter' => 'week', 'labels' => array_column($weeks, 'label'), 'values' => array_column($weeks, 'seconds'), 'keys' => array_column($weeks, 'key'), 'total' => $day['total']],
             'worked' => count(array_filter($days, fn (array $row) => $row['marks'] > 0)),
             'review' => count(array_filter($day['review'])),
+            // Detalle de cada día: la hora de cada chequeo
+            'details' => array_map(fn (array $row) => ['times' => $row['times'] ?? [], 'review' => (bool) $row['review']], $days),
         ];
     }
 
@@ -323,9 +352,25 @@ class GeneralCharts extends Component
         }
     }
 
-    private function mcCacheKey(int $employeeId): string
+    private function mcCacheKey(int $employeeId, ?string $from = null, ?string $to = null): string
     {
-        return 'general-charts:mc:'.hash('sha256', serialize([config('managercontrol.host'), config('managercontrol.database'), $employeeId, $this->from, $this->to]));
+        return 'general-charts:mc:'.hash('sha256', serialize([config('managercontrol.host'), config('managercontrol.database'), $employeeId, $from ?? $this->from, $to ?? $this->to]));
+    }
+
+    /** Horas de ManagerControl de un colaborador en un rango (se guardan 60 segundos para no repetir la consulta). */
+    private function mcRows(int $employeeId, string $from, string $to): array
+    {
+        $legacy = Cache::remember($this->mcCacheKey($employeeId, $from, $to), now()->addSeconds(60),
+            fn (): array => app(ManagerControlRepository::class)->workedHours($employeeId, $from, $to));
+
+        return array_map(fn (array $row) => [
+            'date' => $row['date'],
+            'client_key' => $row['customer'],
+            'client' => $row['customer'],
+            'activity_key' => $row['activity'],
+            'activity' => $row['activity'],
+            'seconds' => (int) $row['seconds'],
+        ], $legacy);
     }
 
     private function mcData(): array
@@ -337,16 +382,7 @@ class GeneralCharts extends Component
 
         if ($employee) {
             try {
-                $legacy = Cache::remember($this->mcCacheKey((int) $employee['id']), now()->addSeconds(60),
-                    fn (): array => app(ManagerControlRepository::class)->workedHours((int) $employee['id'], $this->from, $this->to));
-                $rows = array_map(fn (array $row) => [
-                    'date' => $row['date'],
-                    'client_key' => $row['customer'],
-                    'client' => $row['customer'],
-                    'activity_key' => $row['activity'],
-                    'activity' => $row['activity'],
-                    'seconds' => (int) $row['seconds'],
-                ], $legacy);
+                $rows = $this->mcRows((int) $employee['id'], $this->from, $this->to);
             } catch (ManagerControlException $e) {
                 report($e);
                 $state = 'error';
@@ -374,39 +410,60 @@ class GeneralCharts extends Component
             ->sortByDesc('seconds')->values();
 
         // Los filtros por cliente y actividad solo afectan a la gráfica «Por día»
-        $filtered = $rows
+        $filter = fn ($collection) => $collection
             ->when($client !== '', fn ($c) => $c->where('client_key', $client))
             ->when($activity !== '', fn ($c) => $c->where('activity_key', $activity));
+        $filtered = $filter($rows);
 
         return [
             'total' => $total,
             'day' => $this->perDay($filtered),
-            'clients' => $this->ranking($clients, $total),
-            'activities' => $this->ranking($activities, $total),
+            // «filter» y «keys»: al tocar una barra del becario se filtra «Por día» por ese cliente o esa actividad
+            'clients' => $this->ranking($clients, $total) + ['filter' => 'Client'],
+            'activities' => $this->ranking($activities, $total) + ['filter' => 'Activity'],
             'clientOptions' => $clients->map(fn ($c) => ['value' => $c['value'], 'label' => $c['label']])->all(),
             'activityOptions' => $activities->map(fn ($a) => ['value' => $a['value'], 'label' => $a['label']])->all(),
+            // Detalle de cada día (con el mismo filtro que «Por día»): cliente y actividad sumados, de más a menos tiempo
+            'details' => $filtered->groupBy('date')
+                ->map(fn ($day) => $day->groupBy(fn ($row) => $row['client_key'].'|'.$row['activity_key'])
+                    ->map(fn ($group) => ['client' => $group->first()['client'], 'activity' => $group->first()['activity'], 'seconds' => (int) $group->sum('seconds')])
+                    ->sortByDesc('seconds')->values()->all())
+                ->all(),
         ];
     }
 
-    /** Todos los días del periodo (también los que no tienen tiempo) y su promedio. */
+    /**
+     * Los días del periodo (también los que no tienen tiempo) menos los domingos sin tiempo, que no cuentan. Los inhábiles
+     * llevan su nombre en «off».
+     */
     private function perDay($rows): array
     {
+        $calendar = app(WorkCalendar::class);
         $byDate = $rows->groupBy('date')->map(fn ($group) => (int) $group->sum('seconds'));
         $labels = [];
         $values = [];
         $isoDates = [];
+        $off = [];
         for ($day = Carbon::parse($this->from); $day->lte(Carbon::parse($this->to)); $day->addDay()) {
+            $seconds = (int) ($byDate[$day->toDateString()] ?? 0);
+            if ($day->isSunday() && $seconds === 0) {
+                continue;
+            }
             $labels[] = $day->format('d/m');
             $isoDates[] = $day->toDateString();
-            $values[] = (int) ($byDate[$day->toDateString()] ?? 0);
+            $values[] = $seconds;
+            $off[] = $calendar->holiday($day);
         }
         $total = array_sum($values);
 
         return [
             'kind' => 'day',
+            // Para nombrar las semanas desde la actual («Esta semana», «Semana pasada»…)
+            'today' => $this->today(),
             'labels' => $labels,
             'isoDates' => $isoDates,
             'values' => $values,
+            'off' => $off,
             'average' => count($values) > 0 ? (int) round($total / count($values)) : 0,
             'total' => $total,
         ];
@@ -419,12 +476,14 @@ class GeneralCharts extends Component
         $rest = (int) $items->skip(10)->sum('seconds');
         $labels = $top->pluck('label')->all();
         $values = $top->pluck('seconds')->map(fn ($s) => (int) $s)->all();
+        $keys = $top->map(fn ($item) => isset($item['value']) ? (string) $item['value'] : null)->all();
         if ($rest > 0) {
             $labels[] = 'Otros ('.($items->count() - 10).')';
             $values[] = $rest;
+            $keys[] = null;
         }
 
-        return ['kind' => 'rank', 'labels' => $labels, 'values' => $values, 'total' => $total];
+        return ['kind' => 'rank', 'labels' => $labels, 'values' => $values, 'keys' => $keys, 'total' => $total];
     }
 
     private function isAdmin(): bool
