@@ -517,33 +517,34 @@ document.addEventListener('alpine:init', () => {
             const dark = document.documentElement.classList.contains('module-dark-theme');
             const text = read('--panel-text', '#000000');
 
-            // Barras en el azul marino de los filtros. Con un día elegido, ese día queda en el azul completo y los demás en
-            // un azul suave (al pasar el cursor recuperan el color).
+            // Barras en el color del texto (negro en el tema claro); la única distinta es la de hoy, en el azul marino
+            // de los filtros. Sin grises: el gris solo queda para bordes y líneas de la cuadrícula.
             const navy = dark ? '#7ea6f7' : '#1e3a8a';
             return {
                 accent: text,
-                bar: navy,
-                soft: dark ? '#34507f' : '#a9b6da',
-                hover: dark ? '#a5c0fa' : '#2f4fb5',
-                selected: navy,
-                muted: dark ? '#3f3f46' : '#d5dae4',
+                bar: text,
+                today: navy,
                 text,
                 border: read('--panel-border', '#d4d4d8'),
                 grid: dark ? 'rgba(255, 255, 255, 0.07)' : '#eef0f4',
                 surface: read('--panel-surface', '#ffffff'),
                 weekLine: dark ? 'rgba(255, 255, 255, 0.1)' : '#e3e7ee',
-                weekText: dark ? '#a1a1aa' : '#64748b',
-                weekRangeText: dark ? '#71717a' : '#a3acbb',
-                offText: dark ? '#52525b' : '#b8c0cf',
-                mutedTick: dark ? '#71717a' : '#a3acbb',
+                weekText: text,
+                weekRangeText: text,
+                offText: text,
+                mutedTick: text,
                 font: style.fontFamily || 'Poppins, sans-serif',
             };
         };
 
-        const barColors = (c) => {
-            if (!config.review && selected === null) return c.bar;
+        // Posición del día de hoy en «Por día» (-1 si hoy no está en el periodo o es otra gráfica)
+        const todayIndex = config.kind === 'day' && config.today ? (config.isoDates || []).indexOf(config.today) : -1;
 
-            return config.values.map((value, i) => (config.review?.[i] ? c.muted : selected === null || i === selected ? c.bar : c.soft));
+        // Todas las barras en negro y la de hoy en azul; al pasar el cursor conservan su color.
+        const barColors = (c) => {
+            if (todayIndex < 0) return c.bar;
+
+            return config.values.map((value, i) => (i === todayIndex ? c.today : c.bar));
         };
 
         // Repinta un gráfico ya creado con los colores del tema actual (claro/oscuro), sin destruirlo.
@@ -551,7 +552,7 @@ document.addEventListener('alpine:init', () => {
             if (!chart) return;
 
             chart.data.datasets[0].backgroundColor = barColors(c);
-            chart.data.datasets[0].hoverBackgroundColor = c.hover;
+            chart.data.datasets[0].hoverBackgroundColor = barColors(c);
 
             const axes = chart.$tabularAxes || {};
             ['x', 'y'].forEach((key) => {
@@ -575,7 +576,7 @@ document.addEventListener('alpine:init', () => {
             chart.$weekLine = c.weekLine;
             chart.$offText = c.offText;
             chart.$mutedTick = c.mutedTick;
-            chart.$selectedTick = c.selected;
+            chart.$selectedTick = c.today;
             chart.update();
         };
 
@@ -607,7 +608,7 @@ document.addEventListener('alpine:init', () => {
                                 label: 'Tiempo',
                                 data: config.values.map((seconds) => seconds / 3600),
                                 backgroundColor: barColors(c),
-                                hoverBackgroundColor: c.hover,
+                                hoverBackgroundColor: barColors(c),
                                 borderRadius: 6,
                                 maxBarThickness: 48,
                             },
@@ -654,8 +655,9 @@ document.addEventListener('alpine:init', () => {
                 chart.$weekLine = c.weekLine;
                 chart.$offText = c.offText;
                 chart.$mutedTick = c.mutedTick;
-                chart.$selectedTick = c.selected;
-                chart.$selectedIndex = selected;
+                // La fecha de hoy va en azul, igual que su barra
+                chart.$selectedTick = c.today;
+                chart.$selectedIndex = todayIndex;
                 chart.$todayIso = config.today || null;
                 chart.$dayDates = config.isoDates || [];
                 // «Inhábil»: días inhábiles del periodo sin tiempo
@@ -681,7 +683,7 @@ document.addEventListener('alpine:init', () => {
                         label: 'Tiempo',
                         data: config.values.map((s) => s / 3600),
                         backgroundColor: c.bar,
-                        hoverBackgroundColor: c.hover,
+                        hoverBackgroundColor: c.bar,
                         borderRadius: 6,
                         maxBarThickness: 32,
                     }],
@@ -758,10 +760,7 @@ document.addEventListener('alpine:init', () => {
                         const index = event.detail?.index;
                         selected = Number.isInteger(index) && index >= 0 && index < config.values.length ? index : null;
                         if (!chart) return;
-                        chart.data.datasets[0].backgroundColor = barColors(colors(this.$el));
-                        chart.$selectedIndex = selected;
-                        chart.update('none');
-                        // Si el día elegido quedó en otra página, se va a esa página
+                        // El día elegido ya no cambia de color (solo hoy va en azul): solo se lleva a su página
                         if (selected !== null) layoutPages({ contain: selected });
                     };
                     window.addEventListener('gc-select-day', selectHandler);

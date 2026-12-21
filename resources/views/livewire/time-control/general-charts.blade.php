@@ -298,7 +298,7 @@
                     <div class="dash-meta">
                         @if ($section === 'clock' && $data['state'] === 'ok')
                             <span class="dash-chip">Días con marcas: <span>{{ $digits((string) $data['worked']) }}</span></span>
-                            <span class="dash-chip" title="Les falta alguna marca. En la gráfica por día se ven en gris, o sin barra si no suman tiempo">Días por revisar: <span>{{ $digits((string) $data['review']) }}</span></span>
+                            <span class="dash-chip" title="Les falta alguna marca. En la gráfica por día se marcan con «Por revisar», o sin barra si no suman tiempo">Días por revisar: <span>{{ $digits((string) $data['review']) }}</span></span>
                         @endif
                         <span class="dash-chip">Total del periodo: <span class="whitespace-nowrap">{{ $digits($fmt($data['total'])) }}</span></span>
                     </div>
