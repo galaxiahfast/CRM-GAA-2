@@ -96,6 +96,8 @@ class GeneralChartsTest extends TestCase
 
     public function test_the_stopwatch_charts_add_up_the_time_by_day_client_and_activity(): void
     {
+        // Miércoles 16 de diciembre de 2026: el periodo va del 2 al 16 y tiene dos domingos (6 y 13) sin tiempo
+        $this->travelTo(Carbon::parse('2026-12-16 12:00', 'America/Mexico_City'));
         $this->fakeManagerControl();
         $user = $this->user('Auxiliar', 'datos@datamid.test');
         $this->entry($user, 1, 3600);
@@ -105,8 +107,15 @@ class GeneralChartsTest extends TestCase
         $cron = $component->viewData('data');
 
         $this->assertSame(5400, $cron['total']);
+        // Los domingos también aparecen en la gráfica, marcados como inhábiles
         $this->assertCount(15, $cron['day']['values']);
+        $sunday = array_search('2026-12-13', $cron['day']['isoDates'], true);
+        $this->assertNotFalse($sunday);
+        $this->assertContains('2026-12-06', $cron['day']['isoDates']);
+        $this->assertSame('Domingo', $cron['day']['off'][$sunday]);
         $this->assertSame([3600, 1800], array_slice($cron['day']['values'], -2));
+        // Sin pronóstico de los días siguientes
+        $this->assertArrayNotHasKey('forecast', $cron['day']);
         $this->assertSame(['Cliente Uno', 'Cliente Dos'], $cron['clients']['labels']);
         $this->assertSame(['Contabilidad', 'Impuestos'], $cron['activities']['labels']);
 
@@ -183,11 +192,129 @@ class GeneralChartsTest extends TestCase
         $this->assertSame(0, $component->viewData('data')['total']);
     }
 
+    public function test_interns_see_the_design_of_their_clock(): void
+    {
+        $this->fakeManagerControl();
+        $user = $this->user('Auxiliar', 'disenio@datamid.test');
+        $this->entry($user, 1, 3600);
+        $this->entry($user, 0, 1800, 'Cliente Dos', 'Impuestos');
+
+        Livewire::actingAs($user)->test(GeneralCharts::class)
+            ->assertSeeHtml('data-testid="gc-own-summary"')
+            // Sin contador de días junto al título de la sección
+            ->assertDontSeeHtml('data-testid="gc-own-count"')
+            ->assertDontSee('2 días con tiempo')
+            // Lo elegido en las listas va en negritas con el azul del encabezado
+            ->assertSeeHtml('is-marked-select')
+            // La vista de la gráfica es una lista (no tres botones) que sigue el estado «tab»
+            ->assertSeeHtml('id="gc-cron-view"')
+            ->assertSeeHtml('x-model="tab"')
+            ->assertDontSeeHtml('role="tablist"')
+            ->assertSee(['Tiempo total', 'Días con tiempo', 'Promedio por día', 'Día con más tiempo', 'Clientes', 'Actividades', 'Días sin tiempo'])
+            ->assertSee(['Periodo', 'Consultar periodo', 'Elige las fechas y consulta tus gráficas.'])
+            ->assertSeeHtml('@submit.prevent="$wire.apply()"')
+            // Fecha completa del periodo, con el día de la semana
+            ->assertSee('Del '.\Illuminate\Support\Str::ucfirst(now()->subDays(14)->locale('es')->isoFormat('dddd')))
+            ->call('showSection', 'clock')
+            ->assertSee(['Días con marcas', 'Días por revisar', 'Semanas', 'Días sin marcas']);
+
+        GeneralChartQuery::query()->create(['user_id' => $user->id, 'subject_user_id' => $user->id, 'date_from' => now()->subDays(3)->toDateString(), 'date_to' => now()->toDateString(), 'cron_seconds' => 5400]);
+        Livewire::actingAs($user)->test(GeneralCharts::class)->call('showSection', 'history')
+            ->assertSeeHtml('<ol class="attn-log" aria-label="Consultas">')
+            ->assertSeeHtml('data-testid="gc-own-history-summary"')
+            ->assertSeeHtml('<span class="prod-dg">4</span> días')
+            ->assertSee(['Consultada el', 'Filtrar historial', 'Días por consulta'])
+            ->assertDontSeeHtml('<table class="attn-results-table gc-history">');
+    }
+
+    public function test_interns_can_explore_each_day_and_reopen_a_consultation(): void
+    {
+        $this->fakeManagerControl();
+        $user = $this->user('Auxiliar', 'explora@datamid.test');
+        $this->entry($user, 1, 3600);
+        $this->entry($user, 1, 1200, 'Cliente Dos', 'Impuestos');
+        $this->entry($user, 0, 1800, 'Cliente Dos', 'Impuestos');
+
+        $component = Livewire::actingAs($user)->test(GeneralCharts::class);
+        $data = $component->viewData('data');
+        $yesterday = now()->subDay()->toDateString();
+
+        // Detalle del día: cliente y actividad de cada día, de más a menos tiempo
+        $this->assertSame([
+            ['client' => 'Cliente Uno', 'activity' => 'Contabilidad', 'seconds' => 3600],
+            ['client' => 'Cliente Dos', 'activity' => 'Impuestos', 'seconds' => 1200],
+        ], $data['details'][$yesterday]);
+        // Cada barra de cliente o de actividad lleva su clave, para filtrar al tocarla
+        $client = (string) Customer::query()->where('name', 'Cliente Dos')->value('id');
+        $this->assertSame('Client', $data['clients']['filter']);
+        $this->assertContains($client, $data['clients']['keys']);
+        $this->assertSame('Activity', $data['activities']['filter']);
+        $component->assertSeeHtml('data-testid="gc-own-day"')
+            ->assertSee(['Detalle del día', 'Tiempo del día'])
+            ->assertDontSee('Frente al promedio')
+            // Sin flechas: el día se elige tocando su barra
+            ->assertSee('Toca una barra de la gráfica para ver su día.')
+            ->assertDontSeeHtml('aria-label="Día anterior"')
+            ->assertDontSeeHtml('gc-page-arrow')
+            ->assertSeeHtml('data-gc-pick')
+            ->assertSeeHtml('title="Abre el día con más tiempo"')
+            ->assertSeeHtml('title="Muestra el tiempo por cliente"');
+
+        // Abrir una consulta del historial: carga su periodo en la fuente elegida, sin crear otra consulta
+        $query = GeneralChartQuery::query()->create(['user_id' => $user->id, 'subject_user_id' => $user->id, 'date_from' => now()->subDays(5)->toDateString(), 'date_to' => now()->subDays(2)->toDateString(), 'cron_seconds' => 0]);
+        $component->call('showSection', 'history')
+            ->assertSee('Abrir en')
+            ->assertSeeHtml('wire:click="openQuery('.$query->id.', \'clock\')"')
+            ->call('openQuery', $query->id, 'clock')
+            ->assertSet('section', 'clock')
+            ->assertSet('from', $query->date_from->toDateString())
+            ->assertSet('to', $query->date_to->toDateString())
+            ->assertSet('queryMissing', false);
+        $this->assertSame(1, GeneralChartQuery::query()->count());
+
+        // Una consulta ajena (o borrada) no se abre y se avisa
+        $other = $this->user('Auxiliar', 'ajena@datamid.test');
+        $foreign = GeneralChartQuery::query()->create(['user_id' => $other->id, 'subject_user_id' => $other->id, 'date_from' => '2026-01-01', 'date_to' => '2026-01-02']);
+        $component->call('openQuery', $foreign->id, 'cron')
+            ->assertSet('queryMissing', true)
+            ->assertSet('from', $query->date_from->toDateString())
+            ->assertSee('No se pudo abrir la consulta');
+    }
+
+    public function test_administrators_keep_their_design(): void
+    {
+        $this->fakeManagerControl();
+        $admin = $this->user('Administrador', 'jefa@datamid.test');
+
+        Livewire::actingAs($admin)->test(GeneralCharts::class)
+            ->assertSee(['Colaboradores', 'Consultar periodo'])
+            ->assertDontSeeHtml('data-testid="gc-own-summary"')
+            ->call('showSection', 'history')
+            ->assertSeeHtml('<table class="attn-results-table gc-history">')
+            ->assertDontSeeHtml('<ol class="attn-log" aria-label="Consultas">');
+    }
+
     public function test_the_route_opens_the_new_page(): void
     {
         $this->fakeManagerControl();
         $user = $this->user('Auxiliar', 'ruta@datamid.test');
 
         $this->actingAs($user)->get(route('time.dashboard'))->assertOk()->assertSeeLivewire(GeneralCharts::class);
+    }
+
+    public function test_the_compressed_page_still_loads_chart_js(): void
+    {
+        $this->fakeManagerControl();
+        $user = $this->user('Auxiliar', 'gzip@datamid.test');
+
+        // Como un navegador: pide la página comprimida. Livewire mete Chart.js (@assets) en el <head> antes de comprimir.
+        $response = $this->actingAs($user)->get(route('time.dashboard'), ['Accept-Encoding' => 'gzip, deflate, br'])->assertOk();
+        $this->assertSame('gzip', $response->headers->get('Content-Encoding'));
+        $html = gzdecode((string) $response->getContent());
+        $this->assertIsString($html);
+        $chart = strpos($html, 'chart.js@4.4.7/dist/chart.umd.min.js');
+        $this->assertNotFalse($chart, 'La página comprimida perdió el <script> de Chart.js');
+        $this->assertLessThan(strpos($html, '</head>'), $chart);
+        $this->assertStringContainsString('No hay datos en este periodo', $html);
     }
 }

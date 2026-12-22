@@ -3,6 +3,9 @@
     // Cada cifra ocupa el mismo ancho (la letra Poppins no es tabular), igual que en Cronómetro y Manager Control
     $digits = fn (string $text) => new \Illuminate\Support\HtmlString(preg_replace('/\d/', '<span class="prod-dg">$0</span>', e($text)));
     $longDate = fn (string $date): string => \Illuminate\Support\Carbon::parse($date)->locale('es')->translatedFormat('j \d\e F \d\e Y');
+    // Becarios: fecha completa con el día de la semana («Miércoles 16 de diciembre de 2026»), como en su Reloj Checador
+    $fullDate = fn (string $date): string => \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Carbon::parse($date)->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY'));
+    $hms = fn (int $seconds): string => sprintf('%02dh %02dm %02ds', intdiv(max(0, $seconds), 3600), intdiv(max(0, $seconds) % 3600, 60), max(0, $seconds) % 60);
     $messages = [
         'no_user' => 'Elige un colaborador para ver sus gráficas.',
         'no_employee' => $isAdmin ? 'Este usuario del CRM no tiene un colaborador de ManagerControl asignado.' : 'Tu usuario no tiene un colaborador de ManagerControl asignado.',
@@ -35,12 +38,15 @@
         [data-general-charts] .attn-people-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
         @media (max-width: 1100px) { [data-general-charts] .attn-people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         [data-general-charts] .gc-card { display: flex; flex-direction: column; }
+        /* Los botones de los apartados (Cronómetro, Reloj Checador…) al mismo nivel que el título y el subtítulo; solo en
+           pantallas angostas bajan */
+        @media (min-width: 1024px) { [data-general-charts] .dash-hero { flex-wrap: nowrap; } [data-general-charts] .dash-hero > nav { flex-shrink: 0; } }
         [data-general-charts] .gc-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 20px; }
         [data-general-charts] :is(.gc-tablist, .gc-filters) { display: flex; flex-wrap: wrap; gap: 20px; }
         [data-general-charts] .gc-filters > * { width: 260px; max-width: 100%; }
-        [data-general-charts] .gc-filters .panel-field { box-sizing: border-box; height: 47px; padding-top: 0; padding-bottom: 0; border-radius: 18px; }
+        [data-general-charts] :is(.gc-filters, .gc-view) .panel-field { box-sizing: border-box; height: 47px; padding-top: 0; padding-bottom: 0; border-radius: 18px; }
         /* Medidas del módulo: 50px entre bloques, 20px dentro de cada uno y 15px entre botones juntos o entre un texto y su dato */
-        [data-general-charts] .gc-filters .panel-field { gap: 15px; }
+        [data-general-charts] :is(.gc-filters, .gc-view) .panel-field { gap: 15px; }
         /* Encabezado de la gráfica: los contadores van a la derecha y, si no caben, bajan; la descripción no se parte */
         [data-general-charts] .gc-chart-area { position: relative; display: flex; min-height: 460px; flex-direction: column; }
         [data-general-charts] .gc-pane { display: flex; min-height: 0; flex: 1; flex-direction: column; padding: 0 20px 20px; }
@@ -49,7 +55,11 @@
         [data-general-charts] .gc-canvas-box canvas { position: absolute; inset: 0; }
         /* El tema oscuro general invierte los canvas; estas gráficas ya toman sus colores del tema, así que no se invierten */
         html.module-dark-theme [data-general-charts] .gc-canvas-box canvas { filter: none !important; }
-        [data-general-charts] .gc-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: var(--dash-muted); }
+        [data-general-charts] .gc-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+        /* Aviso de «sin datos»: recuadro con el fondo de la tarjeta sobre la cuadrícula, 20px entre renglones */
+        [data-general-charts] .gc-empty-box { display: flex; max-width: 360px; flex-direction: column; align-items: center; gap: 20px; padding: 30px 40px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); text-align: center; color: var(--dash-muted); }
+        [data-general-charts] .gc-empty-title { font-weight: 600; color: var(--panel-text); }
+        [data-general-charts] :is(.gc-empty-title, .gc-empty-text) { text-box: trim-both cap alphabetic; line-height: calc(.7em + 20px); }
         [data-general-charts] .gc-message { display: flex; flex: 1; align-items: center; justify-content: center; padding: 20px; text-align: center; color: var(--dash-muted); }
         /* Historial de consultas: celdas de 20px, un renglón por dato y todo centrado salvo la persona */
         [data-general-charts] .gc-history { min-width: 1240px; }
@@ -59,13 +69,57 @@
         [data-general-charts] .gc-history .gc-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
         [data-general-charts] .gc-history .gc-clip { display: block; overflow: clip; overflow-clip-margin: 4px; text-overflow: ellipsis; }
         [data-general-charts] .gc-muted { color: var(--dash-muted); }
+        @include('livewire.time-control.admin.partials.own-styles')
+        /* Becarios: la bitácora de consultas reparte sus columnas por igual (Cronómetro, Reloj Checador y Manager Control) */
+        [data-general-charts] .gc-own-history .attn-log-grid { grid-template-columns: repeat(var(--gc-cols, 3), minmax(0, 1fr)); }
+        /* El periodo consultado puede ser largo: si no cabe, pasa a otro renglón con 20px entre líneas */
+        [data-general-charts] .gc-own-history .attn-log-date.gc-own-period { white-space: normal; text-box: trim-both cap alphabetic; line-height: calc(.7em + 20px); }
+        [data-general-charts] .gc-own-history .attn-log-date .prod-dg { font-weight: inherit; }
+        /* Becarios: los recuadros con acción se tocan (cambian de fondo al pasar o enfocar; el borde sigue gris) */
+        /* Becarios: los recuadros de resumen van a la derecha, debajo del periodo, en dos columnas */
+        [data-general-charts] .gc-own .attn-own-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+        [data-general-charts] .gc-own-box { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: background-color 150ms ease; }
+        [data-general-charts] .gc-own-box:is(:hover, :focus-visible) { background: var(--panel-hover); }
+        /* Becarios: pestañas y filtros encima de la tarjeta; la tarjeta lleva solo la gráfica, con 20px alrededor, y crece hasta
+           el alto del periodo para que «Detalle del día» y «Resumen» empiecen a la misma altura */
+        [data-general-charts] .gc-own .gc-tabs { padding: 0; margin-bottom: 20px; }
+        /* La vista y los dos filtros en un solo renglón de tres columnas iguales que llenan el ancho de la gráfica (en pantallas
+           medianas ya no queda «Por día» sola arriba y los filtros sueltos debajo); en celular, una debajo de otra */
+        [data-general-charts] .gc-own .gc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+        [data-general-charts] .gc-own .gc-filters { display: contents; }
+        [data-general-charts] .gc-own :is(.gc-filters > *, .gc-view) { width: auto; min-width: 0; max-width: none; }
+        @media (max-width: 639px) { [data-general-charts] .gc-own .gc-tabs { grid-template-columns: minmax(0, 1fr); } }
+        [data-general-charts] .gc-own-chart > .gc-card { flex: 1 1 auto; }
+        [data-general-charts] .gc-own .gc-chart-area { flex: 1 1 auto; min-height: 420px; }
+        [data-general-charts] .gc-own .gc-pane { padding: 20px; }
+        [data-general-charts] .gc-own .gc-canvas-box { min-height: 380px; }
+        /* «Detalle del día»: el día en negritas y cada actividad con su cliente debajo; la fecha y el tiempo del día con 40px
+           arriba y abajo */
+        [data-general-charts] .attn-own-stat.gc-day-big { padding-top: 40px; padding-bottom: 40px; }
+        /* Línea divisoria también debajo de «Tiempo del día»: las filas de actividades salen después de un <template>, así que
+           la regla general «fila + fila» no las alcanza */
+        [data-general-charts] .gc-day-list > template + .attn-own-stat { border-top: 1px solid var(--panel-border); }
+        [data-general-charts] .gc-day-date { font-weight: 600; }
+        [data-general-charts] .gc-day-date .prod-dg { font-weight: inherit; }
+        [data-general-charts] .gc-day-flag { flex-shrink: 0; font-weight: 400; color: var(--dash-muted); }
+        [data-general-charts] .gc-day-label { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 20px; }
+        [data-general-charts] .gc-day-label > span { display: block; }
+        [data-general-charts] :is(.gc-day-client, .gc-day-none) { color: var(--dash-muted); }
+        [data-general-charts] .gc-day-more { width: 100%; font: inherit; color: #1e3a8a; font-weight: 600; cursor: pointer; text-align: left; }
+        [data-general-charts] .gc-day-more:is(:hover, :focus-visible) { background: var(--panel-hover); }
+        html.module-dark-theme [data-general-charts] .gc-day-more { color: #60a5fa; }
+        /* Historial del becario: «Abrir en» con un enlace por fuente */
+        [data-general-charts] .gc-open { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; }
+        [data-general-charts] .gc-open-link { font: inherit; font-weight: 600; color: #1e3a8a; cursor: pointer; text-box: trim-both cap alphabetic; }
+        [data-general-charts] .gc-open-link:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+        html.module-dark-theme [data-general-charts] .gc-open-link { color: #60a5fa; }
     </style>
 
     <div class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
         <section class="dash-hero">
             <div class="min-w-0">
                 <h1 class="dash-title">Gráficos Generales</h1>
-                <p class="dash-sub">Tiempo del Cronómetro, del Reloj Checador y de ManagerControl · <a href="{{ route('section.guide', 'panel-control') }}" title="Descargar la guía de Gráficos Generales en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
+                <p class="dash-sub">{{ $isAdmin ? 'El tiempo del equipo en gráficas' : 'Tu tiempo en gráficas' }} · <ahref="{{ route('section.guide', 'panel-control') }}" title="Descargar la guía de Gráficos Generales en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
             </div>
             <nav class="dash-meta" aria-label="Secciones de las gráficas">
                 @foreach ($sections as $sectionKey => $sectionLabel)
@@ -77,6 +131,9 @@
 
         @if ($historyFailed)
             <x-error-toast wire:key="gc-history-error-{{ $errorSeq }}" title="No se guardó la consulta" message="Las gráficas se muestran, pero esta consulta no quedó en el historial." />
+        @endif
+        @if ($queryMissing)
+            <x-error-toast wire:key="gc-query-error-{{ $errorSeq }}" title="No se pudo abrir la consulta" message="Esa consulta ya no está en el historial." />
         @endif
 
         @if ($isAdmin && $section !== 'history')
@@ -124,6 +181,105 @@
                 $tabs = $section === 'clock' ? ['day' => 'Por día', 'weeks' => 'Por semana'] : ['day' => 'Por día', 'clients' => 'Por cliente', 'activities' => 'Por actividad'];
                 $paneNames = ['day' => 'de tiempo por día', 'weeks' => 'de tiempo por semana', 'clients' => 'de tiempo por cliente', 'activities' => 'de tiempo por actividad'];
             @endphp
+            @if (! $isAdmin)
+                @php
+                    // Resumen del becario: lo que muestra la gráfica «Por día» (con su filtro de cliente y actividad)
+                    $ok = $data['state'] === 'ok';
+                    $dayValues = $ok ? ($data['day']['values'] ?? []) : [];
+                    $dayTotal = $ok ? (int) ($data['day']['total'] ?? 0) : 0;
+                    $daysWithTime = count(array_filter($dayValues, fn ($value) => $value > 0));
+                    // Los domingos ya no vienen; los inhábiles sin tiempo tampoco cuentan como días del periodo
+                    $dayOff = $ok ? ($data['day']['off'] ?? []) : [];
+                    $offDays = count(array_filter(array_keys($dayValues), fn ($index) => ! empty($dayOff[$index]) && $dayValues[$index] === 0));
+                    $workDays = count($dayValues) - $offDays;
+                    $stat = fn ($value) => $ok ? $digits((string) $value) : '—';
+                    $statTime = fn (int $seconds) => $ok ? $digits($hms($seconds)) : '—';
+                    // Cada recuadro con acción la dice en «title»: elige un día de la gráfica (y lo abre en «Detalle del día») o
+                    // cambia de pestaña. Los que recorren varios días avanzan uno por clic.
+                    $toDay = fn (string $action, string $hint) => ['$dispatch(\'gc-day-action\', { action: \''.$action.'\' })', $hint];
+                    $toTab = fn (string $tabKey, string $hint) => ['tab = \''.$tabKey.'\'', $hint];
+                    $ownStats = $section === 'clock'
+                        ? [
+                            ['Tiempo total', $statTime($dayTotal), null],
+                            ['Días con marcas', $stat($data['worked'] ?? 0), $toDay('worked', 'Recorre los días con marcas')],
+                            ['Promedio por día', $statTime($daysWithTime ? intdiv($dayTotal, $daysWithTime) : 0), null],
+                            ['Día con más tiempo', $statTime($dayValues ? max($dayValues) : 0), $toDay('max', 'Abre el día con más tiempo')],
+                            ['Días por revisar', $stat($data['review'] ?? 0), $toDay('review', 'Recorre los días por revisar')],
+                            ['Semanas', $stat(count($data['weeks']['labels'] ?? [])), $toTab('weeks', 'Muestra el tiempo por semana')],
+                            ['Días del periodo', $stat($workDays), null],
+                            ['Días sin marcas', $stat(max(0, $workDays - (int) ($data['worked'] ?? 0))), $toDay('empty', 'Recorre los días sin marcas')],
+                        ]
+                        : [
+                            ['Tiempo total', $statTime($dayTotal), null],
+                            ['Días con tiempo', $stat($daysWithTime), $toDay('worked', 'Recorre los días con tiempo')],
+                            ['Promedio por día', $statTime($daysWithTime ? intdiv($dayTotal, $daysWithTime) : 0), null],
+                            ['Día con más tiempo', $statTime($dayValues ? max($dayValues) : 0), $toDay('max', 'Abre el día con más tiempo')],
+                            ['Clientes', $stat(count($data['clientOptions'] ?? [])), $toTab('clients', 'Muestra el tiempo por cliente')],
+                            ['Actividades', $stat(count($data['activityOptions'] ?? [])), $toTab('activities', 'Muestra el tiempo por actividad')],
+                            ['Días del periodo', $stat($workDays), null],
+                            ['Días sin tiempo', $stat(max(0, $workDays - $daysWithTime)), $toDay('empty', 'Recorre los días sin tiempo')],
+                        ];
+                    // «Detalle del día»: empieza en el último día con tiempo (o el último del periodo)
+                    $dayDates = $ok ? ($data['day']['isoDates'] ?? []) : [];
+                    $lastWithTime = collect($dayValues)->filter(fn ($value) => $value > 0)->keys()->last();
+                    $dayState = [
+                        'dates' => $dayDates,
+                        'labels' => array_map($fullDate, $dayDates),
+                        'values' => $dayValues,
+                        'review' => $data['day']['review'] ?? [],
+                        'off' => $dayOff,
+                        'details' => (object) ($ok ? ($data['details'] ?? []) : []),
+                        'start' => $lastWithTime ?? max(0, count($dayDates) - 1),
+                    ];
+                @endphp
+                {{-- Becarios: el diseño de su Reloj Checador, Inicio y Panel General, en dos renglones alineados. Arriba, la gráfica
+                     (pestañas y filtros afuera de la tarjeta, como «Informe de clientes») crece hasta el alto del periodo; abajo,
+                     «Detalle del día» y el resumen empiezan a la misma altura. En pantallas angostas va todo en una columna. --}}
+                <section id="gc-{{ $section }}" aria-label="{{ $title }}" class="gc-own grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_440px]" x-data="{ tab: 'day', dayIso: null }" data-gc-pick wire:key="gc-section-{{ $section }}">
+                    <div class="gc-own-chart flex min-w-0 flex-col xl:self-stretch">
+                        <div class="dash-head">
+                            <div class="min-w-0">
+                                <h2 class="dash-h2">{{ $title }}</h2>
+                                <p class="dash-muted">Del {{ $fullDate($from) }} al {{ $fullDate($to) }}@if ($section === 'mc' && ! empty($data['employee'])) · {{ $data['employee'] }}@endif</p>
+                            </div>
+                        </div>
+                        @include('livewire.time-control.admin.partials.general-chart-card', ['ownLayout' => true])
+                    </div>
+                    <aside class="min-w-0" aria-label="Periodo">
+                        @include('livewire.time-control.admin.partials.attendance-period', [
+                            'ownMode' => true, 'periodClass' => 'attn-own-period', 'periodAction' => 'apply',
+                            'periodButton' => 'Consultar periodo', 'periodNote' => 'Elige las fechas y consulta tus gráficas.',
+                        ])
+                    </aside>
+                    @if ($ok && $dayDates)
+                        @include('livewire.time-control.admin.partials.general-chart-day')
+                    @endif
+                    {{-- Siempre en la columna derecha, aunque no haya detalle del día --}}
+                    <section aria-label="Resumen de {{ $title }}" class="min-w-0 xl:col-start-2">
+                        <div class="dash-head dash-head-stack">
+                            <div class="min-w-0">
+                                <h2 class="dash-h2">Resumen</h2>
+                                <p class="dash-muted">Toca un recuadro para explorarlo.</p>
+                            </div>
+                        </div>
+                        <div class="attn-own-summary" data-testid="gc-own-summary">
+                            @foreach ($ownStats as [$statLabel, $statValue, $statAction])
+                                @if ($statAction && $ok)
+                                    <button type="button" @click="{{ $statAction[0] }}" title="{{ $statAction[1] }}" class="dash-card attn-vcard attn-turn gc-own-box focus:outline-none focus:ring-0" style="--i: {{ $loop->index }}">
+                                        <span class="attn-tile-label">{{ $statLabel }}</span>
+                                        <span class="attn-tile-value">{{ $statValue }}</span>
+                                    </button>
+                                @else
+                                    <div class="dash-card attn-vcard attn-turn" style="--i: {{ $loop->index }}">
+                                        <span class="attn-tile-label" title="{{ $statLabel }}">{{ $statLabel }}</span>
+                                        <span class="attn-tile-value">{{ $statValue }}</span>
+                                    </div>
+                                @endif
+                            @endforeach
+                        </div>
+                    </section>
+                </section>
+            @else
             <section id="gc-{{ $section }}" aria-label="{{ $title }}" class="min-w-0" x-data="{ tab: 'day' }" wire:key="gc-section-{{ $section }}">
                 <div class="dash-head dash-head-wrap">
                     <div class="min-w-0">
@@ -133,7 +289,7 @@
                     <div class="dash-meta">
                         @if ($section === 'clock' && $data['state'] === 'ok')
                             <span class="dash-chip">Días con marcas: <span>{{ $digits((string) $data['worked']) }}</span></span>
-                            <span class="dash-chip" title="Les falta alguna marca. En la gráfica por día se ven en gris, o sin barra si no suman tiempo">Días por revisar: <span>{{ $digits((string) $data['review']) }}</span></span>
+                            <span class="dash-chip" title="Les falta alguna marca. En la gráfica por día se marcan con «Por revisar», o sin barra si no suman tiempo">Días por revisar: <span>{{ $digits((string) $data['review']) }}</span></span>
                         @endif
                         <span class="dash-chip">Total del periodo: <span class="whitespace-nowrap">{{ $digits($fmt($data['total'])) }}</span></span>
                     </div>
@@ -149,48 +305,132 @@
                     <button type="button" wire:click="apply" wire:loading.attr="disabled" wire:target="apply" class="dash-primary focus:outline-none focus:ring-0">Consultar periodo</button>
                 </div>
 
-                <div class="dash-card gc-card min-w-0 !p-0">
-                    <div class="gc-tabs">
-                        <div class="gc-tablist" role="tablist" aria-label="Gráficas de {{ $title }}">
-                            @foreach ($tabs as $tabKey => $tabLabel)
-                                <button type="button" role="tab" @click="tab = '{{ $tabKey }}'" :aria-selected="tab === '{{ $tabKey }}' ? 'true' : 'false'" :class="tab === '{{ $tabKey }}' ? 'is-on' : ''" class="dash-chip focus:outline-none focus:ring-0">{{ $tabLabel }}</button>
-                            @endforeach
-                        </div>
-                        @if ($section !== 'clock' && $data['state'] === 'ok')
-                            <div x-show="tab === 'day'" class="gc-filters">
-                                <x-panel-select id="gc-{{ $section }}-client" label="Cliente" property="{{ $section }}Client" searchable floating hover-scroll placeholder="Buscar cliente…"
-                                    :options="array_merge([['value' => '', 'label' => 'Todos los clientes']], $data['clientOptions'])" />
-                                <x-panel-select id="gc-{{ $section }}-activity" label="Actividad" property="{{ $section }}Activity" searchable floating hover-scroll placeholder="Buscar actividad…"
-                                    :options="array_merge([['value' => '', 'label' => 'Todas las actividades']], $data['activityOptions'])" />
-                            </div>
-                        @endif
-                    </div>
-                    <div class="gc-chart-area">
-                        @if ($data['state'] === 'ok')
-                            @foreach (array_keys($tabs) as $paneKey)
-                                <div x-show="tab === '{{ $paneKey }}'" class="gc-pane" wire:key="gc-pane-{{ $section }}-{{ $paneKey }}">
-                                    <div wire:key="gc-{{ $section }}-{{ $paneKey }}-{{ md5(json_encode($data[$paneKey])) }}" wire:ignore x-data="generalChart(@js($data[$paneKey]))" class="gc-canvas-box">
-                                        <canvas x-ref="canvas" role="img" aria-label="Gráfica {{ $paneNames[$paneKey] }}"></canvas>
-                                        <p x-show="empty" class="gc-empty">Sin tiempo registrado en el periodo.</p>
-                                    </div>
-                                </div>
-                            @endforeach
-                        @elseif ($data['state'] === 'error')
-                            <x-error-toast wire:key="gc-{{ $section }}-error-{{ $errorSeq }}" title="No se pudo consultar {{ $title }}" :message="$messages['error']" />
-                            <div class="gc-message" role="status" data-testid="gc-{{ $section }}-message"></div>
-                        @else
-                            <div class="gc-message" role="status" data-testid="gc-{{ $section }}-message">
-                                <p class="leading-[30px]">{{ $messages[$data['state']] ?? $messages['error'] }}</p>
-                            </div>
-                        @endif
-                    </div>
-                </div>
+                @include('livewire.time-control.admin.partials.general-chart-card')
             </section>
+            @endif
         @else
             @php
                 $time = fn (?int $seconds) => $seconds === null ? '—' : $digits($fmt($seconds));
                 $searches = array_map(fn ($row) => mb_strtolower($row['person'].' '.$row['code'].' '.$row['viewer'].' '.$row['when'].' '.$row['from'].' '.$row['to']), $history);
             @endphp
+            @if (! $isAdmin)
+                @php
+                    // Becarios: bitácora de consultas (como el Historial de su Reloj Checador)
+                    $parseDay = fn (string $date) => \Illuminate\Support\Carbon::createFromFormat('d/m/Y', $date);
+                    $ownRows = array_map(function (array $row) use ($parseDay, $fullDate) {
+                        $when = \Illuminate\Support\Carbon::createFromFormat('d/m/Y H:i', $row['when']);
+                        $row['days'] = (int) $parseDay($row['from'])->diffInDays($parseDay($row['to'])) + 1;
+                        $row['when_iso'] = $when->toDateString();
+                        $row['when_long'] = $fullDate($when->toDateString());
+                        $row['when_time'] = $when->format('H:i');
+                        $row['from_long'] = $fullDate($parseDay($row['from'])->toDateString());
+                        $row['to_long'] = $fullDate($parseDay($row['to'])->toDateString());
+
+                        return $row;
+                    }, $history);
+                    $sources = ['cron' => 'Cronómetro', 'clock' => 'Reloj Checador'] + ($mcAllowed ? ['mc' => 'Manager Control'] : []);
+                @endphp
+                <div class="gc-own-history grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_440px]" wire:key="gc-history-{{ count($history) }}" x-data="{
+                    q: '',
+                    page: 0,
+                    perPage: 5,
+                    range: @js(['from' => $from, 'to' => $to]),
+                    searches: @js(array_map(fn ($row) => mb_strtolower($row['from'].' '.$row['to'].' '.$row['when'].' '.$row['from_long'].' '.$row['to_long'].' '.$row['when_long']), $ownRows)),
+                    whenIso: @js(array_column($ownRows, 'when_iso')),
+                    whenLong: @js(array_column($ownRows, 'when_long')),
+                    days: @js(array_column($ownRows, 'days')),
+                    norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); },
+                    matches(index) {
+                        const words = this.norm(this.q).split(/\s+/).filter(Boolean);
+                        const day = this.whenIso[index];
+                        return words.every(word => this.norm(this.searches[index]).includes(word)) && (! this.range.from || day >= this.range.from) && (! this.range.to || day <= this.range.to);
+                    },
+                    get matching() { return this.searches.map((text, index) => index).filter(index => this.matches(index)); },
+                    get pages() { return Math.max(1, Math.ceil(this.matching.length / this.perPage)); },
+                    onPage(index) { const position = this.matching.indexOf(index); return position >= this.page * this.perPage && position < (this.page + 1) * this.perPage; },
+                    get averageDays() { const list = this.matching; return list.length ? Math.round(list.reduce((sum, index) => sum + this.days[index], 0) / list.length) : 0; },
+                    get longestDays() { return this.matching.reduce((most, index) => Math.max(most, this.days[index]), 0); },
+                    init() { ['q', 'range'].forEach(name => this.$watch(name, () => this.page = 0)); },
+                    {{ view('livewire.time-control.admin.partials.people-page-list')->render() }}
+                }">
+                    <section aria-label="Historial de consultas" class="min-w-0">
+                        <div class="dash-head">
+                            <div class="min-w-0">
+                                <h2 class="dash-h2">Historial de consultas</h2>
+                                <p class="dash-muted">Cada periodo que consultaste, con el tiempo que mostraba cada fuente.</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-[20px]">
+                            @if ($history !== [])
+                                <label class="relative block">
+                                    <span class="sr-only">Buscar en el historial</span>
+                                    <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                                    <input type="search" x-model="q" autocomplete="off" placeholder="Buscar por fecha" class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                                </label>
+                            @endif
+                            <ol class="attn-log" aria-label="Consultas">
+                                @forelse ($ownRows as $row)
+                                    <li class="attn-log-item" wire:key="gc-query-{{ $row['id'] }}" x-show="onPage({{ $loop->index }})" @if ($loop->index > 4) x-cloak @endif>
+                                        <article class="dash-card attn-log-card" aria-label="Consulta del {{ $row['when_long'] }}">
+                                            <header class="attn-log-head">
+                                                <span class="flex min-w-0 flex-1 flex-col gap-[20px]">
+                                                    <span class="attn-log-date gc-own-period">Del {{ $digits($row['from_long']) }} al {{ $digits($row['to_long']) }}</span>
+                                                    <p class="attn-log-reason">Consultada el {{ $digits($row['when_long']) }} a las {{ $digits($row['when_time']) }}</p>
+                                                </span>
+                                                <span class="attn-log-tag">{{ $digits((string) $row['days']) }} {{ $row['days'] === 1 ? 'día' : 'días' }}</span>
+                                            </header>
+                                            <dl class="attn-log-grid" style="--gc-cols: {{ count($sources) }}">
+                                                @foreach ($sources as $sourceKey => $sourceLabel)
+                                                    <div class="min-w-0">
+                                                        <dt>{{ $sourceLabel }}</dt>
+                                                        <dd><span class="attn-log-line"><span>{{ $row[$sourceKey] === null ? 'Sin dato' : $digits($hms($row[$sourceKey])) }}</span></span></dd>
+                                                    </div>
+                                                @endforeach
+                                            </dl>
+                                            {{-- Vuelve a abrir este periodo en la gráfica de cada fuente --}}
+                                            <footer class="attn-log-foot gc-open">
+                                                <span>Abrir en</span>
+                                                @foreach ($sources as $sourceKey => $sourceLabel)
+                                                    <button type="button" wire:click="openQuery({{ $row['id'] }}, '{{ $sourceKey }}')" title="Ver este periodo en {{ $sourceLabel }}" class="gc-open-link focus:outline-none focus:ring-0">{{ $sourceLabel }}</button>
+                                                @endforeach
+                                            </footer>
+                                        </article>
+                                    </li>
+                                @empty
+                                    <li class="dash-card attn-log-empty">Todavía no hay consultas. Elige un periodo y presiona «Consultar periodo».</li>
+                                @endforelse
+                                @if ($history !== [])
+                                    <li x-cloak x-show="matching.length === 0" class="dash-card attn-log-empty">Ninguna consulta coincide con las fechas o la búsqueda.</li>
+                                @endif
+                            </ol>
+                            @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas del historial'])
+                        </div>
+                    </section>
+
+                    <aside class="flex min-w-0 flex-col gap-[50px]" aria-label="Periodo y resumen">
+                        @include('livewire.time-control.admin.partials.attendance-period', [
+                            'ownMode' => true, 'periodClass' => 'attn-own-period', 'periodFilter' => true,
+                            'periodNote' => 'Elige las fechas y filtra tus consultas.',
+                        ])
+                        <section aria-label="Resumen del historial" data-testid="gc-own-history-summary" class="min-w-0">
+                            <div class="dash-head dash-head-stack">
+                                <div class="min-w-0">
+                                    <h2 class="dash-h2">Resumen</h2>
+                                    <p class="dash-muted">Lo que muestra la bitácora.</p>
+                                </div>
+                            </div>
+                            <div class="dash-feed attn-own-stats">
+                                @foreach ([['Consultas', 'matching.length'], ['Días por consulta', 'averageDays'], ['Periodo más largo', "longestDays + (longestDays === 1 ? ' día' : ' días')"], ['Última consulta', "matching.length ? whenLong[matching[0]] : 'Sin consultas'"]] as [$statLabel, $statExpression])
+                                    <div class="attn-own-stat" style="--i: {{ $loop->index * 2 }}">
+                                        <span>{{ $statLabel }}</span>
+                                        <span class="tabular-nums" x-html="String({{ $statExpression }}).replace(/[0-9]/g, digit => '<span class=prod-dg>' + digit + '</span>')"></span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </section>
+                    </aside>
+                </div>
+            @else
             <section aria-label="Historial de consultas" class="min-w-0" wire:key="gc-history-{{ count($history) }}" x-data="{
                 q: '',
                 page: 0,
@@ -258,6 +498,7 @@
                     @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas del historial'])
                 </div>
             </section>
+            @endif
         @endif
     </div>
 </div>

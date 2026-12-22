@@ -52,7 +52,7 @@ return [
     ],
     'cronometro' => [
         'label' => 'Cronómetro',
-        'menu' => 'Monitoreo › Control de Actividades › Cronómetro',
+        'menu' => 'Monitoreo › Cronómetro',
         'summary' => 'Registra el tiempo que dedicas a cada cliente o departamento y a cada actividad durante el día. Solo puede haber una actividad en progreso: al iniciar otra, la anterior se pausa automáticamente. En la misma página, debajo del registro, están el Detalle de actividades por día y la Productividad del periodo.',
         'items' => [
             ['question' => '¿Cómo inicio una actividad?', 'answer' => 'Elige el departamento o cliente y la actividad, y presiona Iniciar actividad.', 'steps' => ['En Nuevo registro, abre la lista de Actividad y selecciona la actividad.', 'Abre la lista de Clientela y selecciona el departamento o cliente.', 'Presiona Iniciar actividad: la fila aparece en la tabla marcada en verde y el tiempo comienza a contar.']],
@@ -66,7 +66,7 @@ return [
     ],
     'productividad' => [
         'label' => 'Productividad del periodo',
-        'menu' => 'Monitoreo › Control de Actividades › Cronómetro › Productividad del periodo',
+        'menu' => 'Monitoreo › Cronómetro › Productividad del periodo',
         'summary' => 'Consulta cuánto tiempo dedicaste a cada cliente y a cada actividad en el periodo que elijas y descarga el reporte. Es el último bloque de la página Cronómetro, después del Detalle de actividades por día.',
         'items' => [
             ['question' => '¿Cómo cambio el periodo?', 'answer' => 'En Periodo de consulta elige las fechas Desde y Hasta y presiona Consultar periodo. Estas fechas solo afectan a este bloque.', 'steps' => ['Selecciona la fecha Desde y la fecha Hasta (por defecto son los últimos 15 días).', 'Presiona Consultar periodo.', 'El encabezado muestra el rango consultado y las listas se actualizan.']],
@@ -78,7 +78,7 @@ return [
     ],
     'productividad_detalle' => [
         'label' => 'Detalle de actividades por día',
-        'menu' => 'Monitoreo › Control de Actividades › Cronómetro › Detalle de actividades por día',
+        'menu' => 'Monitoreo › Cronómetro › Detalle de actividades por día',
         'summary' => 'Consulta el registro completo de tus actividades día por día en el periodo que elijas. Cada día es una fila que se despliega con sus actividades; solo se mantiene abierto un día a la vez. Su periodo es independiente del de Productividad del periodo.',
         'items' => [
             ['question' => '¿Cómo cambio el periodo del detalle?', 'answer' => 'Este bloque tiene sus propias fechas: no se modifican con las de Productividad del periodo.', 'steps' => ['En Periodo de consulta del detalle elige Desde y Hasta.', 'Presiona Consultar periodo.', 'El encabezado muestra el rango y la lista se actualiza.']],

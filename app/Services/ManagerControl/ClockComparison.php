@@ -29,7 +29,7 @@ class ClockComparison
     }
 
     /**
-     * @return array{state: string, days: array<string, array{seconds: int, review: bool, marks: int}>}
+     * @return array{state: string, days: array<string, array{seconds: int, review: bool, marks: int, times: list<string>}>}
      *                                                                                                  state: ok | no_user | no_clock_id
      */
     public function days(?User $user, string $from, string $to, bool $estimate = false): array
@@ -65,6 +65,8 @@ class ClockComparison
                 'seconds' => (int) $row['tiempo_segundos'],
                 'review' => (bool) $row['requiere_revision'],
                 'marks' => count($row['marks']),
+                // Horas de cada chequeo (HH:MM), para mostrar el detalle del día
+                'times' => array_values(array_map(fn ($time): string => substr((string) $time, 0, 5), $row['marks'])),
                 'estimated' => false,
             ];
             if ($estimate && $day['review'] && ! ($row['excluded'] ?? false)) {

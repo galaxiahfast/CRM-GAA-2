@@ -4,6 +4,8 @@
     'min' => '1900-01-01',
     'max' => null,
     'placeholder' => 'Elige una fecha',
+    // Con weekday la fecha elegida se muestra completa: «Martes 16 de diciembre de 2026»
+    'weekday' => false,
 ])
 
 @php
@@ -32,7 +34,10 @@
         get label() {
             if (! this.value) return '';
             const [y, m, d] = String(this.value).split('-').map(Number);
-            return `${d} de ${this.months[m - 1]} de ${y}`;
+            const text = `${d} de ${this.months[m - 1]} de ${y}`;
+            if (! @js((bool) $weekday)) return text;
+            const day = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][new Date(y, m - 1, d).getDay()];
+            return day.charAt(0).toUpperCase() + day.slice(1) + ' ' + text;
         },
         get title() { return this.months[this.month].charAt(0).toUpperCase() + this.months[this.month].slice(1) + ' ' + this.year; },
         get cells() {

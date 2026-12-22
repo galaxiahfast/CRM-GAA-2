@@ -486,6 +486,9 @@ class ManagerControlWriteTest extends TestCase
             // ya no hay enlace para solicitar clientes o actividades; y debajo de las tarjetas va el resumen del periodo
             ->assertDontSee('Solicitar agregar nuevo cliente o actividad')->assertDontSee('— Solo lectura')
             ->assertSeeHtml('data-testid="own-summary"')->assertSee('Días con actividad')
+            // dos filas de cuatro recuadros, como el resumen del Reloj Checador
+            ->assertSee(['Horas decimales', 'Promedio por día', 'Promedio por actividad', 'Día con más tiempo'])
+            ->assertSeeHtml('class="dash-card attn-vcard attn-turn" style="--i: 7"')
             ->assertSeeHtml('wire:click="openCreate"')
             ->call('openCreate')->assertSet('formOpen', true)
             ->set('formCustomer', '10')->set('formActivity', '20')->set('formHours', '1.5')->set('formDescription', 'Pólizas')

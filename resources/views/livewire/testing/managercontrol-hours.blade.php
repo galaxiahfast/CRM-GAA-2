@@ -159,9 +159,18 @@
            rejilla de mínimo 220px, una al lado de la otra y con su alto natural (ilustración de 185px, título, texto y acción), sin estirarse. */
         [data-mc-admin] .mc-own-top > .attn-top-downloads { flex: 1 1 0; max-width: none; min-width: min(100%, 420px); }
         [data-mc-admin] .mc-own-top > .attn-top-people { flex: 0 1 440px; max-width: 100%; }
-        /* Debajo de las tarjetas, el resumen del periodo llena el espacio hasta donde termina el periodo */
-        [data-mc-admin] .mc-own-summary { display: grid; flex: 1 1 auto; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; margin-top: 20px; align-content: stretch; }
-        [data-mc-admin] .mc-own-summary .attn-vcard { justify-content: center; }
+        /* Debajo de las tarjetas, el resumen del periodo como el del Reloj Checador: dos filas de cuatro recuadros (hasta 256px cada uno),
+           con su alto natural y la etiqueta en una sola línea (si no cabe, termina en «…» con el texto completo al pasar el puntero) */
+        [data-mc-admin] .mc-own-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 256px)); gap: 20px; margin-top: 20px; align-content: start; }
+        [data-mc-admin] .mc-own-summary .attn-tile-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        @media (max-width: 639px) { [data-mc-admin] .mc-own-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        /* La misma ola del Reloj Checador: 8 recuadros, 1.5s cada uno, con retrasos negativos para que nadie espere apagado */
+        [data-mc-admin] .mc-own-summary .attn-turn::before {
+            will-change: opacity; backface-visibility: hidden;
+            animation: attn-own-wave-8 12s ease-in-out infinite both; animation-delay: calc((var(--i, 0) - 8) * 1.5s);
+        }
+        @keyframes attn-own-wave-8 { 0% { opacity: 0; } 7.5% { opacity: 1; } 20% { opacity: 0; } 100% { opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) { [data-mc-admin] .mc-own-summary .attn-turn::before { animation: none; } }
         [data-mc-admin] .mc-own-top .attn-downloads { flex: none; align-content: start; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
         [data-mc-admin] .mc-own-top .attn-download-visual { flex: none; }
         [data-mc-modal] .mc-drawer footer { border: 0; }
@@ -313,19 +322,26 @@
                 @if ($ownMode)
                     @php
                         $ownRows = $detail->rows;
+                        $ownDays = count($detail->byDay);
+                        // Día con más tiempo: el mayor total de un solo día del periodo
+                        $ownLongest = collect($detail->byDay)->map(fn (array $dayRows): int => array_sum(array_column($dayRows, 'seconds')))->max() ?? 0;
                         $ownStats = [
                             ['Tiempo', $fmt($detail->totalSeconds)],
-                            ['Días con actividad', (string) count($detail->byDay)],
+                            ['Días con actividad', (string) $ownDays],
                             ['Actividades', (string) count($ownRows)],
                             ['Clientes', (string) count(array_unique(array_column($ownRows, 'customer')))],
+                            ['Horas decimales', number_format($detail->totalSeconds / 3600, 2)],
+                            ['Promedio por día', $fmt($ownDays > 0 ? intdiv($detail->totalSeconds, $ownDays) : 0)],
+                            ['Promedio por actividad', $fmt(count($ownRows) > 0 ? intdiv($detail->totalSeconds, count($ownRows)) : 0)],
+                            ['Día con más tiempo', $fmt((int) $ownLongest)],
                         ];
                     @endphp
-                    {{-- Becarios: resumen del periodo consultado debajo de las tarjetas --}}
+                    {{-- Becarios: resumen del periodo consultado debajo de las tarjetas, en dos filas de cuatro como el del Reloj Checador --}}
                     <div class="mc-own-summary" aria-label="Resumen del periodo" data-testid="own-summary">
                         @foreach ($ownStats as [$statLabel, $statValue])
-                            <div class="dash-card attn-vcard">
-                                <span class="attn-tile-label">{{ $statLabel }}</span>
-                                <span class="attn-tile-value tabular-nums">{{ $statValue }}</span>
+                            <div class="dash-card attn-vcard attn-turn" style="--i: {{ $loop->index }}">
+                                <span class="attn-tile-label" title="{{ $statLabel }}">{{ $statLabel }}</span>
+                                <span class="attn-tile-value">{!! $digits($statValue) !!}</span>
                             </div>
                         @endforeach
                     </div>

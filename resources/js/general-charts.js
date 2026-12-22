@@ -67,7 +67,12 @@ const tabularAxesPlugin = {
             // etiqueta empieza donde termina el área de dibujo, chartArea.bottom.
             const scale = chart.scales.x;
             const y = chart.chartArea.bottom + (scale.options.ticks.padding ?? 10) + fontSize / 2;
-            scale.ticks.forEach((tick, i) => drawTabularText(ctx, String(tick.label ?? ''), scale.getPixelForTick(i), y, 'center', font, digitFont));
+            scale.ticks.forEach((tick, i) => {
+                // Las fechas pronosticadas y las de días inhábiles van en gris
+                ctx.fillStyle = (tick.value === chart.$selectedIndex && chart.$selectedTick) || chart.$tickColorAt?.(tick.value) || chart.$tabularColor;
+                drawTabularText(ctx, String(tick.label ?? ''), scale.getPixelForTick(i), y, 'center', font, digitFont);
+            });
+            ctx.fillStyle = chart.$tabularColor;
         }
         if (axes.y) {
             // Igual en el otro eje: scale.left es el borde exterior; el hueco termina en chartArea.left.
@@ -86,9 +91,9 @@ const tabularAxesPlugin = {
 const TICK_GAP = 15;
 
 // Techo del eje en un número redondo: la última línea de la cuadrícula queda en el borde de la gráfica.
-const niceScale = (peakHours, headroom) => {
+const niceScale = (peakHours, headroom, intervals = 10) => {
     const target = Math.max(peakHours * headroom, 1);
-    const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((value) => target / value <= 10) ?? 1000;
+    const step = [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500].find((value) => target / value <= intervals) ?? 1000;
 
     return { max: Math.ceil(target / step) * step, step };
 };
@@ -123,12 +128,12 @@ const hoverLabelPlugin = {
         const meta = chart.getDatasetMeta(active.datasetIndex).data[active.index];
         if (!meta) return;
 
-        const seconds = Math.round(Number(chart.$config?.values?.[active.index] ?? chart.data.datasets[active.datasetIndex].data[active.index] * 3600));
+        const seconds = Math.round(Number(chart.$valueAt ? chart.$valueAt(active.index) : chart.$config?.values?.[active.index] ?? chart.data.datasets[active.datasetIndex].data[active.index] * 3600));
         const pad2 = (n) => String(n).padStart(2, '0');
         let value = `${String(Math.floor(seconds / 3600)).padStart(3, '0')}h ${pad2(Math.floor(seconds % 3600 / 60))}m ${pad2(seconds % 60)}s`;
         const total = Number(chart.$config?.total || 0);
         if (chart.$config?.kind === 'rank' && total > 0) value += ` · ${(seconds / total * 100).toFixed(1)}%`;
-        const title = String(chart.$config?.labels?.[active.index] ?? '');
+        const title = String(chart.$titleAt ? chart.$titleAt(active.index) : chart.$config?.labels?.[active.index] ?? '');
         const { ctx } = chart;
         const fontSize = 15;
         ctx.save();
@@ -207,21 +212,118 @@ const hoverLabelPlugin = {
     },
 };
 
-// Rotula la línea punteada: «Promedio», pegado al borde derecho del área de la gráfica y justo encima de la línea.
-const averageLabelPlugin = {
-    id: 'averageLabel',
-    afterDatasetsDraw(chart) {
-        const average = chart.$config?.average;
-        if (!average || chart.$config?.kind !== 'day') return;
+// Semanas y días inhábiles de «Por día»:
+// - entre una semana y otra, una línea vertical fina; arriba de cada semana dice cuál es, alineado a su izquierda (solo si cabe);
+// - los días inhábiles sin tiempo dicen «Inhábil» en vertical, sin barra (los domingos no: son un día más).
+// Lunes de la semana de una fecha AAAA-MM-DD, y las fechas agrupadas por semana: [{ key, first, last }] (índices)
+const mondayOf = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    const day = new Date(Date.UTC(y, m - 1, d));
+    day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+
+    return day.toISOString().slice(0, 10);
+};
+const groupWeeks = (dates) => {
+    const weeks = [];
+    dates.forEach((iso, index) => {
+        const key = mondayOf(iso);
+        if (weeks.at(-1)?.key === key) weeks.at(-1).last = index;
+        else weeks.push({ key, first: index, last: index });
+    });
+
+    return weeks;
+};
+
+// Nombre de la semana contando desde la actual: «Esta semana», «Semana pasada», «Hace 3 semanas», «Próxima semana»…
+const weekName = (monday, todayIso) => {
+    if (!todayIso) return `Semana del ${monday.slice(8, 10)}/${monday.slice(5, 7)}`;
+    const days = (Date.parse(`${monday}T00:00:00Z`) - Date.parse(`${mondayOf(todayIso)}T00:00:00Z`)) / 86400000;
+    const n = Math.round(days / 7);
+    if (n === 0) return 'Esta semana';
+    if (n === -1) return 'Semana pasada';
+    if (n === 1) return 'Próxima semana';
+
+    return n < 0 ? `Hace ${-n} semanas` : `En ${n} semanas`;
+};
+
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+// «14 – 19 dic» o, si cambia el mes, «29 dic – 3 ene»
+const weekRange = (first, last) => {
+    const [, m1, d1] = first.split('-').map(Number);
+    const [, m2, d2] = last.split('-').map(Number);
+    if (first === last) return `${d1} ${MONTHS[m1 - 1]}`;
+
+    return m1 === m2 ? `${d1} – ${d2} ${MONTHS[m2 - 1]}` : `${d1} ${MONTHS[m1 - 1]} – ${d2} ${MONTHS[m2 - 1]}`;
+};
+
+const weekBandsPlugin = {
+    id: 'weekBands',
+    beforeDatasetsDraw(chart) {
+        const dates = chart.$dayDates;
+        if (!dates?.length) return;
 
         const { ctx, chartArea, scales } = chart;
-        const y = scales.y.getPixelForValue(average / 3600);
+        const x = scales.x;
+        const slot = dates.length > 1 ? x.getPixelForValue(1) - x.getPixelForValue(0) : chartArea.right - chartArea.left;
+        const edge = (index) => x.getPixelForValue(index) - slot / 2;
+        const weeks = groupWeeks(dates);
+        // Con las flechas solo se ven algunas semanas: lo demás queda fuera del área de la gráfica y no se dibuja
+        const inside = (px) => px > chartArea.left + 1 && px < chartArea.right - 1;
+
         ctx.save();
+        ctx.beginPath();
+        ctx.rect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, chartArea.bottom - chartArea.top);
+        ctx.clip();
         ctx.font = `400 15px ${chart.$tabularFont || 'sans-serif'}`;
-        ctx.fillStyle = chart.$averageColor || '#6b6b6b';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'alphabetic';
-        ctx.fillText('Promedio', chartArea.right, Math.max(chartArea.top + 12, y - 8));
+        ctx.textBaseline = 'top';
+        const captionY = chartArea.top + 10;
+        // Las líneas empiezan debajo del renglón de títulos, para no cruzar el nombre de la semana
+        const lineTop = Math.min(chartArea.bottom, captionY + 15 + 10);
+
+        // Separadores y nombre de cada semana
+        ctx.strokeStyle = chart.$weekLine;
+        ctx.lineWidth = 1;
+        weeks.forEach((week) => {
+            const left = Math.max(chartArea.left, edge(week.first));
+            const right = Math.min(chartArea.right, edge(week.last + 1));
+            if (right - left < 2) return;
+            // La primera semana visible no lleva línea
+            if (inside(edge(week.first))) {
+                ctx.beginPath();
+                ctx.moveTo(Math.round(left) + 0.5, lineTop);
+                ctx.lineTo(Math.round(left) + 0.5, chartArea.bottom);
+                ctx.stroke();
+            }
+            // Nombre («Semana pasada») y, si cabe, sus fechas en un gris más claro
+            const caption = weekName(week.key, chart.$todayIso);
+            const range = `  ·  ${weekRange(dates[week.first], dates[week.last])}`;
+            const start = left + 10;
+            const captionWidth = ctx.measureText(caption).width;
+            const fits = (width) => start + width + 10 <= right;
+            if (fits(captionWidth)) {
+                ctx.textAlign = 'left';
+                ctx.fillStyle = chart.$weekText;
+                ctx.fillText(caption, start, captionY);
+                if (fits(captionWidth + ctx.measureText(range).width)) {
+                    ctx.fillStyle = chart.$weekRangeText;
+                    ctx.fillText(range, start + captionWidth, captionY);
+                }
+            }
+        });
+
+        // «Inhábil» en vertical, al pie del día
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = chart.$offText;
+        (chart.$dayOff || []).forEach((name, index) => {
+            // El domingo es un día más: sin texto, y con barra si se trabajó
+            if (!name || name === 'Domingo') return;
+            ctx.save();
+            ctx.translate(x.getPixelForValue(index), chartArea.bottom - 10);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Inhábil', 0, 0);
+            ctx.restore();
+        });
         ctx.restore();
     },
 };
@@ -239,7 +341,8 @@ const attachManualHover = (chart, categoryAxisKey) => {
     const activate = (index) => {
         if (index === activeIndex) return;
         activeIndex = index;
-        chart.setActiveElements(index === null ? [] : [{ datasetIndex: 0, index }]);
+        const datasetIndex = chart.data.datasets.findIndex((set) => set.data[index] !== null && set.data[index] !== undefined);
+        chart.setActiveElements(index === null || datasetIndex < 0 ? [] : [{ datasetIndex, index }]);
         // update('none'): sin animación (si no, la barra tardaba los 250ms de la gráfica en resaltarse) y sin
         // rehacer el montaje completo (layout/leyenda), que es lo que rompía el gráfico con update() a secas.
         chart.update('none');
@@ -262,7 +365,10 @@ const attachManualHover = (chart, categoryAxisKey) => {
         if (index === undefined || index === null) { activate(null); return; }
         // En periodos largos Chart.js omite etiquetas visibles (autoSkip), pero cada día conserva su barra.
         // scale.ticks.length solo cuenta las etiquetas mostradas y cortaba el hover antes del final.
-        index = Math.max(0, Math.min(chart.getDatasetMeta(0).data.length - 1, Math.round(index)));
+        // Con las flechas, solo los días que se ven (min/max del eje)
+        const lowest = Number.isFinite(scale.min) ? scale.min : 0;
+        const highest = Number.isFinite(scale.max) ? scale.max : chart.getDatasetMeta(0).data.length - 1;
+        index = Math.max(lowest, Math.min(highest, Math.round(index)));
         activate(index);
     };
 
@@ -271,6 +377,20 @@ const attachManualHover = (chart, categoryAxisKey) => {
     canvas.addEventListener('pointermove', (event) => locate(event.clientX, event.clientY));
     canvas.addEventListener('pointercancel', () => activate(null));
     canvas.addEventListener('pointerleave', () => activate(null));
+
+    // Gráficas que se pueden tocar (las del becario, dentro de [data-gc-pick]): la mano sobre una barra y, al
+    // tocarla, avisa a la vista cuál fue (un día, un cliente, una actividad o una semana) con el evento «gc-pick».
+    if (!canvas.closest('[data-gc-pick]')) return;
+    canvas.addEventListener('pointermove', () => { canvas.style.cursor = activeIndex === null ? '' : 'pointer'; });
+    canvas.addEventListener('click', (event) => {
+        locate(event.clientX, event.clientY);
+        if (activeIndex === null) return;
+        const config = chart.$config || {};
+        canvas.dispatchEvent(new CustomEvent('gc-pick', {
+            bubbles: true,
+            detail: { kind: config.kind, filter: config.filter || null, index: activeIndex, key: config.keys?.[activeIndex] ?? null },
+        }));
+    });
 };
 
 document.addEventListener('alpine:init', () => {
@@ -283,6 +403,7 @@ document.addEventListener('alpine:init', () => {
         let drawing = false;
         let sizeObserver = null;
         let themeObserver = null;
+        // «Por día» no lleva fechas en el eje ni flechas: siempre se ve el periodo completo y el día se elige tocando su barra.
 
         const colors = (el) => {
             const style = getComputedStyle(el);
@@ -291,36 +412,52 @@ document.addEventListener('alpine:init', () => {
             const dark = document.documentElement.classList.contains('module-dark-theme');
             const text = read('--panel-text', '#000000');
 
-            // Todo en negro (blanco en el tema oscuro), como los botones del diseño; la barra señalada y los días por
-            // revisar van en gris.
+            // Barras negras sólidas (en el tema oscuro, del color del texto); la única distinta es la del día elegido en
+            // «Detalle del día», en el azul marino de los filtros. Al pasar el puntero apenas se aclaran (un cambio mínimo).
+            const navy = dark ? '#7ea6f7' : '#1e3a8a';
             return {
                 accent: text,
-                bar: text,
-                hover: dark ? '#a1a1aa' : '#52525b',
-                muted: dark ? '#52525b' : '#c4c4cb',
+                bar: dark ? text : '#000000',
+                barHover: dark ? '#ebebee' : '#1c1c1f',
+                selected: navy,
+                selectedHover: dark ? '#8cb0f8' : '#24429a',
                 text,
                 border: read('--panel-border', '#d4d4d8'),
+                grid: dark ? 'rgba(255, 255, 255, 0.07)' : '#eef0f4',
                 surface: read('--panel-surface', '#ffffff'),
-                average: read('--dash-muted', '#6b6b6b'),
+                weekLine: dark ? 'rgba(255, 255, 255, 0.1)' : '#e3e7ee',
+                weekText: text,
+                weekRangeText: text,
+                offText: text,
+                mutedTick: text,
                 font: style.fontFamily || 'Poppins, sans-serif',
             };
         };
 
-        const barColors = (c) => (config.review ? config.values.map((value, i) => (config.review[i] ? c.muted : c.bar)) : c.bar);
+        // Día elegido en «Por día» (el de «Detalle del día»); llega con el evento «gc-select-day». null: ninguno
+        let selected = null;
+        let selectHandler = null;
+
+        // Todas las barras en negro y la del día elegido en azul; con «hover», sus versiones atenuadas al pasar el puntero.
+        const barColors = (c, hover = false) => {
+            const plain = hover ? c.barHover : c.bar;
+            if (config.kind !== 'day' || selected === null) return plain;
+
+            return config.values.map((value, i) => (i === selected ? (hover ? c.selectedHover : c.selected) : plain));
+        };
 
         // Repinta un gráfico ya creado con los colores del tema actual (claro/oscuro), sin destruirlo.
         const applyColors = (c) => {
             if (!chart) return;
 
             chart.data.datasets[0].backgroundColor = barColors(c);
-            chart.data.datasets[0].hoverBackgroundColor = c.hover;
-            if (chart.data.datasets[1]) chart.data.datasets[1].borderColor = c.average;
+            chart.data.datasets[0].hoverBackgroundColor = barColors(c, true);
 
             const axes = chart.$tabularAxes || {};
             ['x', 'y'].forEach((key) => {
                 const scale = chart.options.scales[key];
                 if (!scale) return;
-                if (scale.grid) scale.grid.color = c.border;
+                if (scale.grid) scale.grid.color = c.grid;
                 if (scale.border) scale.border.color = c.border;
                 // Los ejes con cifras de ancho fijo quedan transparentes a propósito (los dibuja tabularAxesPlugin);
                 // los demás (p. ej. los nombres de cliente/actividad) sí llevan el color del tema normal.
@@ -333,7 +470,12 @@ document.addEventListener('alpine:init', () => {
             chart.$hoverBorder = c.border;
             chart.$hoverText = c.text;
             chart.$hoverAccent = c.accent;
-            chart.$averageColor = c.average;
+            chart.$weekText = c.weekText;
+            chart.$weekRangeText = c.weekRangeText;
+            chart.$weekLine = c.weekLine;
+            chart.$offText = c.offText;
+            chart.$mutedTick = c.mutedTick;
+            chart.$selectedTick = c.selected;
             chart.update();
         };
 
@@ -348,14 +490,14 @@ document.addEventListener('alpine:init', () => {
 
             const c = colors(el);
             const font = { family: c.font, size: 15, weight: '400' };
-            const grid = { color: c.border, drawTicks: false };
+            const grid = { color: c.grid, drawTicks: false };
             const ticks = { color: c.text, font, padding: 15 };
             // Mismo texto y tamaño, pero invisible: Chart.js sigue reservando el espacio del eje y tabularAxesPlugin
             // dibuja encima la versión con cifras de ancho fijo (ver más arriba).
             const tabularTicks = { ...ticks, color: 'transparent' };
 
             if (config.kind === 'day') {
-                const dayScale = niceScale(Math.max(config.average, ...config.values) / 3600, 1.2);
+                const dayScale = niceScale(Math.max(0, ...config.values) / 3600, 1.2, 6);
                 chart = new Chart(canvas, {
                     data: {
                         labels: config.labels,
@@ -363,22 +505,11 @@ document.addEventListener('alpine:init', () => {
                             {
                                 type: 'bar',
                                 label: 'Tiempo',
-                                data: config.values.map((s) => s / 3600),
+                                data: config.values.map((seconds) => seconds / 3600),
                                 backgroundColor: barColors(c),
-                                hoverBackgroundColor: c.hover,
+                                hoverBackgroundColor: barColors(c, true),
                                 borderRadius: 6,
                                 maxBarThickness: 48,
-                                order: 2,
-                            },
-                            {
-                                type: 'line',
-                                label: 'Promedio',
-                                data: config.values.map(() => config.average / 3600),
-                                borderColor: c.average,
-                                borderWidth: 2,
-                                borderDash: [6, 6],
-                                pointRadius: 0,
-                                order: 1,
                             },
                         ],
                     },
@@ -394,13 +525,15 @@ document.addEventListener('alpine:init', () => {
                             tooltip: { enabled: false },
                         },
                         scales: {
-                            x: { grid: { display: false }, border: { color: c.border }, ticks: { ...tabularTicks, maxRotation: 0, autoSkip: true }, afterFit: fitBottomAxis },
+                            // Sin fechas en el eje: el periodo completo cabe siempre (la fecha sale en el globo y en «Detalle del día»)
+                            x: { grid: { display: false }, border: { color: c.border }, ticks: { display: false }, afterFit: (scale) => { scale.height = 0; } },
                             y: {
                                 beginAtZero: true,
                                 max: dayScale.max,
                                 grid,
                                 border: { display: false },
-                                ticks: { ...tabularTicks, stepSize: dayScale.step, callback: (value) => `${Number(value).toFixed(1)}h` },
+                                // «0h, 2h, 4h…» (con decimal solo si la escala lo necesita)
+                                ticks: { ...tabularTicks, stepSize: dayScale.step, callback: (value) => `${Number.isInteger(dayScale.step) ? Number(value) : Number(value).toFixed(1)}h` },
                                 afterFit: (scale) => {
                                     scale.width = widestLabel(scale, c.font, true) + TICK_GAP;
                                     scale.paddingTop = 6;
@@ -408,16 +541,30 @@ document.addEventListener('alpine:init', () => {
                             },
                         },
                     },
-                    plugins: [tabularAxesPlugin, averageLabelPlugin, hoverLabelPlugin],
+                    plugins: [weekBandsPlugin, tabularAxesPlugin, hoverLabelPlugin],
                 });
-                chart.$tabularAxes = { x: true, y: true };
+                chart.$tabularAxes = { y: true };
                 chart.$tabularFont = c.font;
                 chart.$tabularColor = c.text;
                 chart.$hoverSurface = c.surface;
                 chart.$hoverBorder = c.border;
                 chart.$hoverText = c.text;
                 chart.$hoverAccent = c.accent;
-                chart.$averageColor = c.average;
+                chart.$weekText = c.weekText;
+                chart.$weekRangeText = c.weekRangeText;
+                chart.$weekLine = c.weekLine;
+                chart.$offText = c.offText;
+                chart.$mutedTick = c.mutedTick;
+                // La fecha de hoy va en azul, igual que su barra
+                chart.$selectedTick = c.selected;
+                chart.$selectedIndex = selected;
+                chart.$todayIso = config.today || null;
+                chart.$dayDates = config.isoDates || [];
+                // «Inhábil»: días inhábiles del periodo sin tiempo
+                chart.$dayOff = (config.off || []).map((name, i) => (name && !config.values[i] ? name : null));
+                chart.$tickColorAt = (i) => (chart.$dayOff[i] ? chart.$mutedTick : null);
+                chart.$valueAt = (i) => config.values[i] ?? 0;
+                chart.$titleAt = (i) => config.labels[i];
                 chart.$config = config;
                 attachManualHover(chart, 'x');
                 drawing = false;
@@ -435,7 +582,7 @@ document.addEventListener('alpine:init', () => {
                         label: 'Tiempo',
                         data: config.values.map((s) => s / 3600),
                         backgroundColor: c.bar,
-                        hoverBackgroundColor: c.hover,
+                        hoverBackgroundColor: c.barHover,
                         borderRadius: 6,
                         maxBarThickness: 32,
                     }],
@@ -492,8 +639,25 @@ document.addEventListener('alpine:init', () => {
 
         return {
             empty: !(config.values || []).some((value) => value > 0),
+            // Chart.js no llegó (sin internet o bloqueado): se avisa en lugar de dejar la tarjeta en blanco
+            failed: false,
 
             init() {
+                waitForChart().then((loaded) => { if (!loaded) this.failed = true; });
+                if (config.kind === 'day') {
+                    // Al tocar una barra (o elegir un día desde el resumen), ese día queda en azul
+                    selectHandler = (event) => {
+                        const index = event.detail?.index;
+                        selected = Number.isInteger(index) && index >= 0 && index < config.values.length ? index : null;
+                        if (!chart) return;
+                        const c = colors(this.$el);
+                        chart.data.datasets[0].backgroundColor = barColors(c);
+                        chart.data.datasets[0].hoverBackgroundColor = barColors(c, true);
+                        chart.$selectedIndex = selected;
+                        chart.update('none');
+                    };
+                    window.addEventListener('gc-select-day', selectHandler);
+                }
                 sizeObserver = new ResizeObserver(() => {
                     if (this.$el.clientWidth === 0 || this.$el.clientHeight === 0) return;
                     if (!chart) draw(this.$el, this.$refs.canvas);
@@ -517,6 +681,7 @@ document.addEventListener('alpine:init', () => {
             },
 
             destroy() {
+                if (selectHandler) window.removeEventListener('gc-select-day', selectHandler);
                 sizeObserver?.disconnect();
                 themeObserver?.disconnect();
                 chart?.destroy();
