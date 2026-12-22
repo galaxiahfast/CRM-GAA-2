@@ -35,6 +35,8 @@
         ['Acceso correcto', $fullAccess.' de '.$all->count()],
         ['Último folio', $lastFolio ? \App\Models\SuaBackupFolio::code((int) $lastFolio) : '—'],
     ];
+    $periodDate = fn (string $date): string => \Illuminate\Support\Carbon::parse($date)->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY');
+    $monthName = fn (string $month): string => \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Carbon::createFromFormat('!Y-m', $month)->locale('es')->isoFormat('MMMM [de] YYYY'));
     $folioCode = fn (?int $folio): string => $folio ? \App\Models\SuaBackupFolio::code($folio) : '—';
     // Color de cada movimiento del historial: rojo lo que hay que revisar, ámbar lo sustituido, verde lo que salió bien
     $eventTone = fn (string $type): string => match ($type) {
@@ -95,8 +97,8 @@
         [data-sua-backups] .sua-users tbody tr.is-on .sua-avatar { background: var(--panel-accent); color: #fff; }
         html.module-dark-theme [data-sua-backups] .sua-users tbody tr.is-on .sua-avatar { color: #09090b; }
         [data-sua-backups] .sua-files { min-width: 1000px; }
-        [data-sua-backups] .sua-history { min-width: 900px; }
-        [data-sua-backups] .sua-history.is-all { min-width: 1100px; }
+        [data-sua-backups] .sua-history { min-width: 700px; }
+        [data-sua-backups] .sua-history.is-all { min-width: 860px; }
         [data-sua-backups] td > .sua-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 20px; }
         [data-sua-backups] .sua-path { overflow-wrap: anywhere; }
@@ -116,6 +118,8 @@
         [data-sua-backups] .sua-meter { height: 6px; overflow: hidden; border-radius: 9999px; background: var(--panel-hover); }
         [data-sua-backups] .sua-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--panel-text); }
         [data-sua-backups] .dash-primary:disabled { cursor: not-allowed; }
+        /* Menús de mes (respaldos) y de usuario (historial): mismo ancho, sin salirse en pantallas angostas */
+        [data-sua-backups] .sua-picker { width: 300px; max-width: 100%; }
     </style>
 
     <div class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
@@ -125,6 +129,12 @@
                 <p class="dash-sub">{{ $root }} · Se revisa cada {{ $everyText }} · <a href="{{ route('section.guide', 'respaldos-sua') }}" title="Descargar la guía de Respaldos de SUA en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
             </div>
             <div class="dash-meta">
+                <nav class="contents" aria-label="Apartados de Respaldos de SUA">
+                    @foreach (['respaldos' => 'Respaldos', 'historial' => 'Historial'] as $sectionKey => $sectionLabel)
+                        <button type="button" wire:click="showSection('{{ $sectionKey }}')" wire:key="sua-nav-{{ $sectionKey }}" @if ($section === $sectionKey) aria-current="page" @endif
+                                class="dash-chip {{ $section === $sectionKey ? 'is-on' : '' }} focus:outline-none focus:ring-0"><span>{{ $sectionLabel }}</span></button>
+                    @endforeach
+                </nav>
                 <span class="dash-chip sua-muted" title="Última vez que se leyó la carpeta compartida"><span>Revisado a las {{ $digits(\Illuminate\Support\Carbon::parse($scannedAt)->timezone(config('app.timezone'))->format('H:i')) }}</span></span>
                 <button type="button" wire:click="refresh" wire:loading.attr="disabled" wire:target="refresh" class="dash-chip focus:outline-none focus:ring-0">
                     <span wire:loading.remove wire:target="refresh">Actualizar</span>
@@ -133,7 +143,8 @@
             </div>
         </section>
 
-        <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_400px]">
+        @if ($section === 'respaldos')
+        <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_400px]" wire:key="sua-section-respaldos">
             <div class="flex min-w-0 flex-col gap-[50px]">
                 @if (! $connected)
                     <section class="dash-card sua-message" role="status" data-testid="sua-offline">
@@ -233,6 +244,11 @@
                                         this.done = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.done = false, 2000);
                                     },
                                 }">
+                                    @if (count($months) > 0)
+                                        <x-panel-select id="sua-month" label="Mes de los respaldos" property="month" marked floating
+                                            :options="collect($months)->map(fn ($item) => ['value' => $item['value'], 'label' => $monthName($item['value']).' · '.$plural($item['count'], 'respaldo', 'respaldos')])->all()"
+                                            class="sua-picker" />
+                                    @endif
                                     <button type="button" class="dash-chip sua-copy focus:outline-none focus:ring-0" :class="done && 'is-done'" @click="copy(@js($current['path']))" title="Copiar la ruta de la carpeta">
                                         <span x-text="done ? 'Ruta copiada' : 'Copiar ruta'">Copiar ruta</span>
                                     </button>
@@ -257,7 +273,7 @@
                                                     <tr><th scope="col">Fecha</th><th scope="col">Folio</th><th scope="col">Empresa</th><th scope="col">Archivo</th><th scope="col">Peso</th><th scope="col">Modificado</th><th scope="col"><span class="sr-only">Descargar</span></th></tr>
                                                 </thead>
                                                 <tbody>
-                                                    @foreach ($current['backups'] as $backup)
+                                                    @foreach ($monthBackups as $backup)
                                                         <tr wire:key="sua-file-{{ $backup['token'] }}">
                                                             <td title="{{ $backup['date_source'] === 'name' ? 'Fecha del nombre del respaldo' : 'Fecha de modificación del archivo' }}">{{ $digits($shortDate($backup['date'])) }}</td>
                                                             <td class="{{ $backup['folio'] ? '' : 'sua-muted' }}" title="{{ $backup['folio'] ? 'Folio que le puso el CRM al renombrarlo' : 'Todavía sin folio' }}">{{ $digits($folioCode($backup['folio'])) }}</td>
@@ -279,6 +295,10 @@
                                             </table>
                                         </div>
                                     </div>
+                                    @php $monthInfo = collect($months)->firstWhere('value', $month); @endphp
+                                    @if ($monthInfo)
+                                        <p class="dash-muted" data-testid="sua-month-total">{{ $monthName($month) }}: {{ $digits($plural($monthInfo['count'], 'respaldo', 'respaldos')) }} · {{ $digits($bytes($monthInfo['bytes'])) }}@if (count($months) > 1) · Elige otro mes arriba para ver los demás.@endif</p>
+                                    @endif
                                     @if ($current['truncated'])
                                         <p class="dash-muted">Se muestran los primeros {{ count($current['backups']) }} archivos de esta carpeta.</p>
                                     @endif
@@ -287,81 +307,6 @@
                         </section>
                     @endif
                 @endif
-
-                <section aria-label="Historial" class="min-w-0" data-testid="sua-history">
-                    <div class="dash-head">
-                        <div class="min-w-0">
-                            <h2 class="dash-h2">Historial</h2>
-                            @if (! $watchEnabled)
-                                <p class="dash-muted">En este equipo la revisión automática está apagada: el renombrado con folio y el historial funcionan en el servidor.</p>
-                            @elseif ($renameEnabled)
-                                <p class="dash-muted">Se revisa cada minuto. Ningún archivo se borra: cada RESPSUA.TBK solo se renombra con su fecha y folio.</p>
-                            @else
-                                <p class="dash-muted">Se revisa cada minuto. Ningún archivo se borra ni se renombra.</p>
-                            @endif
-                        </div>
-                        <div class="dash-meta">
-                            @if ($current)
-                                <button type="button" wire:click="showHistory(false)" class="dash-chip sua-tab focus:outline-none focus:ring-0 {{ $historyAll ? '' : 'is-on' }}" aria-pressed="{{ $historyAll ? 'false' : 'true' }}"><span>Este usuario</span></button>
-                            @endif
-                            <button type="button" wire:click="showHistory(true)" class="dash-chip sua-tab focus:outline-none focus:ring-0 {{ $historyAll || ! $current ? 'is-on' : '' }}" aria-pressed="{{ $historyAll ? 'true' : 'false' }}"><span>Toda la carpeta</span></button>
-                        </div>
-                    </div>
-                    @if ($history->isEmpty())
-                        <p class="dash-card sua-muted" role="status">Todavía no hay movimientos en el historial{{ $historyAll || ! $current ? '' : ' de este usuario' }}.</p>
-                    @else
-                        <div class="flex flex-col gap-[20px]">
-                            <div class="dash-card sua-table-card min-w-0 !p-0">
-                                <div class="attendance-scrollbar overflow-x-auto">
-                                    <table class="sua-table sua-history {{ $historyAll ? 'is-all' : '' }}">
-                                        <colgroup><col style="width: 19%;">@if ($historyAll)<col style="width: 20%;">@endif<col style="width: 22%;"><col></colgroup>
-                                        <thead>
-                                            <tr><th scope="col">Fecha y hora</th>@if ($historyAll)<th scope="col">Usuario</th>@endif<th scope="col">Qué pasó</th><th scope="col">Detalle</th></tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach ($history as $event)
-                                                @php
-                                                    $who = $event->user ? trim($event->user->name.' '.$event->user->last_name) : null;
-                                                    $where = $inside($event->relative_path, $event->machine);
-                                                    $before = $inside($event->previous_path, $event->machine);
-                                                    $detail = collect([
-                                                        $event->folio ? 'Folio '.$folioCode($event->folio) : null,
-                                                        $event->bytes !== null ? $bytes($event->bytes) : null,
-                                                        $event->previous_bytes !== null ? 'antes '.$bytes($event->previous_bytes) : null,
-                                                        $who ? 'por '.$who : null,
-                                                    ])->filter()->implode(' · ');
-                                                @endphp
-                                                <tr wire:key="sua-event-{{ $event->id }}">
-                                                    <td>{{ $digits($event->occurred_at->timezone($timezone)->format('d/m/Y H:i')) }}</td>
-                                                    @if ($historyAll)
-                                                        <td><span class="sua-line {{ $event->machine === '' ? 'sua-muted' : '' }}" title="{{ $event->machine ?: 'Raíz de la carpeta compartida' }}">{{ $event->machine ?: 'Raíz' }}</span></td>
-                                                    @endif
-                                                    <td><span class="sua-state {{ $eventTone($event->type) }}">{{ $event->label() }}</span></td>
-                                                    <td>
-                                                        <span class="sua-stack" title="{{ collect([$event->relative_path, $event->previous_path ? 'Antes: '.$event->previous_path : null, $event->message])->filter()->implode(' · ') }}">
-                                                            <span>{{ $where !== '' ? $where : ($event->message ?? '—') }}</span>
-                                                            @if ($before !== '' && $event->type !== 'renamed')
-                                                                <span class="sua-muted">Antes en {{ $before }}</span>
-                                                            @elseif ($where !== '' && $event->message)
-                                                                <span class="sua-muted">{{ $event->message }}</span>
-                                                            @endif
-                                                            @if ($detail !== '')
-                                                                <span class="sua-muted">{{ $digits($detail) }}</span>
-                                                            @endif
-                                                        </span>
-                                                    </td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                            @if ($historyMore)
-                                <div><button type="button" wire:click="moreHistory" class="dash-chip focus:outline-none focus:ring-0"><span>Ver más</span></button></div>
-                            @endif
-                        </div>
-                    @endif
-                </section>
             </div>
 
             <aside class="flex min-w-0 flex-col gap-[50px]" aria-label="Resumen y copia a USB">
@@ -415,5 +360,103 @@
                 @endif
             </aside>
         </div>
+        @else
+        <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_400px]" wire:key="sua-section-historial">
+            <section aria-label="Historial" class="min-w-0" data-testid="sua-history">
+                <div class="dash-head">
+                    <div class="min-w-0">
+                        <h2 class="dash-h2">Historial</h2>
+                        <p class="dash-muted">Del {{ $digits($periodDate($from)) }} al {{ $digits($periodDate($to)) }}</p>
+                        @if (! $watchEnabled)
+                            <p class="dash-muted">En este equipo la revisión automática está apagada: el renombrado con folio y el historial funcionan en el servidor.</p>
+                        @elseif ($renameEnabled)
+                            <p class="dash-muted">Se revisa cada minuto. Ningún archivo se borra: cada RESPSUA.TBK solo se renombra con su fecha y folio.</p>
+                        @else
+                            <p class="dash-muted">Se revisa cada minuto. Ningún archivo se borra ni se renombra.</p>
+                        @endif
+                    </div>
+                    <div class="dash-meta">
+                        <x-panel-select id="sua-history-person" label="Usuario del historial" property="historyMachine" marked floating searchable
+                            :options="$historyPeople" class="sua-picker" />
+                    </div>
+                </div>
+                @if ($history->isEmpty())
+                    <p class="dash-card sua-muted" role="status">No hubo movimientos en este periodo{{ $historyMachine !== '' ? ' para '.$historyMachine : '' }}. Elige otras fechas y presiona Consultar historial.</p>
+                @else
+                    @php $showUser = $historyMachine === ''; @endphp
+                    <div class="flex flex-col gap-[20px]">
+                        <div class="dash-card sua-table-card min-w-0 !p-0">
+                            <div class="attendance-scrollbar overflow-x-auto">
+                                <table class="sua-table sua-history {{ $showUser ? 'is-all' : '' }}">
+                                    <colgroup><col style="width: 19%;">@if ($showUser)<col style="width: 20%;">@endif<col style="width: 22%;"><col></colgroup>
+                                    <thead>
+                                        <tr><th scope="col">Fecha y hora</th>@if ($showUser)<th scope="col">Usuario</th>@endif<th scope="col">Qué pasó</th><th scope="col">Detalle</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($history as $event)
+                                            @php
+                                                $who = $event->user ? trim($event->user->name.' '.$event->user->last_name) : null;
+                                                $where = $inside($event->relative_path, $event->machine);
+                                                $before = $inside($event->previous_path, $event->machine);
+                                                $detail = collect([
+                                                    $event->folio ? 'Folio '.$folioCode($event->folio) : null,
+                                                    $event->bytes !== null ? $bytes($event->bytes) : null,
+                                                    $event->previous_bytes !== null ? 'antes '.$bytes($event->previous_bytes) : null,
+                                                    $who ? 'por '.$who : null,
+                                                ])->filter()->implode(' · ');
+                                            @endphp
+                                            <tr wire:key="sua-event-{{ $event->id }}">
+                                                <td>{{ $digits($event->occurred_at->timezone($timezone)->format('d/m/Y H:i')) }}</td>
+                                                @if ($showUser)
+                                                    <td><span class="sua-line {{ $event->machine === '' ? 'sua-muted' : '' }}" title="{{ $event->machine ?: 'Raíz de la carpeta compartida' }}">{{ $event->machine ?: 'Raíz' }}</span></td>
+                                                @endif
+                                                <td><span class="sua-state {{ $eventTone($event->type) }}">{{ $event->label() }}</span></td>
+                                                <td>
+                                                    <span class="sua-stack" title="{{ collect([$event->relative_path, $event->previous_path ? 'Antes: '.$event->previous_path : null, $event->message])->filter()->implode(' · ') }}">
+                                                        <span>{{ $where !== '' ? $where : ($event->message ?? '—') }}</span>
+                                                        @if ($before !== '' && $event->type !== 'renamed')
+                                                            <span class="sua-muted">Antes en {{ $before }}</span>
+                                                        @elseif ($where !== '' && $event->message)
+                                                            <span class="sua-muted">{{ $event->message }}</span>
+                                                        @endif
+                                                        @if ($detail !== '')
+                                                            <span class="sua-muted">{{ $digits($detail) }}</span>
+                                                        @endif
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        @if ($historyTotal > $history->count())
+                            <p class="dash-muted" role="status">Se muestran los {{ $digits((string) $history->count()) }} movimientos más recientes de {{ $digits((string) $historyTotal) }}. Elige un periodo más corto para ver los demás.</p>
+                        @endif
+                    </div>
+                @endif
+            </section>
+
+            <aside class="flex min-w-0 flex-col gap-[50px]" aria-label="Periodo y resumen del historial">
+                @include('livewire.time-control.admin.partials.attendance-period', [
+                    'ownMode' => true, 'periodAction' => 'consultHistory', 'periodButton' => 'Consultar historial',
+                    'periodNote' => 'Elige las fechas del historial.',
+                ])
+                <section class="min-w-0" aria-label="Resumen del historial">
+                    <div class="dash-head">
+                        <div class="min-w-0">
+                            <h2 class="dash-h2">Resumen</h2>
+                            <p class="dash-muted">Lo que pasó en el periodo{{ $historyMachine !== '' ? ' con este usuario' : '' }}.</p>
+                        </div>
+                    </div>
+                    <div class="dash-feed" data-testid="sua-history-summary">
+                        @foreach ($historySummary as [$label, $value])
+                            <div class="sua-stat"><span>{{ $label }}</span>{{ $digits((string) $value) }}</div>
+                        @endforeach
+                    </div>
+                </section>
+            </aside>
+        </div>
+        @endif
     </div>
 </div>

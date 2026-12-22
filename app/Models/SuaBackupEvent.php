@@ -41,15 +41,15 @@ class SuaBackupEvent extends Model
         self::MISSING => 'Ya no está',
         self::RESTORED => 'Volvió a aparecer',
         self::FOLDER_ADDED => 'Carpeta nueva',
-        self::FOLDER_MISSING => 'Carpeta que ya no está',
+        self::FOLDER_MISSING => 'Carpeta ya no está',
         self::RENAMED => 'Renombrado con folio',
         self::RENAME_FAILED => 'No se pudo renombrar',
         self::DOWNLOADED => 'Descargado',
         self::USB_COPY => 'Copiado a USB',
         self::DENIED => 'Sin acceso',
         self::READABLE => 'Acceso recuperado',
-        self::OFFLINE => 'Carpeta compartida sin acceso',
-        self::ONLINE => 'Carpeta compartida conectada',
+        self::OFFLINE => 'Sin conexión',
+        self::ONLINE => 'Conexión recuperada',
     ];
 
     /** Tipos que avisan de algo que hay que revisar (se muestran en rojo o ámbar) */
