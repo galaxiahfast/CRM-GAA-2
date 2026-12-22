@@ -38,6 +38,9 @@
         [data-general-charts] .attn-people-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
         @media (max-width: 1100px) { [data-general-charts] .attn-people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         [data-general-charts] .gc-card { display: flex; flex-direction: column; }
+        /* Los botones de los apartados (Cronómetro, Reloj Checador…) al mismo nivel que el título y el subtítulo; solo en
+           pantallas angostas bajan */
+        @media (min-width: 1024px) { [data-general-charts] .dash-hero { flex-wrap: nowrap; } [data-general-charts] .dash-hero > nav { flex-shrink: 0; } }
         [data-general-charts] .gc-tabs { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 20px; }
         [data-general-charts] :is(.gc-tablist, .gc-filters) { display: flex; flex-wrap: wrap; gap: 20px; }
         [data-general-charts] .gc-filters > * { width: 260px; max-width: 100%; }
@@ -80,24 +83,22 @@
         /* Becarios: pestañas y filtros encima de la tarjeta; la tarjeta lleva solo la gráfica, con 20px alrededor, y crece hasta
            el alto del periodo para que «Detalle del día» y «Resumen» empiecen a la misma altura */
         [data-general-charts] .gc-own .gc-tabs { padding: 0; margin-bottom: 20px; }
-        /* Los dos filtros siempre juntos a la derecha; si no caben junto a las pestañas, bajan a su propio renglón y se encogen a la par */
-        [data-general-charts] .gc-own .gc-filters { flex: 1 1 540px; min-width: 0; justify-content: flex-end; flex-wrap: nowrap; }
-        [data-general-charts] .gc-own .gc-filters > * { flex: 0 1 260px; min-width: 0; }
-        [data-general-charts] .gc-own .gc-view { width: 260px; max-width: 100%; }
-        @media (max-width: 639px) { [data-general-charts] .gc-own .gc-filters { flex-wrap: wrap; } [data-general-charts] .gc-own :is(.gc-filters > *, .gc-view) { flex: 1 1 100%; width: 100%; } }
+        /* La vista y los dos filtros en un solo renglón de tres columnas iguales que llenan el ancho de la gráfica (en pantallas
+           medianas ya no queda «Por día» sola arriba y los filtros sueltos debajo); en celular, una debajo de otra */
+        [data-general-charts] .gc-own .gc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+        [data-general-charts] .gc-own .gc-filters { display: contents; }
+        [data-general-charts] .gc-own :is(.gc-filters > *, .gc-view) { width: auto; min-width: 0; max-width: none; }
+        @media (max-width: 639px) { [data-general-charts] .gc-own .gc-tabs { grid-template-columns: minmax(0, 1fr); } }
         [data-general-charts] .gc-own-chart > .gc-card { flex: 1 1 auto; }
         [data-general-charts] .gc-own .gc-chart-area { flex: 1 1 auto; min-height: 420px; }
         [data-general-charts] .gc-own .gc-pane { padding: 20px; }
         [data-general-charts] .gc-own .gc-canvas-box { min-height: 380px; }
-        /* «Detalle del día»: flechas de 47px a la derecha del título; el día en negritas y cada actividad con su cliente debajo */
-        [data-general-charts] .gc-day-nav { display: flex; gap: 15px; }
-        /* El panel da a todos los botones 15px y 20px de relleno con !important: aquí se quita, si no la flecha se encogía a 5px */
-        [data-general-charts] button.dash-chip.gc-day-arrow { width: 47px; height: 47px; min-height: 47px; padding: 0 !important; }
-        /* Flechas de «Por día» en periodos largos: a los lados de la gráfica, a media altura del área de las barras */
-        [data-general-charts] .gc-page-arrow { position: absolute; z-index: 1; }
-        [data-general-charts] .gc-page-arrow.is-prev { left: 0; }
-        [data-general-charts] .gc-page-arrow.is-next { right: 0; }
-        [data-general-charts] .gc-page-range { position: absolute; left: 62px; right: 62px; display: flex; height: 47px; align-items: center; justify-content: center; font-size: 15px; line-height: 15px; color: var(--dash-muted); white-space: nowrap; }
+        /* «Detalle del día»: el día en negritas y cada actividad con su cliente debajo; la fecha y el tiempo del día con 40px
+           arriba y abajo */
+        [data-general-charts] .attn-own-stat.gc-day-big { padding-top: 40px; padding-bottom: 40px; }
+        /* Línea divisoria también debajo de «Tiempo del día»: las filas de actividades salen después de un <template>, así que
+           la regla general «fila + fila» no las alcanza */
+        [data-general-charts] .gc-day-list > template + .attn-own-stat { border-top: 1px solid var(--panel-border); }
         [data-general-charts] .gc-day-date { font-weight: 600; }
         [data-general-charts] .gc-day-date .prod-dg { font-weight: inherit; }
         [data-general-charts] .gc-day-flag { flex-shrink: 0; font-weight: 400; color: var(--dash-muted); }
@@ -118,7 +119,7 @@
         <section class="dash-hero">
             <div class="min-w-0">
                 <h1 class="dash-title">Gráficos Generales</h1>
-                <p class="dash-sub">Tiempo del Cronómetro, del Reloj Checador y de ManagerControl · <a href="{{ route('section.guide', 'panel-control') }}" title="Descargar la guía de Gráficos Generales en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
+                <p class="dash-sub">{{ $isAdmin ? 'El tiempo del equipo en gráficas' : 'Tu tiempo en gráficas' }} · <ahref="{{ route('section.guide', 'panel-control') }}" title="Descargar la guía de Gráficos Generales en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
             </div>
             <nav class="dash-meta" aria-label="Secciones de las gráficas">
                 @foreach ($sections as $sectionKey => $sectionLabel)
@@ -228,17 +229,12 @@
                         'review' => $data['day']['review'] ?? [],
                         'off' => $dayOff,
                         'details' => (object) ($ok ? ($data['details'] ?? []) : []),
-                        'average' => $daysWithTime ? intdiv($dayTotal, $daysWithTime) : 0,
                         'start' => $lastWithTime ?? max(0, count($dayDates) - 1),
                     ];
                 @endphp
                 {{-- Becarios: el diseño de su Reloj Checador, Inicio y Panel General, en dos renglones alineados. Arriba, la gráfica
                      (pestañas y filtros afuera de la tarjeta, como «Informe de clientes») crece hasta el alto del periodo; abajo,
                      «Detalle del día» y el resumen empiezan a la misma altura. En pantallas angostas va todo en una columna. --}}
-                @php
-                    $headCount = $section === 'clock' ? (int) ($data['worked'] ?? 0) : $daysWithTime;
-                    $headLabel = $section === 'clock' ? ($headCount === 1 ? 'día con marcas' : 'días con marcas') : ($headCount === 1 ? 'día con tiempo' : 'días con tiempo');
-                @endphp
                 <section id="gc-{{ $section }}" aria-label="{{ $title }}" class="gc-own grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_440px]" x-data="{ tab: 'day', dayIso: null }" data-gc-pick wire:key="gc-section-{{ $section }}">
                     <div class="gc-own-chart flex min-w-0 flex-col xl:self-stretch">
                         <div class="dash-head">
@@ -246,11 +242,6 @@
                                 <h2 class="dash-h2">{{ $title }}</h2>
                                 <p class="dash-muted">Del {{ $fullDate($from) }} al {{ $fullDate($to) }}@if ($section === 'mc' && ! empty($data['employee'])) · {{ $data['employee'] }}@endif</p>
                             </div>
-                            @if ($ok)
-                                <div class="dash-meta">
-                                    <span class="dash-chip tabular-nums" data-testid="gc-own-count">{{ $headCount }} {{ $headLabel }}</span>
-                                </div>
-                            @endif
                         </div>
                         @include('livewire.time-control.admin.partials.general-chart-card', ['ownLayout' => true])
                     </div>

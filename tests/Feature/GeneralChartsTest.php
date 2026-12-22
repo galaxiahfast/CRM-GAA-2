@@ -107,10 +107,12 @@ class GeneralChartsTest extends TestCase
         $cron = $component->viewData('data');
 
         $this->assertSame(5400, $cron['total']);
-        // Los domingos sin tiempo no cuentan
-        $this->assertCount(13, $cron['day']['values']);
-        $this->assertNotContains('2026-12-06', $cron['day']['isoDates']);
-        $this->assertNotContains('2026-12-13', $cron['day']['isoDates']);
+        // Los domingos también aparecen en la gráfica, marcados como inhábiles
+        $this->assertCount(15, $cron['day']['values']);
+        $sunday = array_search('2026-12-13', $cron['day']['isoDates'], true);
+        $this->assertNotFalse($sunday);
+        $this->assertContains('2026-12-06', $cron['day']['isoDates']);
+        $this->assertSame('Domingo', $cron['day']['off'][$sunday]);
         $this->assertSame([3600, 1800], array_slice($cron['day']['values'], -2));
         // Sin pronóstico de los días siguientes
         $this->assertArrayNotHasKey('forecast', $cron['day']);
@@ -199,9 +201,11 @@ class GeneralChartsTest extends TestCase
 
         Livewire::actingAs($user)->test(GeneralCharts::class)
             ->assertSeeHtml('data-testid="gc-own-summary"')
-            // Como en Inicio y Panel General: un contador junto al título de la sección
-            ->assertSeeHtml('data-testid="gc-own-count"')
-            ->assertSee('2 días con tiempo')
+            // Sin contador de días junto al título de la sección
+            ->assertDontSeeHtml('data-testid="gc-own-count"')
+            ->assertDontSee('2 días con tiempo')
+            // Lo elegido en las listas va en negritas con el azul del encabezado
+            ->assertSeeHtml('is-marked-select')
             // La vista de la gráfica es una lista (no tres botones) que sigue el estado «tab»
             ->assertSeeHtml('id="gc-cron-view"')
             ->assertSeeHtml('x-model="tab"')
@@ -246,7 +250,12 @@ class GeneralChartsTest extends TestCase
         $this->assertContains($client, $data['clients']['keys']);
         $this->assertSame('Activity', $data['activities']['filter']);
         $component->assertSeeHtml('data-testid="gc-own-day"')
-            ->assertSee(['Detalle del día', 'Toca una barra o usa las flechas.', 'Frente al promedio'])
+            ->assertSee(['Detalle del día', 'Tiempo del día'])
+            ->assertDontSee('Frente al promedio')
+            // Sin flechas: el día se elige tocando su barra
+            ->assertSee('Toca una barra de la gráfica para ver su día.')
+            ->assertDontSeeHtml('aria-label="Día anterior"')
+            ->assertDontSeeHtml('gc-page-arrow')
             ->assertSeeHtml('data-gc-pick')
             ->assertSeeHtml('title="Abre el día con más tiempo"')
             ->assertSeeHtml('title="Muestra el tiempo por cliente"');

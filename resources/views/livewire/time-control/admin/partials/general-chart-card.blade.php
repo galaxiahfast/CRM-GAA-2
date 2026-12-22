@@ -11,7 +11,7 @@
             {{-- Becarios: la vista (Por día, Por cliente…) es una lista como los filtros, para no llenar la barra de botones.
                  Sigue el estado Alpine «tab», así que también cambia al tocar un recuadro del resumen o una semana. --}}
             <div class="gc-view">
-                <x-panel-select id="gc-{{ $section }}-view" label="Gráfica de {{ $title }}" selected="day" floating x-modelable="value" x-model="tab"
+                <x-panel-select id="gc-{{ $section }}-view" label="Gráfica de {{ $title }}" selected="day" floating marked x-modelable="value" x-model="tab"
                     :options="collect($tabs)->map(fn ($tabLabel, $tabKey) => ['value' => $tabKey, 'label' => $tabLabel])->values()->all()" />
             </div>
         @else
@@ -22,10 +22,11 @@
             </div>
         @endif
         @if ($section !== 'clock' && $data['state'] === 'ok')
+            {{-- «marked»: lo elegido en cada lista va en negritas con el azul del encabezado --}}
             <div x-show="tab === 'day'" class="gc-filters">
-                <x-panel-select id="gc-{{ $section }}-client" label="Cliente" property="{{ $section }}Client" searchable floating hover-scroll placeholder="Buscar cliente…"
+                <x-panel-select id="gc-{{ $section }}-client" label="Cliente" property="{{ $section }}Client" searchable floating hover-scroll marked placeholder="Buscar cliente…"
                     :options="array_merge([['value' => '', 'label' => 'Todos los clientes']], $data['clientOptions'])" />
-                <x-panel-select id="gc-{{ $section }}-activity" label="Actividad" property="{{ $section }}Activity" searchable floating hover-scroll placeholder="Buscar actividad…"
+                <x-panel-select id="gc-{{ $section }}-activity" label="Actividad" property="{{ $section }}Activity" searchable floating hover-scroll marked placeholder="Buscar actividad…"
                     :options="array_merge([['value' => '', 'label' => 'Todas las actividades']], $data['activityOptions'])" />
             </div>
         @endif
@@ -39,17 +40,6 @@
                 <div x-show="tab === '{{ $paneKey }}'" class="gc-pane" wire:key="gc-pane-{{ $section }}-{{ $paneKey }}">
                     <div wire:key="gc-{{ $section }}-{{ $paneKey }}-{{ md5(json_encode($data[$paneKey])) }}" wire:ignore x-data="generalChart(@js($data[$paneKey]))" class="gc-canvas-box">
                         <canvas x-ref="canvas" role="img" aria-label="Gráfica {{ $paneNames[$paneKey] }}"></canvas>
-                        @if ($paneKey === 'day')
-                            {{-- Periodos largos: solo se ven las semanas que caben (20px entre fecha y fecha) y se cambia con las flechas --}}
-                            <button type="button" x-show="paged && ! empty" x-cloak @click="prev()" :disabled="! canPrev" :style="{ top: arrowTop + 'px' }" aria-label="Semanas anteriores" title="Semanas anteriores" class="dash-chip gc-day-arrow gc-page-arrow is-prev focus:outline-none focus:ring-0" :class="place === 'bottom' && 'is-bottom'">
-                                <svg class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 18-6-6 6-6"/></svg>
-                            </button>
-                            {{-- Abajo (celular o ventana angosta): entre las dos flechas, las fechas que se ven --}}
-                            <span x-show="paged && ! empty && place === 'bottom'" x-cloak x-text="rangeText" :style="{ top: arrowTop + 'px' }" class="gc-page-range tabular-nums" aria-live="polite"></span>
-                            <button type="button" x-show="paged && ! empty" x-cloak @click="next()" :disabled="! canNext" :style="{ top: arrowTop + 'px' }" aria-label="Semanas siguientes" title="Semanas siguientes" class="dash-chip gc-day-arrow gc-page-arrow is-next focus:outline-none focus:ring-0" :class="place === 'bottom' && 'is-bottom'">
-                                <svg class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18 6-6-6-6"/></svg>
-                            </button>
-                        @endif
                         {{-- Sin datos en el periodo, o la gráfica no se pudo cargar: un aviso al centro, nunca la tarjeta en blanco --}}
                         <div x-show="empty || failed" class="gc-empty" role="status">
                             <div class="gc-empty-box">

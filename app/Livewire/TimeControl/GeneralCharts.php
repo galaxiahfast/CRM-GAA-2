@@ -433,8 +433,8 @@ class GeneralCharts extends Component
     }
 
     /**
-     * Los días del periodo (también los que no tienen tiempo) menos los domingos sin tiempo, que no cuentan. Los inhábiles
-     * llevan su nombre en «off».
+     * Todos los días del periodo, también los domingos y los que no tienen tiempo. Los inhábiles (y los domingos) llevan su
+     * nombre en «off»: sin tiempo no cuentan como días del periodo.
      */
     private function perDay($rows): array
     {
@@ -446,15 +446,14 @@ class GeneralCharts extends Component
         $off = [];
         for ($day = Carbon::parse($this->from); $day->lte(Carbon::parse($this->to)); $day->addDay()) {
             $seconds = (int) ($byDate[$day->toDateString()] ?? 0);
-            if ($day->isSunday() && $seconds === 0) {
-                continue;
-            }
             $labels[] = $day->format('d/m');
             $isoDates[] = $day->toDateString();
             $values[] = $seconds;
-            $off[] = $calendar->holiday($day);
+            $off[] = $calendar->holiday($day) ?? ($day->isSunday() ? 'Domingo' : null);
         }
         $total = array_sum($values);
+        // El promedio no cuenta los domingos ni los inhábiles sin tiempo
+        $counted = count(array_filter(array_keys($values), fn ($i) => $values[$i] > 0 || $off[$i] === null));
 
         return [
             'kind' => 'day',
@@ -464,7 +463,7 @@ class GeneralCharts extends Component
             'isoDates' => $isoDates,
             'values' => $values,
             'off' => $off,
-            'average' => count($values) > 0 ? (int) round($total / count($values)) : 0,
+            'average' => $counted > 0 ? (int) round($total / $counted) : 0,
             'total' => $total,
         ];
     }

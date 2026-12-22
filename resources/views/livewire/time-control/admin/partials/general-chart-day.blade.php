@@ -1,5 +1,5 @@
 {{-- «Detalle del día» de Gráficos Generales (becarios), debajo del periodo. Muestra el día elegido: al tocar una barra de
-     «Por día», una semana o un recuadro de resumen, o con las flechas. En Cronómetro y Manager Control lista el tiempo por
+     «Por día», una semana o un recuadro de resumen. En Cronómetro y Manager Control lista el tiempo por
      cliente y actividad; en Reloj Checador, la hora de cada chequeo. Al tocar un cliente o una actividad en su gráfica, filtra
      «Por día» por él. Necesita $section y $dayState, y los estados Alpine «tab» y «dayIso» de la sección. --}}
 <section aria-label="Detalle del día" data-testid="gc-own-day" class="min-w-0" wire:key="gc-day-{{ $section }}-{{ md5(json_encode($dayState)) }}" x-data="{
@@ -41,11 +41,6 @@
     digits(text) { return String(text).replace(/[0-9]/g, digit => '<span class=prod-dg>' + digit + '</span>'); },
     get shown() { return this.all ? this.rows : this.rows.slice(0, 4); },
     get seconds() { return this.values[this.index] || 0; },
-    get compare() {
-        if (! this.seconds || ! this.average) return '—';
-        const diff = this.seconds - this.average;
-        return (diff >= 0 ? '+' : '−') + this.hms(diff);
-    },
     get rows() {
         const day = this.details[this.dates[this.index]];
         if (this.clock) {
@@ -60,32 +55,20 @@
     <div class="dash-head">
         <div class="min-w-0">
             <h2 class="dash-h2">Detalle del día</h2>
-            <p class="dash-muted">Toca una barra o usa las flechas.</p>
-        </div>
-        <div class="dash-meta gc-day-nav">
-            <button type="button" @click="select(index - 1)" :disabled="index <= 0" aria-label="Día anterior" title="Día anterior" class="dash-chip gc-day-arrow focus:outline-none focus:ring-0">
-                <svg class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m15 18-6-6 6-6"/></svg>
-            </button>
-            <button type="button" @click="select(index + 1)" :disabled="index >= dates.length - 1" aria-label="Día siguiente" title="Día siguiente" class="dash-chip gc-day-arrow focus:outline-none focus:ring-0">
-                <svg class="h-[15px] w-[15px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 18 6-6-6-6"/></svg>
-            </button>
+            <p class="dash-muted">Toca una barra de la gráfica para ver su día.</p>
         </div>
     </div>
     <div class="dash-feed attn-own-stats gc-day-list" aria-live="polite">
-        <div class="attn-own-stat gc-day-date" style="--i: 0">
+        <div class="attn-own-stat gc-day-date gc-day-big" style="--i: 0">
             <span class="min-w-0" x-html="digits(labels[index])"></span>
             <span x-show="clock && review[index]" class="gc-day-flag">Por revisar</span>
         </div>
-        <div class="attn-own-stat" style="--i: 1">
+        <div class="attn-own-stat gc-day-big" style="--i: 1">
             <span>Tiempo del día</span>
             <span class="shrink-0" x-html="digits(hms(seconds))"></span>
         </div>
-        <div class="attn-own-stat" style="--i: 2">
-            <span>Frente al promedio</span>
-            <span class="shrink-0" x-html="digits(compare)"></span>
-        </div>
         <template x-for="(row, i) in shown" :key="index + '-' + i">
-            <div class="attn-own-stat" :style="'--i: ' + (i + 3)">
+            <div class="attn-own-stat" :style="'--i: ' + (i + 2)">
                 <span class="gc-day-label" :title="row.title">
                     <span class="truncate" x-text="row.label"></span>
                     <span x-show="row.client" class="gc-day-client truncate" x-text="row.client"></span>
@@ -93,11 +76,11 @@
                 <span class="shrink-0" x-html="digits(row.value)"></span>
             </div>
         </template>
-        <button type="button" x-show="rows.length > 4" @click="all = ! all" class="attn-own-stat gc-day-more focus:outline-none focus:ring-0" style="--i: 7">
+        <button type="button" x-show="rows.length > 4" @click="all = ! all" class="attn-own-stat gc-day-more focus:outline-none focus:ring-0" style="--i: 6">
             <span x-text="all ? 'Ver menos' : 'Ver ' + (rows.length - 4) + ' más'"></span>
             <svg class="h-[15px] w-[15px] shrink-0 transition-transform" :class="all ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
         </button>
-        <div x-show="! rows.length" class="attn-own-stat gc-day-none" style="--i: 3">
+        <div x-show="! rows.length" class="attn-own-stat gc-day-none" style="--i: 2">
             <span x-text="clock ? 'Sin marcas este día.' : 'Sin actividades este día.'"></span>
         </div>
     </div>
