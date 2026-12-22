@@ -99,7 +99,7 @@
                 <p class="dash-sub">{{ $root }} · Se revisa cada {{ $everyText }} · <a href="{{ route('section.guide', 'respaldos-sua') }}" title="Descargar la guía de Respaldos de SUA en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
             </div>
             <div class="dash-meta">
-                <span class="dash-chip sua-muted" title="Última vez que se leyó la carpeta compartida">Revisado a las {{ $digits(\Illuminate\Support\Carbon::parse($scannedAt)->timezone(config('app.timezone'))->format('H:i')) }}</span>
+                <span class="dash-chip sua-muted" title="Última vez que se leyó la carpeta compartida"><span>Revisado a las {{ $digits(\Illuminate\Support\Carbon::parse($scannedAt)->timezone(config('app.timezone'))->format('H:i')) }}</span></span>
                 <button type="button" wire:click="refresh" wire:loading.attr="disabled" wire:target="refresh" class="dash-chip focus:outline-none focus:ring-0">
                     <span wire:loading.remove wire:target="refresh">Actualizar</span>
                     <span wire:loading wire:target="refresh">Revisando…</span>
