@@ -34,11 +34,11 @@
         ['Peso total', $bytes($totalBytes)],
         ['Acceso correcto', $fullAccess.' de '.$all->count()],
     ];
-    // Filas del resumen de la etiqueta más corta a la más larga (en empate se conserva el orden de arriba)
+    // Filas del resumen en orden alfabético (sin distinguir acentos ni mayúsculas)
     $stats = collect($stats)
         ->map(fn (array $row): array => [$row[0], $digits($row[1])])
         ->push(['Carpeta compartida', new \Illuminate\Support\HtmlString('<span class="sua-state '.($connected ? 'is-full">Conectada' : 'is-none">Sin acceso').'</span>')])
-        ->sortBy(fn (array $row): int => mb_strlen($row[0]))
+        ->sortBy(fn (array $row): string => \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($row[0])))
         ->values()
         ->all();
 @endphp

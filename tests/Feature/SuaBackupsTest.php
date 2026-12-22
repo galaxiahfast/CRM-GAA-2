@@ -177,13 +177,13 @@ class SuaBackupsTest extends TestCase
         $this->assertSame('zip reciente', file_get_contents($response->baseResponse->getFile()->getPathname()));
     }
 
-    public function test_summary_rows_go_from_the_shortest_label_to_the_longest(): void
+    public function test_summary_rows_are_in_alphabetical_order(): void
     {
         $admin = $this->user('Administrador', 'admin-sua-resumen@datamid.test');
         $html = $this->actingAs($admin)->get(route('sua-backups.index'))->assertOk()->getContent();
         preg_match_all('/<div class="sua-stat"><span>([^<]+)<\/span>/u', $html, $matches);
 
-        $this->assertSame(['Al día', 'Equipos', 'Atrasados', 'Respaldos', 'Peso total', 'Sin respaldos', 'Acceso correcto', 'Carpeta compartida'], $matches[1]);
+        $this->assertSame(['Acceso correcto', 'Al día', 'Atrasados', 'Carpeta compartida', 'Equipos', 'Peso total', 'Respaldos', 'Sin respaldos'], $matches[1]);
     }
 
     public function test_downloads_never_leave_the_machine_folders(): void
