@@ -34,6 +34,13 @@
         ['Peso total', $bytes($totalBytes)],
         ['Acceso correcto', $fullAccess.' de '.$all->count()],
     ];
+    // Filas del resumen de la etiqueta más corta a la más larga (en empate se conserva el orden de arriba)
+    $stats = collect($stats)
+        ->map(fn (array $row): array => [$row[0], $digits($row[1])])
+        ->push(['Carpeta compartida', new \Illuminate\Support\HtmlString('<span class="sua-state '.($connected ? 'is-full">Conectada' : 'is-none">Sin acceso').'</span>')])
+        ->sortBy(fn (array $row): int => mb_strlen($row[0]))
+        ->values()
+        ->all();
 @endphp
 
 {{-- Documentos › Respaldos de SUA, con el diseño de Inicio, Reloj Checador y Gráficos Generales: título de 30px, tarjetas
@@ -246,9 +253,8 @@
                         </div>
                     </div>
                     <div class="dash-feed" data-testid="sua-summary">
-                        <div class="sua-stat"><span>Carpeta compartida</span><span class="sua-state {{ $connected ? 'is-full' : 'is-none' }}">{{ $connected ? 'Conectada' : 'Sin acceso' }}</span></div>
                         @foreach ($stats as [$label, $value])
-                            <div class="sua-stat"><span>{{ $label }}</span>{{ $digits($value) }}</div>
+                            <div class="sua-stat"><span>{{ $label }}</span>{{ $value }}</div>
                         @endforeach
                     </div>
                 </section>
