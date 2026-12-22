@@ -3,7 +3,8 @@
 return [
     // Carpeta compartida del servidor donde cada equipo deja sus respaldos de SUA: una subcarpeta por equipo (con el
     // nombre de la persona) y, dentro, sus respaldos. Debe ser una ruta de red (UNC) que el equipo donde corre el CRM
-    // pueda leer. La aplicación solo la lee: nunca crea, mueve, renombra ni elimina archivos.
+    // pueda leer y, para renombrar los respaldos (ver «watch»), cambiar de nombre. El CRM nunca borra, mueve a otra
+    // carpeta ni sustituye archivos.
     'root' => env('SUA_BACKUP_ROOT', '\\\\Win-8i52fe1nc9l\\SUA'),
     // Un equipo cuyo último respaldo tiene más de estos días se marca como «Atrasado».
     'stale_days' => (int) env('SUA_BACKUP_STALE_DAYS', 7),
@@ -14,6 +15,25 @@ return [
     'refresh_seconds' => (int) env('SUA_BACKUP_REFRESH_SECONDS', 120),
     // Al abrir la página se reutiliza la última lectura si tiene menos de estos segundos.
     'cache_seconds' => (int) env('SUA_BACKUP_CACHE_SECONDS', 120),
+    // Vigilancia de la carpeta (en el servidor, cada minuto con el programador de tareas de Laravel):
+    // - anota en el historial lo que aparece, se sustituye, se mueve o desaparece, y las carpetas sin acceso;
+    // - renombra cada RESPSUA.TBK con la fecha del respaldo y un folio («2026-12-22_F00015_RESPSUA.TBK»), en la misma
+    //   carpeta, para que el siguiente respaldo no lo sustituya.
+    // Por omisión solo está encendida en producción (APP_ENV=production): así una computadora de desarrollo que lea la
+    // misma carpeta compartida no renombra nada. Se puede forzar con SUA_BACKUP_WATCH_ENABLED=true o false.
+    'watch' => [
+        'enabled' => (bool) env('SUA_BACKUP_WATCH_ENABLED', env('APP_ENV', 'production') === 'production'),
+        // Con false solo se anota el historial, sin renombrar
+        'rename' => (bool) env('SUA_BACKUP_RENAME', true),
+        // Nombres que SUA usa siempre al respaldar (sin distinguir mayúsculas)
+        'file_names' => ['RESPSUA.TBK'],
+        // Un archivo modificado hace menos de estos segundos se sigue escribiendo: se revisa en la siguiente vuelta
+        'settle_seconds' => (int) env('SUA_BACKUP_SETTLE_SECONDS', 120),
+        // Antes de renombrar se espera esto y se comprueba que el tamaño y la fecha no hayan cambiado
+        'stable_wait_seconds' => (int) env('SUA_BACKUP_STABLE_WAIT_SECONDS', 2),
+        'max_depth' => (int) env('SUA_BACKUP_WATCH_MAX_DEPTH', 6),
+        'max_entries' => (int) env('SUA_BACKUP_WATCH_MAX_ENTRIES', 20000),
+    ],
     // Copia a memoria USB (en preparación): se detectan las USB conectadas al equipo donde corre el CRM.
     'usb' => [
         'enabled' => (bool) env('SUA_BACKUP_USB_ENABLED', true),

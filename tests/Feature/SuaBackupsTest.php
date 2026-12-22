@@ -162,7 +162,8 @@ class SuaBackupsTest extends TestCase
             ->assertSee('RESPALDO SUA 21-12-2026.zip')
             ->assertSee(['Copiar ruta', 'Carpeta: '.$this->root.DIRECTORY_SEPARATOR.'CARLOS JESUS CAMPOS YAH'])
             ->assertDontSee('desktop.ini')
-            ->assertDontSee('suelto.txt');
+            // El archivo suelto en la raíz no es de nadie: se avisa aparte, sin descarga
+            ->assertSee(['Hay un respaldo suelto en la raíz', 'suelto.txt']);
 
         $catalog = app(SuaBackupCatalog::class)->catalog();
         $martin = $catalog['machines'][2];
@@ -185,7 +186,7 @@ class SuaBackupsTest extends TestCase
         $html = $this->actingAs($admin)->get(route('sua-backups.index'))->assertOk()->getContent();
         preg_match_all('/<div class="sua-stat"><span>([^<]+)<\/span>/u', $html, $matches);
 
-        $this->assertSame(['Acceso correcto', 'Al día', 'Atrasados', 'Carpeta compartida', 'Equipos', 'Peso total', 'Respaldos', 'Sin respaldos'], $matches[1]);
+        $this->assertSame(['Acceso correcto', 'Al día', 'Atrasados', 'Carpeta compartida', 'Equipos', 'Peso total', 'Respaldos', 'Sin respaldos', 'Último folio'], $matches[1]);
     }
 
     public function test_downloads_never_leave_the_machine_folders(): void

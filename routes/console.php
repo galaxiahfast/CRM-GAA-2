@@ -41,6 +41,16 @@ Schedule::call(fn () => app(ContpaqiBackupCatalog::class)->refreshToday())
     ->name('contpaqi-backups:refresh-today')
     ->withoutOverlapping();
 
+// Respaldos de SUA: cada minuto anota en el historial los cambios de la carpeta compartida y renombra cada RESPSUA.TBK
+// con su fecha y folio para que el siguiente respaldo no lo sustituya. Nunca borra archivos. Solo en el servidor
+// (config/sua-backups.php › watch.enabled, encendido con APP_ENV=production).
+if (config('sua-backups.watch.enabled')) {
+    Schedule::command('sua-backups:watch')
+        ->everyMinute()
+        ->name('sua-backups:watch')
+        ->withoutOverlapping(15);
+}
+
 // 2. REVISIÓN DE 30 DÍAS (Una vez al día)
 // Recupera marcas faltantes sin borrar ni sobrescribir correcciones locales.
 Schedule::command('biometric:sync --maintenance')

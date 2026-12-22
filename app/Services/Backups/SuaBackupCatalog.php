@@ -14,7 +14,8 @@ use Throwable;
  * Catálogo de solo lectura de los respaldos de SUA (config/sua-backups.php). Cada subcarpeta de la raíz es un equipo (con el
  * nombre de la persona) y cada archivo dentro de ella, en cualquier subcarpeta, es un respaldo. La fecha del respaldo sale
  * de su nombre o del de su carpeta («21-12-2026», «2026-12-21», «20261221»…) y, si no la trae, de su fecha de modificación.
- * Nunca escribe en la carpeta: solo la recorre y entrega archivos para descargar.
+ * Nunca escribe en la carpeta: solo la recorre y entrega archivos para descargar (el renombrado con folio y el historial
+ * los hace SuaBackupMonitor). Los archivos sueltos en la raíz, fuera de cualquier usuario, se listan aparte en «loose».
  */
 class SuaBackupCatalog
 {
@@ -38,12 +39,58 @@ class SuaBackupCatalog
      */
     public function catalog(bool $fresh = false): array
     {
-        $key = 'sua-backups:catalog:'.hash('sha256', $this->normalize($this->root()));
+        $key = $this->cacheKey();
         if ($fresh) {
             Cache::forget($key);
         }
 
         return Cache::remember($key, max(0, (int) config('sua-backups.cache_seconds', 120)), fn (): array => $this->scan());
+    }
+
+    /** Olvida la última lectura (después de renombrar, la página debe ver los nombres nuevos). */
+    public function forget(): void
+    {
+        Cache::forget($this->cacheKey());
+    }
+
+    private function cacheKey(): string
+    {
+        return 'sua-backups:catalog:'.hash('sha256', $this->normalize($this->root()));
+    }
+
+    /** Nombre con el que se descarga: el renombrado «2026-12-22_F00015_RESPSUA.TBK» vuelve a «RESPSUA.TBK», como lo espera SUA para restaurar. */
+    public function downloadName(string $fileName): string
+    {
+        return preg_match('/^\d{4}-\d{2}-\d{2}_F\d{3,}_(.+)$/i', $fileName, $match) ? $match[1] : $fileName;
+    }
+
+    /** Folio de un nombre renombrado por el CRM («…_F00015_…» → 15), o null. */
+    public function folioFrom(string $fileName): ?int
+    {
+        return preg_match('/(?:^|_)F(\d{3,})_/i', $fileName, $match) ? (int) $match[1] : null;
+    }
+
+    /** Empresa de la subcarpeta: la primera carpeta que no es un mes o un año («ALUNA/11.-NOVIEMBRE» → «ALUNA»). */
+    public function companyFrom(string $folder): ?string
+    {
+        foreach (array_filter(explode('/', $folder), fn (string $part): bool => trim($part) !== '') as $part) {
+            if (! $this->isPeriod($part)) {
+                return trim($part);
+            }
+        }
+
+        return null;
+    }
+
+    private function isPeriod(string $part): bool
+    {
+        $text = Str::lower(Str::ascii(trim($part)));
+        $months = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre';
+
+        return preg_match('/^\d{1,2}\s*[.\-_ )]*\s*('.$months.')?$/', $text) === 1
+            || preg_match('/^(\d{1,2}\s*[.\-_ )]*\s*)?('.$months.')(\s*[-_ ]?\s*\d{2,4})?$/', $text) === 1
+            || preg_match('/^(20\d{2})$/', $text) === 1
+            || $this->dateFrom($text) !== null;
     }
 
     /** Ruta real del archivo de un token de descarga, o RuntimeException si no existe o queda fuera de la raíz. */
@@ -80,7 +127,7 @@ class SuaBackupCatalog
     private function scan(): array
     {
         $root = $this->root();
-        $result = ['connected' => false, 'root' => $root, 'scanned_at' => now()->toIso8601String(), 'machines' => []];
+        $result = ['connected' => false, 'root' => $root, 'scanned_at' => now()->toIso8601String(), 'machines' => [], 'loose' => []];
         if (! is_dir($root) || ! is_readable($root)) {
             return $result;
         }
@@ -96,7 +143,17 @@ class SuaBackupCatalog
 
         foreach ($folders as $folder) {
             /** @var SplFileInfo $folder */
-            if (! $folder->isDir() || $this->hidden($folder->getFilename())) {
+            if ($this->hidden($folder->getFilename())) {
+                continue;
+            }
+            // Un respaldo suelto en la raíz no es de nadie: se avisa aparte (no se puede descargar desde aquí)
+            if ($folder->isFile()) {
+                $result['loose'][] = ['name' => $folder->getFilename(), 'bytes' => (int) $folder->getSize(), 'folio' => $this->folioFrom($folder->getFilename()),
+                    'modified_at' => Carbon::createFromTimestamp($folder->getMTime())->timezone(config('app.timezone'))->format('Y-m-d H:i')];
+
+                continue;
+            }
+            if (! $folder->isDir()) {
                 continue;
             }
             $result['machines'][] = $this->machine($folder);
@@ -184,6 +241,8 @@ class SuaBackupCatalog
         return [
             'name' => $file->getFilename(),
             'folder' => $folder,
+            'company' => $folder !== '' ? $this->companyFrom($folder) : null,
+            'folio' => $this->folioFrom($file->getFilename()),
             'extension' => Str::lower($file->getExtension()),
             'bytes' => (int) $file->getSize(),
             'date' => $date ?? $modified->toDateString(),
