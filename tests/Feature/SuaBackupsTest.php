@@ -6,6 +6,7 @@ use App\Livewire\Backups\SuaBackups;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Backups\SuaBackupCatalog;
+use App\Services\Backups\SuaUsbDrives;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -37,6 +38,15 @@ class SuaBackupsTest extends TestCase
         // Un equipo sin respaldos y un archivo suelto en la raíz (no es un equipo)
         File::ensureDirectoryExists($this->root.'/EQUIPO NUEVO');
         $this->file('suelto.txt', 'no es un equipo', '2026-12-20 10:00');
+
+        // Nunca consulta las unidades reales: una USB «KINGSTON» de 16 GB con 10 GB libres
+        $this->app->instance(SuaUsbDrives::class, new class extends SuaUsbDrives
+        {
+            public function detect(bool $fresh = false): array
+            {
+                return $this->parse('{"root":"E:\\\\","label":"KINGSTON","total":17179869184,"free":10737418240}');
+            }
+        });
     }
 
     protected function tearDown(): void
@@ -90,6 +100,39 @@ class SuaBackupsTest extends TestCase
         $this->assertSame('2026-12-01', $martin['last_date']);
         $this->assertSame('modified', $martin['backups'][0]['date_source']);
         $this->assertSame('stale', $martin['status']);
+
+        // Se pudo leer todo, y cada usuario trae su peso total
+        $this->assertSame(['full', 'full', 'full'], array_column($catalog['machines'], 'access'));
+        $this->assertSame(strlen('zip reciente') + strlen('mdb'), $carlos['bytes']);
+        $this->assertSame('RESPALDO SUA 21-12-2026.zip', $carlos['last_name']);
+    }
+
+    public function test_it_reports_folders_that_could_not_be_opened(): void
+    {
+        $catalog = new class extends SuaBackupCatalog
+        {
+            protected function entries(string $path): ?array
+            {
+                $path = str_replace('\\', '/', $path);
+
+                return str_ends_with($path, '/2026-12-15') || str_ends_with($path, '/MARTIN GEOVANY POLANCO PINEDA') ? null : parent::entries($path);
+            }
+        };
+
+        [$carlos, , $martin] = $catalog->catalog(true)['machines'];
+        $this->assertSame('partial', $carlos['access']);
+        $this->assertSame(['CARLOS JESUS CAMPOS YAH/2026-12-15'], $carlos['denied']);
+        $this->assertSame(1, $carlos['count']);
+        $this->assertSame('none', $martin['access']);
+        $this->assertFalse($martin['readable']);
+    }
+
+    public function test_usb_drives_are_parsed_without_the_system_drive(): void
+    {
+        $drives = (new SuaUsbDrives)->parse('[{"root":"C:\\\\","label":"","total":1,"free":1},{"root":"F:\\\\","label":" USB ","total":"200","free":"50"},{"root":"\\\\\\\\red\\\\x","label":"","total":1,"free":1}]');
+
+        $this->assertSame([['root' => 'F:\\', 'label' => 'USB', 'total' => 200, 'free' => 50]], $drives);
+        $this->assertSame([], (new SuaUsbDrives)->parse('no es json'));
     }
 
     public function test_dates_are_read_from_common_backup_names(): void
@@ -111,7 +154,10 @@ class SuaBackupsTest extends TestCase
         $this->actingAs($admin)->get(route('sua-backups.index'))
             ->assertOk()
             ->assertSee('Respaldos de SUA')
+            ->assertSee(['Usuarios', 'Último respaldo', 'Peso', 'Acceso', 'Correcto', 'Se revisa cada 2 minutos', 'Descargar guía PDF'])
             ->assertSee(['CARLOS JESUS CAMPOS YAH', 'MARTIN GEOVANY POLANCO PINEDA', 'Al día', 'Atrasado', 'Sin respaldos'])
+            ->assertSee('wire:poll.120s="poll"', false)
+            ->assertSee(['Copiar a USB', 'En preparación', 'Buscando memorias USB'])
             ->assertSee('RESPALDO SUA 21-12-2026.zip')
             ->assertDontSee('desktop.ini')
             ->assertDontSee('suelto.txt');
@@ -121,7 +167,10 @@ class SuaBackupsTest extends TestCase
         Livewire::actingAs($admin)->test(SuaBackups::class)
             ->call('selectMachine', $martin['key'])
             ->assertSet('machine', $martin['key'])
-            ->assertSee('respaldo.sua');
+            ->assertSee('respaldo.sua')
+            ->call('poll')
+            ->call('loadUsb')
+            ->assertSee(['E:\\ · KINGSTON', 'Caben todos', 'Libre']);
 
         $response = $this->get(route('sua-backups.download', $catalog['machines'][0]['backups'][0]['token']));
         $response->assertOk();
@@ -147,6 +196,17 @@ class SuaBackupsTest extends TestCase
 
         $this->actingAs($intern)->get(route('sua-backups.index'))->assertForbidden();
         $this->actingAs($intern)->get(route('sua-backups.download', $token))->assertForbidden();
+        $this->actingAs($intern)->get(route('section.guide', 'respaldos-sua'))->assertForbidden();
+    }
+
+    public function test_the_guide_pdf_downloads(): void
+    {
+        $admin = $this->user('Administrador', 'admin-sua-guia@datamid.test');
+
+        $response = $this->actingAs($admin)->get(route('section.guide', 'respaldos-sua'));
+        $response->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertStringContainsString('respaldos-de-sua', (string) $response->headers->get('Content-Disposition'));
     }
 
     public function test_it_explains_when_the_folder_is_missing(): void
@@ -156,6 +216,6 @@ class SuaBackupsTest extends TestCase
 
         $this->actingAs($admin)->get(route('sua-backups.index'))
             ->assertOk()
-            ->assertSee('No se encontró la carpeta de SUA');
+            ->assertSee(['No se pudo acceder a la carpeta de SUA', 'Sin acceso']);
     }
 }

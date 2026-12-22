@@ -5,96 +5,118 @@
         $power = min((int) floor(log($value, 1024)), count($units) - 1);
         return number_format($value / (1024 ** $power), $power === 0 ? 0 : 1).' '.$units[$power];
     };
-    // Cada cifra ocupa el mismo ancho (la letra Poppins no es tabular)
-    $digits = fn (string $text) => new \Illuminate\Support\HtmlString(preg_replace('/\d/', '<span class="sua-dg">$0</span>', e($text)));
+    // Cada cifra ocupa el mismo ancho (la letra Poppins no es tabular). Todo va dentro de un solo <span>: así, dentro de
+    // una etiqueta flexible (con espacio entre sus elementos), las cifras no se separan entre sí.
+    $digits = fn (string $text) => new \Illuminate\Support\HtmlString('<span class="sua-num">'.preg_replace('/\d/', '<span class="sua-dg">$0</span>', e($text)).'</span>');
     $longDate = fn (?string $date): string => $date ? \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Carbon::parse($date)->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY')) : 'Sin respaldos';
     $shortDate = fn (?string $date): string => $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y') : '—';
+    $dateTime = fn (string $value): string => \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i');
     $ago = function (?int $days): string {
         if ($days === null) return 'Sin respaldos';
         if ($days <= 0) return 'Hoy';
         if ($days === 1) return 'Ayer';
         return 'Hace '.$days.' días';
     };
+    $plural = fn (int $count, string $one, string $many): string => $count.' '.($count === 1 ? $one : $many);
     $statusText = ['ok' => 'Al día', 'stale' => 'Atrasado', 'empty' => 'Sin respaldos'];
+    $accessText = ['full' => 'Correcto', 'partial' => 'Incompleto', 'none' => 'Sin acceso'];
     $initials = fn (string $name): string => collect(preg_split('/\s+/', trim($name)))->filter()->take(2)->map(fn ($word) => mb_substr($word, 0, 1))->implode('');
     $all = collect($machines);
+    $totalBytes = (int) $all->sum('bytes');
+    $fullAccess = $all->where('access', 'full')->count();
+    $everyText = $readEvery % 60 === 0 ? $plural(intdiv($readEvery, 60), 'minuto', 'minutos') : $readEvery.' segundos';
     $stats = [
         ['Equipos', (string) $all->count()],
         ['Al día', (string) $all->where('status', 'ok')->count()],
         ['Atrasados', (string) $all->where('status', 'stale')->count()],
         ['Sin respaldos', (string) $all->where('status', 'empty')->count()],
         ['Respaldos', (string) $all->sum('count')],
-        ['Espacio total', $bytes((int) $all->sum('bytes'))],
+        ['Peso total', $bytes($totalBytes)],
+        ['Acceso correcto', $fullAccess.' de '.$all->count()],
     ];
 @endphp
 
 {{-- Documentos › Respaldos de SUA, con el diseño de Inicio, Reloj Checador y Gráficos Generales: título de 30px, tarjetas
-     con esquinas de 18px y 20px exactos. Arriba los equipos (una carpeta por persona) y abajo los respaldos del elegido. --}}
-<div data-panel data-attendance-admin data-sua-backups class="relative isolate min-h-[calc(var(--app-dvh)-123px)] w-full min-w-0 text-[15px]">
+     con esquinas de 18px y 20px exactos. Arriba los usuarios (una carpeta por persona) con su último respaldo, peso y
+     acceso; abajo los respaldos del elegido; a la derecha el resumen y la copia a USB (en preparación). --}}
+<div data-panel data-attendance-admin data-sua-backups class="relative isolate min-h-[calc(var(--app-dvh)-123px)] w-full min-w-0 text-[15px]"
+    wire:poll.{{ $readEvery }}s="poll">
     <x-panel-styles />
     @include('livewire.time-control.admin.partials.dash-styles')
 
     <style>
+        [data-sua-backups] .sua-num { white-space: nowrap; }
         [data-sua-backups] .sua-dg { display: inline-block; width: 0.64em; text-align: center; }
-        [data-sua-backups] .sua-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-        @media (max-width: 1279px) { [data-sua-backups] .sua-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-        @media (max-width: 767px) { [data-sua-backups] .sua-grid { grid-template-columns: minmax(0, 1fr); } }
-        [data-sua-backups] .sua-avatar { display: grid; height: 50px; width: 50px; flex: none; place-items: center; border-radius: 9999px; background: var(--panel-text); color: var(--panel-surface); font-weight: 600; }
-        [data-sua-backups] .sua-card-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 20px; }
-        [data-sua-backups] .sua-card-text > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 15px; }
-        [data-sua-backups] .sua-name { font-weight: 600; }
-        [data-sua-backups] :is(.sua-sub, .sua-folder, .sua-muted) { color: var(--dash-muted); }
-        /* Estado: verde al día, rojo atrasado y gris sin respaldos */
+        [data-sua-backups] .sua-avatar { display: grid; height: 40px; width: 40px; flex: none; place-items: center; border-radius: 9999px; background: var(--panel-text); color: var(--panel-surface); font-size: 13px !important; font-weight: 600; }
+        [data-sua-backups] :is(.sua-muted, .sua-folder) { color: var(--dash-muted); }
+        /* Estado y acceso: verde correcto, rojo atrasado o sin acceso, ámbar incompleto y gris sin respaldos */
         [data-sua-backups] .sua-state { display: inline-flex; flex: none; align-items: center; gap: 10px; white-space: nowrap; }
-        [data-sua-backups] .sua-state::before { content: ''; height: 10px; width: 10px; border-radius: 9999px; background: currentColor; }
-        [data-sua-backups] .sua-state.is-ok { color: var(--dash-green); }
-        [data-sua-backups] .sua-state.is-stale { color: #dc2626; }
+        [data-sua-backups] .sua-state::before { content: ''; height: 10px; width: 10px; flex: none; border-radius: 9999px; background: currentColor; }
+        [data-sua-backups] .sua-state:is(.is-ok, .is-full) { color: var(--dash-green); }
+        [data-sua-backups] .sua-state:is(.is-stale, .is-none) { color: #dc2626; }
+        [data-sua-backups] .sua-state.is-partial { color: #b45309; }
         [data-sua-backups] .sua-state.is-empty { color: var(--dash-muted); }
-        html.module-dark-theme [data-sua-backups] .sua-state.is-stale { color: #f87171; }
-        /* Tabla de respaldos: 20px en cada celda; en pantallas angostas se desplaza a los lados, nunca se corta */
-        [data-sua-backups] .sua-table { width: 100%; min-width: 720px; table-layout: fixed; border-collapse: separate; border-spacing: 0; line-height: 15px; }
+        html.module-dark-theme [data-sua-backups] .sua-state:is(.is-stale, .is-none) { color: #f87171; }
+        html.module-dark-theme [data-sua-backups] .sua-state.is-partial { color: #fbbf24; }
+        /* Tablas: 20px en cada celda; en pantallas angostas se desplazan a los lados, nunca se cortan */
+        [data-sua-backups] .sua-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; line-height: 15px; }
         [data-sua-backups] .sua-table :is(th, td) { padding: 20px; text-align: left; vertical-align: middle; }
-        [data-sua-backups] .sua-table th { font-weight: 400; color: var(--dash-muted); }
+        [data-sua-backups] .sua-table th { font-weight: 400; color: var(--dash-muted); white-space: nowrap; }
         [data-sua-backups] .sua-table tbody td { border-top: 1px solid var(--panel-border); }
+        [data-sua-backups] .sua-table tbody tr { transition: background-color 150ms ease; }
         [data-sua-backups] .sua-table tbody tr:hover { background: var(--panel-hover); }
-        [data-sua-backups] .sua-file { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
-        [data-sua-backups] .sua-file > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        [data-sua-backups] .sua-users { min-width: 900px; }
+        [data-sua-backups] .sua-users tbody tr { cursor: pointer; }
+        [data-sua-backups] .sua-users tbody tr:focus { outline: none; }
+        [data-sua-backups] .sua-users tbody tr:focus-visible { background: var(--panel-hover); }
+        [data-sua-backups] .sua-users tbody tr.is-on, [data-sua-backups] .sua-users tbody tr.is-on:hover { background: #e4e4e7; }
+        html.module-dark-theme [data-sua-backups] .sua-users tbody tr.is-on { background: #27272a; }
+        [data-sua-backups] .sua-files { min-width: 820px; }
+        [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 15px; }
+        [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 15px; }
+        [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-avatar):not(.sua-state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        [data-sua-backups] .sua-strong { font-weight: 600; }
         [data-sua-backups] .sua-download { font-weight: 600; color: var(--dash-green); }
         [data-sua-backups] .sua-download:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
         [data-sua-backups] .sua-stat { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px; line-height: 15px; }
         [data-sua-backups] .sua-stat + .sua-stat { border-top: 1px solid var(--panel-border); }
         [data-sua-backups] .sua-message { display: flex; flex-direction: column; gap: 20px; line-height: calc(.7em + 20px); }
+        [data-sua-backups] .sua-usb-drive { display: flex; flex-direction: column; gap: 15px; padding: 20px; line-height: 15px; }
+        [data-sua-backups] .sua-usb-drive + .sua-usb-drive { border-top: 1px solid var(--panel-border); }
+        [data-sua-backups] .sua-meter { height: 6px; overflow: hidden; border-radius: 9999px; background: var(--panel-hover); }
+        [data-sua-backups] .sua-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--panel-text); }
+        [data-sua-backups] .sua-soon { display: inline-flex; align-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; padding: 6px 12px; font-size: 13px !important; line-height: 1; color: var(--dash-muted); white-space: nowrap; }
     </style>
 
     <div class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
         <section class="dash-hero">
             <div class="min-w-0">
                 <h1 class="dash-title">Respaldos de SUA</h1>
-                <p class="dash-sub">Los respaldos de cada equipo en {{ $root }}</p>
+                <p class="dash-sub">{{ $root }} · Se revisa cada {{ $everyText }} · <a href="{{ route('section.guide', 'respaldos-sua') }}" title="Descargar la guía de Respaldos de SUA en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
             </div>
             <div class="dash-meta">
-                <span class="dash-chip sua-muted">Leído a las {{ $digits(\Illuminate\Support\Carbon::parse($scannedAt)->timezone(config('app.timezone'))->format('H:i')) }}</span>
+                <span class="dash-chip sua-muted" title="Última vez que se leyó la carpeta compartida">Revisado a las {{ $digits(\Illuminate\Support\Carbon::parse($scannedAt)->timezone(config('app.timezone'))->format('H:i')) }}</span>
                 <button type="button" wire:click="refresh" wire:loading.attr="disabled" wire:target="refresh" class="dash-chip focus:outline-none focus:ring-0">
                     <span wire:loading.remove wire:target="refresh">Actualizar</span>
-                    <span wire:loading wire:target="refresh">Leyendo…</span>
+                    <span wire:loading wire:target="refresh">Revisando…</span>
                 </button>
             </div>
         </section>
 
-        @if (! $connected)
-            <section class="dash-card sua-message" role="status" data-testid="sua-offline">
-                <p class="dash-h2">No se encontró la carpeta de SUA</p>
-                <p class="sua-muted">El servidor no puede leer {{ $root }}. Revisa que la carpeta exista en el equipo donde corre el CRM y que tenga permiso de lectura.</p>
-            </section>
-        @elseif ($machines === [])
-            <section class="dash-card sua-message" role="status" data-testid="sua-empty">
-                <p class="dash-h2">Todavía no hay equipos</p>
-                <p class="sua-muted">Cada equipo debe tener su propia carpeta dentro de {{ $root }}, con el nombre de la persona.</p>
-            </section>
-        @else
-            <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_440px]">
-                <div class="flex min-w-0 flex-col gap-[50px]">
-                    <section aria-label="Equipos" class="min-w-0" x-data="{
+        <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_400px]">
+            <div class="flex min-w-0 flex-col gap-[50px]">
+                @if (! $connected)
+                    <section class="dash-card sua-message" role="status" data-testid="sua-offline">
+                        <p class="dash-h2">No se pudo acceder a la carpeta de SUA</p>
+                        <p class="sua-muted">El CRM no puede leer {{ $root }}. Revisa que el servidor esté encendido, que la carpeta siga compartida y que el equipo del CRM tenga permiso de lectura.</p>
+                    </section>
+                @elseif ($machines === [])
+                    <section class="dash-card sua-message" role="status" data-testid="sua-empty">
+                        <p class="dash-h2">Todavía no hay equipos</p>
+                        <p class="sua-muted">Cada equipo debe tener su propia carpeta dentro de {{ $root }}, con el nombre de la persona.</p>
+                    </section>
+                @else
+                    <section aria-label="Usuarios" class="min-w-0" x-data="{
                         q: '',
                         names: @js(array_column($machines, 'name')),
                         norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
@@ -102,31 +124,52 @@
                     }">
                         <div class="dash-head">
                             <div class="min-w-0">
-                                <h2 class="dash-h2">Equipos</h2>
-                                <p class="dash-muted">Cada carpeta es un equipo. Elige uno para ver sus respaldos.</p>
+                                <h2 class="dash-h2">Usuarios</h2>
+                                <p class="dash-muted">Cada carpeta es el equipo de una persona. Elige una fila para ver sus respaldos.</p>
                             </div>
                         </div>
                         <div class="flex flex-col gap-[20px]">
                             @if (count($machines) > 6)
                                 <label class="relative block">
-                                    <span class="sr-only">Buscar equipo</span>
+                                    <span class="sr-only">Buscar usuario</span>
                                     <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
-                                    <input type="search" x-model="q" autocomplete="off" placeholder="Buscar equipo..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                                    <input type="search" x-model="q" autocomplete="off" placeholder="Buscar usuario..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
                                 </label>
                             @endif
-                            <div class="sua-grid" data-testid="sua-machines">
-                                @foreach ($machines as $item)
-                                    <button type="button" wire:key="sua-machine-{{ $item['key'] }}" x-show="shows({{ $loop->index }})" wire:click="selectMachine('{{ $item['key'] }}')"
-                                        @if ($current && $current['key'] === $item['key']) aria-pressed="true" @else aria-pressed="false" @endif
-                                        title="{{ $item['name'] }}" class="attn-person-card {{ $current && $current['key'] === $item['key'] ? 'is-on' : '' }} focus:outline-none focus:ring-0">
-                                        <span class="sua-avatar" aria-hidden="true">{{ $initials($item['name']) }}</span>
-                                        <span class="sua-card-text">
-                                            <span class="sua-name">{{ $item['name'] }}</span>
-                                            <span class="sua-sub">{{ $digits($item['count'].' '.($item['count'] === 1 ? 'respaldo' : 'respaldos').' · '.$ago($item['age_days'])) }}</span>
-                                            <span class="sua-state is-{{ $item['status'] }}">{{ $statusText[$item['status']] }}</span>
-                                        </span>
-                                    </button>
-                                @endforeach
+                            <div class="dash-card min-w-0 !p-0">
+                                <div class="attendance-scrollbar overflow-x-auto">
+                                    <table class="sua-table sua-users" data-testid="sua-users">
+                                        <colgroup><col><col style="width: 21%;"><col style="width: 12%;"><col style="width: 12%;"><col style="width: 14%;"><col style="width: 14%;"></colgroup>
+                                        <thead>
+                                            <tr><th scope="col">Usuario</th><th scope="col">Último respaldo</th><th scope="col">Respaldos</th><th scope="col">Peso</th><th scope="col">Acceso</th><th scope="col">Estado</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($machines as $item)
+                                                @php $on = $current && $current['key'] === $item['key']; @endphp
+                                                <tr wire:key="sua-user-{{ $item['key'] }}" x-show="shows({{ $loop->index }})" tabindex="0" role="button" aria-pressed="{{ $on ? 'true' : 'false' }}"
+                                                    wire:click="selectMachine('{{ $item['key'] }}')" @keydown.enter.prevent="$wire.selectMachine('{{ $item['key'] }}')" @keydown.space.prevent="$wire.selectMachine('{{ $item['key'] }}')"
+                                                    class="{{ $on ? 'is-on' : '' }}">
+                                                    <td>
+                                                        <span class="sua-person" title="{{ $item['name'] }}">
+                                                            <span class="sua-avatar" aria-hidden="true">{{ $initials($item['name']) }}</span>
+                                                            <span class="sua-strong">{{ $item['name'] }}</span>
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <span class="sua-stack">
+                                                            <span>{{ $digits($shortDate($item['last_date'])) }}</span>
+                                                            <span class="sua-muted">{{ $digits($ago($item['age_days'])) }}</span>
+                                                        </span>
+                                                    </td>
+                                                    <td>{{ $digits((string) $item['count']) }}</td>
+                                                    <td>{{ $digits($bytes($item['bytes'])) }}</td>
+                                                    <td><span class="sua-state is-{{ $item['access'] }}" @if ($item['denied'] !== []) title="Sin acceso: {{ implode(', ', $item['denied']) }}" @endif>{{ $accessText[$item['access']] }}</span></td>
+                                                    <td><span class="sua-state is-{{ $item['status'] }}">{{ $statusText[$item['status']] }}</span></td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
                     </section>
@@ -139,51 +182,59 @@
                                     <p class="dash-muted">Último respaldo: {{ $digits($longDate($current['last_date'])) }}</p>
                                 </div>
                                 <div class="dash-meta">
-                                    <span class="dash-chip">{{ $digits($current['count'].' '.($current['count'] === 1 ? 'respaldo' : 'respaldos')) }}</span>
+                                    <span class="dash-chip">{{ $digits($plural($current['count'], 'respaldo', 'respaldos')) }}</span>
                                     <span class="dash-chip">{{ $digits($bytes($current['bytes'])) }}</span>
                                 </div>
                             </div>
-                            @if (! $current['readable'])
-                                <p class="dash-card sua-muted" role="status">No se pudo leer toda la carpeta de este equipo; revisa sus permisos.</p>
-                            @elseif ($current['backups'] === [])
-                                <p class="dash-card sua-muted" role="status">Esta carpeta todavía no tiene respaldos.</p>
-                            @else
-                                <div class="dash-card min-w-0 !p-0">
-                                    <div class="attendance-scrollbar overflow-x-auto">
-                                        <table class="sua-table">
-                                            <colgroup><col style="width: 22%;"><col><col style="width: 16%;"><col style="width: 16%;"></colgroup>
-                                            <thead>
-                                                <tr><th scope="col">Fecha</th><th scope="col">Archivo</th><th scope="col">Tamaño</th><th scope="col"><span class="sr-only">Descargar</span></th></tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach ($current['backups'] as $backup)
-                                                    <tr wire:key="sua-file-{{ $backup['token'] }}">
-                                                        <td title="{{ $backup['date_source'] === 'name' ? 'Fecha del nombre del respaldo' : 'Fecha de modificación del archivo' }}">{{ $digits($shortDate($backup['date'])) }}</td>
-                                                        <td>
-                                                            <span class="sua-file">
-                                                                <span title="{{ $backup['name'] }}">{{ $backup['name'] }}</span>
-                                                                @if ($backup['folder'] !== '')
-                                                                    <span class="sua-folder" title="{{ $backup['folder'] }}">{{ $backup['folder'] }}</span>
-                                                                @endif
-                                                            </span>
-                                                        </td>
-                                                        <td>{{ $digits($bytes($backup['bytes'])) }}</td>
-                                                        <td><a href="{{ route('sua-backups.download', $backup['token']) }}" class="sua-download focus:outline-none focus:ring-0" title="Descargar {{ $backup['name'] }}">Descargar</a></td>
-                                                    </tr>
-                                                @endforeach
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                                @if ($current['truncated'])
-                                    <p class="dash-muted">Se muestran los primeros {{ count($current['backups']) }} archivos de esta carpeta.</p>
+                            <div class="flex flex-col gap-[20px]">
+                                @if ($current['access'] === 'none')
+                                    <p class="dash-card sua-muted" role="status">No se pudo abrir la carpeta de este usuario: revisa sus permisos en el servidor.</p>
+                                @elseif ($current['access'] === 'partial')
+                                    <p class="dash-card sua-muted" role="status">No se pudieron abrir {{ $plural(count($current['denied']), 'carpeta', 'carpetas') }}: {{ implode(', ', $current['denied']) }}. Lo demás sí se leyó.</p>
                                 @endif
-                            @endif
+                                @if ($current['access'] !== 'none' && $current['backups'] === [])
+                                    <p class="dash-card sua-muted" role="status">Esta carpeta todavía no tiene respaldos.</p>
+                                @elseif ($current['backups'] !== [])
+                                    <div class="dash-card min-w-0 !p-0">
+                                        <div class="attendance-scrollbar overflow-x-auto">
+                                            <table class="sua-table sua-files">
+                                                <colgroup><col style="width: 15%;"><col><col style="width: 14%;"><col style="width: 20%;"><col style="width: 15%;"></colgroup>
+                                                <thead>
+                                                    <tr><th scope="col">Fecha</th><th scope="col">Archivo</th><th scope="col">Peso</th><th scope="col">Modificado</th><th scope="col"><span class="sr-only">Descargar</span></th></tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach ($current['backups'] as $backup)
+                                                        <tr wire:key="sua-file-{{ $backup['token'] }}">
+                                                            <td title="{{ $backup['date_source'] === 'name' ? 'Fecha del nombre del respaldo' : 'Fecha de modificación del archivo' }}">{{ $digits($shortDate($backup['date'])) }}</td>
+                                                            <td>
+                                                                <span class="sua-stack">
+                                                                    <span title="{{ $backup['name'] }}">{{ $backup['name'] }}</span>
+                                                                    @if ($backup['folder'] !== '')
+                                                                        <span class="sua-folder" title="{{ $backup['folder'] }}">{{ $backup['folder'] }}</span>
+                                                                    @endif
+                                                                </span>
+                                                            </td>
+                                                            <td>{{ $digits($bytes($backup['bytes'])) }}</td>
+                                                            <td>{{ $digits($dateTime($backup['modified_at'])) }}</td>
+                                                            <td><a href="{{ route('sua-backups.download', $backup['token']) }}" class="sua-download focus:outline-none focus:ring-0" title="Descargar {{ $backup['name'] }}">Descargar</a></td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                    @if ($current['truncated'])
+                                        <p class="dash-muted">Se muestran los primeros {{ count($current['backups']) }} archivos de esta carpeta.</p>
+                                    @endif
+                                @endif
+                            </div>
                         </section>
                     @endif
-                </div>
+                @endif
+            </div>
 
-                <aside class="min-w-0" aria-label="Resumen">
+            <aside class="flex min-w-0 flex-col gap-[50px]" aria-label="Resumen y copia a USB">
+                <section class="min-w-0">
                     <div class="dash-head">
                         <div class="min-w-0">
                             <h2 class="dash-h2">Resumen</h2>
@@ -191,12 +242,49 @@
                         </div>
                     </div>
                     <div class="dash-feed" data-testid="sua-summary">
+                        <div class="sua-stat"><span>Carpeta compartida</span><span class="sua-state {{ $connected ? 'is-full' : 'is-none' }}">{{ $connected ? 'Conectada' : 'Sin acceso' }}</span></div>
                         @foreach ($stats as [$label, $value])
-                            <div class="sua-stat"><span>{{ $label }}</span><span>{{ $digits($value) }}</span></div>
+                            <div class="sua-stat"><span>{{ $label }}</span>{{ $digits($value) }}</div>
                         @endforeach
                     </div>
-                </aside>
-            </div>
-        @endif
+                </section>
+
+                @if ($usbEnabled)
+                    <section class="min-w-0" data-testid="sua-usb" wire:init="loadUsb">
+                        <div class="dash-head">
+                            <div class="min-w-0">
+                                <h2 class="dash-h2">Copiar a USB</h2>
+                                <p class="dash-muted">Memorias conectadas al equipo del CRM.</p>
+                            </div>
+                            <span class="sua-soon">En preparación</span>
+                        </div>
+                        <div class="dash-feed">
+                            @if ($usbDrives === null)
+                                <p class="sua-usb-drive sua-muted" role="status">Buscando memorias USB…</p>
+                            @elseif ($usbDrives === [])
+                                <p class="sua-usb-drive sua-muted" role="status">No hay ninguna memoria USB conectada. Conéctala y presiona Actualizar.</p>
+                            @else
+                                @foreach ($usbDrives as $drive)
+                                    @php
+                                        $used = $drive['total'] > 0 ? (int) round(($drive['total'] - $drive['free']) * 100 / $drive['total']) : 0;
+                                        $fits = $drive['free'] >= $totalBytes;
+                                    @endphp
+                                    <div class="sua-usb-drive" wire:key="sua-usb-{{ $drive['root'] }}">
+                                        <span class="flex items-center justify-between gap-[20px]">
+                                            <span class="sua-strong">{{ $drive['root'] }} {{ $drive['label'] !== '' ? '· '.$drive['label'] : '' }}</span>
+                                            <span class="sua-state {{ $fits ? 'is-full' : 'is-none' }}">{{ $fits ? 'Caben todos' : 'No caben todos' }}</span>
+                                        </span>
+                                        <span class="sua-meter" aria-hidden="true"><span style="width: {{ $used }}%;"></span></span>
+                                        <span class="sua-muted">Libre {{ $digits($bytes($drive['free'])) }} de {{ $digits($bytes($drive['total'])) }}</span>
+                                    </div>
+                                @endforeach
+                            @endif
+                        </div>
+                        <p class="dash-muted">Se copiarán en la carpeta {{ $usbFolder }} de la USB, una por usuario ({{ $digits($bytes($totalBytes)) }} en total).</p>
+                        <button type="button" disabled class="dash-primary mt-[20px]" title="La copia a USB se activará en la siguiente etapa">Copiar a USB</button>
+                    </section>
+                @endif
+            </aside>
+        </div>
     </div>
 </div>

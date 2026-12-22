@@ -167,4 +167,18 @@ return [
             ['question' => '5. ¿Qué es el total del periodo?', 'answer' => 'Es la suma del tiempo neto de todas las jornadas del periodo elegido y aparece a la derecha del encabezado.', 'steps' => ['Cambia el periodo y presiona Consultar periodo para ver cómo cambia el total.']],
         ],
     ],
+    'respaldos_sua' => [
+        'label' => 'Respaldos de SUA',
+        'menu' => 'Documentos › Respaldos de SUA',
+        'summary' => 'Muestra los respaldos de SUA que cada equipo guarda en la carpeta compartida del servidor (\\\\Win-8i52fe1nc9l\\SUA). Cada carpeta es el equipo de una persona. La página revisa la carpeta cada 2 minutos mientras está abierta; solo la lee, nunca cambia ni borra archivos.',
+        'items' => [
+            ['question' => '1. ¿Qué veo en Usuarios?', 'answer' => 'Una fila por cada carpeta de la carpeta compartida: el usuario, la fecha de su último respaldo, cuántos respaldos tiene, cuánto pesan, si se pudo leer su carpeta y su estado.', 'steps' => ['Al día: el último respaldo tiene 7 días o menos.', 'Atrasado: el último respaldo tiene más de 7 días.', 'Sin respaldos: la carpeta está vacía.']],
+            ['question' => '2. ¿Qué significa la columna Acceso?', 'answer' => 'Indica si el CRM pudo leer toda la carpeta del usuario.', 'steps' => ['Correcto: se leyó todo.', 'Incompleto: alguna subcarpeta no se pudo abrir; pasa el cursor para ver cuál.', 'Sin acceso: la carpeta del usuario no se pudo abrir. Revisa sus permisos en el servidor.']],
+            ['question' => '3. ¿Cómo veo y descargo los respaldos de alguien?', 'answer' => 'Elige su fila en Usuarios: abajo aparecen sus respaldos del más reciente al más antiguo, con fecha, peso y fecha de modificación.', 'steps' => ['Presiona la fila del usuario.', 'En su lista, presiona Descargar en el respaldo que necesites.']],
+            ['question' => '4. ¿De dónde sale la fecha de cada respaldo?', 'answer' => 'Del nombre del archivo (por ejemplo 21-12-2026, 2026_12_21 o 20261221). Si no la trae, del nombre de su carpeta; si tampoco, de la fecha de modificación del archivo.', 'steps' => ['Pasa el cursor sobre la fecha para saber de dónde se tomó.']],
+            ['question' => '5. ¿Cada cuándo se actualiza?', 'answer' => 'La página vuelve a leer la carpeta compartida cada 2 minutos mientras está abierta. Arriba a la derecha se ve la hora de la última revisión.', 'steps' => ['Para revisar en ese momento, presiona Actualizar.']],
+            ['question' => '6. ¿Qué pasa si no se puede acceder a la carpeta?', 'answer' => 'La página lo avisa y el Resumen marca la carpeta compartida como Sin acceso.', 'steps' => ['Revisa que el servidor esté encendido y conectado.', 'Revisa que la carpeta SUA siga compartida y que el equipo del CRM tenga permiso de lectura.', 'Presiona Actualizar.']],
+            ['question' => '7. ¿Cómo copio los respaldos a una USB?', 'answer' => 'La copia a USB está en preparación. Por ahora, Copiar a USB muestra las memorias conectadas al equipo del CRM, su espacio libre y si caben todos los respaldos.', 'steps' => ['Conecta la memoria USB al equipo donde corre el CRM.', 'Presiona Actualizar para que aparezca.', 'Cuando la copia esté activa, se guardará en la carpeta RESPALDOS SUA de la USB, una por usuario.']],
+        ],
+    ],
 ];

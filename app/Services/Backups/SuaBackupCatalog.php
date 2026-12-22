@@ -6,8 +6,6 @@ use FilesystemIterator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use RuntimeException;
 use SplFileInfo;
 use Throwable;
@@ -112,46 +110,59 @@ class SuaBackupCatalog
     {
         $name = $folder->getFilename();
         $backups = [];
+        $denied = [];
         $truncated = false;
-        $readable = true;
         $maxFiles = max(1, (int) config('sua-backups.max_files', 2000));
+        $maxDepth = max(0, (int) config('sua-backups.max_depth', 4));
 
-        try {
-            $iterator = new RecursiveIteratorIterator(
-                new RecursiveDirectoryIterator($folder->getPathname(), FilesystemIterator::SKIP_DOTS),
-                RecursiveIteratorIterator::LEAVES_ONLY,
-                RecursiveIteratorIterator::CATCH_GET_CHILD,
-            );
-            $iterator->setMaxDepth(max(0, (int) config('sua-backups.max_depth', 4)));
-            foreach ($iterator as $file) {
-                /** @var SplFileInfo $file */
-                if (! $file->isFile() || $this->hidden($file->getFilename())) {
+        // Recorre la carpeta del equipo y anota cada carpeta que no se pudo abrir (sin permiso o desconectada)
+        $walk = function (string $path, int $depth) use (&$walk, &$backups, &$denied, &$truncated, $maxFiles, $maxDepth, $name): void {
+            $entries = $this->entries($path);
+            if ($entries === null) {
+                $denied[] = $this->relative($path);
+
+                return;
+            }
+            foreach ($entries as $entry) {
+                if ($truncated || $this->hidden($entry->getFilename())) {
                     continue;
                 }
-                if (count($backups) >= $maxFiles) {
-                    $truncated = true;
-                    break;
+                if ($entry->isDir()) {
+                    if ($depth < $maxDepth) {
+                        $walk($entry->getPathname(), $depth + 1);
+                    }
+                } elseif ($entry->isFile()) {
+                    if (count($backups) >= $maxFiles) {
+                        $truncated = true;
+
+                        continue;
+                    }
+                    $backups[] = $this->backup($entry, $name);
                 }
-                $backups[] = $this->backup($file, $name);
             }
-        } catch (Throwable) {
-            $readable = false;
-        }
+        };
+        $walk($folder->getPathname(), 0);
 
         // Del más reciente al más antiguo
         usort($backups, fn (array $a, array $b): int => [$b['date'], $b['modified_at']] <=> [$a['date'], $a['modified_at']]);
         $last = $backups[0] ?? null;
         $staleDays = max(1, (int) config('sua-backups.stale_days', 7));
         $age = $last ? (int) Carbon::parse($last['date'])->startOfDay()->diffInDays(today(), false) : null;
+        $rootDenied = in_array($this->relative($folder->getPathname()), $denied, true);
 
         return [
             'key' => $this->token($name),
             'name' => $name,
-            'readable' => $readable,
+            // full: se leyó todo · partial: alguna subcarpeta no se pudo abrir · none: la carpeta del equipo no se pudo abrir
+            'access' => $rootDenied ? 'none' : ($denied === [] ? 'full' : 'partial'),
+            'denied' => $denied,
+            'readable' => ! $rootDenied,
             'truncated' => $truncated,
             'count' => count($backups),
             'bytes' => array_sum(array_column($backups, 'bytes')),
             'last_date' => $last['date'] ?? null,
+            'last_name' => $last['name'] ?? null,
+            'last_bytes' => $last['bytes'] ?? 0,
             'age_days' => $age,
             // ok: respaldo reciente · stale: más de «stale_days» días · empty: sin respaldos
             'status' => $last === null ? 'empty' : ($age > $staleDays ? 'stale' : 'ok'),
@@ -203,6 +214,20 @@ class SuaBackupCatalog
         }
 
         return null;
+    }
+
+    /**
+     * Contenido de una carpeta, o null si no se pudo abrir (sin permiso, ruta de red caída…).
+     *
+     * @return list<SplFileInfo>|null
+     */
+    protected function entries(string $path): ?array
+    {
+        try {
+            return iterator_to_array(new FilesystemIterator($path, FilesystemIterator::SKIP_DOTS), false);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /** Ruta relativa a la raíz (con «/» y conservando mayúsculas: el nombre del equipo se muestra tal cual). */
