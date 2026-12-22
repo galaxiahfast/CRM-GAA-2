@@ -56,9 +56,8 @@
         [data-sua-backups] .sua-dg { display: inline-block; width: 0.64em; text-align: center; }
         [data-sua-backups] .sua-avatar { display: grid; height: 40px; width: 40px; flex: none; place-items: center; border-radius: 9999px; background: var(--panel-text); color: var(--panel-surface); font-size: 13px !important; font-weight: 600; }
         [data-sua-backups] :is(.sua-muted, .sua-folder) { color: var(--dash-muted); }
-        /* Estado y acceso: verde correcto, rojo atrasado o sin acceso, ámbar incompleto y gris sin respaldos */
-        [data-sua-backups] .sua-state { display: inline-flex; flex: none; align-items: center; gap: 10px; white-space: nowrap; }
-        [data-sua-backups] .sua-state::before { content: ''; height: 10px; width: 10px; flex: none; border-radius: 9999px; background: currentColor; }
+        /* Estado y acceso, solo con el color del texto (sin punto): verde correcto, rojo atrasado o sin acceso, ámbar incompleto y gris sin respaldos */
+        [data-sua-backups] .sua-state { display: inline-flex; flex: none; align-items: center; white-space: nowrap; }
         [data-sua-backups] .sua-state:is(.is-ok, .is-full) { color: var(--dash-green); }
         [data-sua-backups] .sua-state:is(.is-stale, .is-none) { color: #dc2626; }
         [data-sua-backups] .sua-state.is-partial { color: #b45309; }
