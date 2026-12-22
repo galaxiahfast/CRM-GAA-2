@@ -89,9 +89,7 @@
         [data-sua-backups] .sua-path { overflow-wrap: anywhere; }
         [data-sua-backups] .sua-copy.is-done { border-color: var(--dash-green); color: var(--dash-green); }
         [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
-        [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-avatar):not(.sua-state):not(.sua-strong) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        /* El nombre completo siempre se ve: si no cabe baja a un segundo renglón, a 20px del primero */
-        [data-sua-backups] .sua-person > .sua-strong { display: block; white-space: normal; overflow-wrap: anywhere; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
+        [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-avatar):not(.sua-state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-strong { font-weight: 600; }
         [data-sua-backups] .sua-download { font-weight: 600; color: var(--dash-green); }
         [data-sua-backups] .sua-download:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
@@ -171,7 +169,7 @@
                                                     <td>
                                                         <span class="sua-person" title="{{ $item['path'] }}">
                                                             <span class="sua-avatar" aria-hidden="true">{{ $initials($item['name']) }}</span>
-                                                            <span class="sua-strong">{{ $item['name'] }}</span>
+                                                            <span class="sua-strong" title="{{ $item['name'] }} · {{ $item['path'] }}">{{ $item['name'] }}</span>
                                                         </span>
                                                     </td>
                                                     <td>
