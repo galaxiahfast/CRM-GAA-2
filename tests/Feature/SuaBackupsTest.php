@@ -155,15 +155,18 @@ class SuaBackupsTest extends TestCase
         $this->actingAs($admin)->get(route('sua-backups.index'))
             ->assertOk()
             ->assertSee('Respaldos de SUA')
-            ->assertSee(['Usuarios', 'Último respaldo', 'Peso', 'Acceso', 'Correcto', 'Se revisa cada 2 minutos', 'Descargar guía PDF'])
+            ->assertSee(['Usuarios', 'Último respaldo', 'Peso', 'Acceso', 'Correcto', 'Se actualiza sola cada 2 minutos', 'Descargar guía PDF'])
             ->assertSee(['CARLOS JESUS CAMPOS YAH', 'MARTIN GEOVANY POLANCO PINEDA', 'Al día', 'Atrasado', 'Sin respaldos'])
             ->assertSee('wire:poll.120s="poll"', false)
             ->assertSee(['Copiar a USB', 'En preparación', 'Buscando memorias USB'])
+            // Se actualiza sola: sin «Revisado a las» ni «Actualizar»
+            ->assertDontSee(['Revisado a las', 'Actualizar'])
+            ->assertSee('Se actualiza sola cada 2 minutos')
             ->assertSee('RESPALDO SUA 21-12-2026.zip')
-            ->assertSee(['Copiar ruta', 'Carpeta: '.$this->root.DIRECTORY_SEPARATOR.'CARLOS JESUS CAMPOS YAH'])
+            ->assertSee(['Copiar ruta', $this->root.DIRECTORY_SEPARATOR.'CARLOS JESUS CAMPOS YAH'])
             ->assertDontSee('desktop.ini')
             // El archivo suelto en la raíz no es de nadie: se avisa aparte, sin descarga
-            ->assertSee(['Hay un respaldo suelto en la raíz', 'suelto.txt']);
+            ->assertSee(['Respaldo suelto en la raíz', 'suelto.txt']);
 
         $catalog = app(SuaBackupCatalog::class)->catalog();
         $martin = $catalog['machines'][2];

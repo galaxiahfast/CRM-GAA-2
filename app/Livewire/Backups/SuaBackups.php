@@ -96,17 +96,13 @@ class SuaBackups extends Component
         }
     }
 
-    /** «Actualizar»: vuelve a leer la carpeta y las USB sin esperar a la caché */
-    public function refresh(SuaUsbDrives $drives): void
+    /** Revisión automática mientras la página está abierta: vuelve a leer la carpeta compartida y las memorias USB. */
+    public function poll(SuaUsbDrives $drives): void
     {
         $this->fresh = true;
-        $this->usbDrives = $drives->detect(true);
-    }
-
-    /** Revisión automática mientras la página está abierta: vuelve a leer la carpeta compartida (no las USB). */
-    public function poll(): void
-    {
-        $this->fresh = true;
+        if ($this->usbDrives !== null) {
+            $this->usbDrives = $drives->detect(true);
+        }
     }
 
     public function loadUsb(SuaUsbDrives $drives): void

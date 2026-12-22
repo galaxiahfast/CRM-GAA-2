@@ -268,11 +268,11 @@ class SuaBackupMonitorTest extends TestCase
         // Respaldos: un mes a la vez (por omisión el del último respaldo), con el menú de los meses que tienen respaldos
         Livewire::test(SuaBackups::class, ['machine' => $martin['key']])
             ->assertSet('month', '2026-12')
-            ->assertSeeText('Diciembre de 2026: 1 respaldo')
+            ->assertSee('Diciembre de 2026')
             ->assertSee(['Noviembre de 2026', 'Marzo de 2026'])
             ->assertSee('notas.txt')
             ->assertDontSee('ALUNA')
-            ->assertSee('Hay un respaldo suelto en la raíz')
+            ->assertSee('Respaldo suelto en la raíz')
             ->assertSee('Último folio')
             ->assertDontSee('Renombrado con folio')
             ->set('month', '2026-11')

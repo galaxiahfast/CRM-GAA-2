@@ -101,8 +101,9 @@
         [data-sua-backups] .sua-history.is-all { min-width: 860px; }
         [data-sua-backups] td > .sua-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 20px; }
-        [data-sua-backups] .sua-path { overflow-wrap: anywhere; }
-        [data-sua-backups] .sua-copy.is-done { border-color: var(--dash-green); color: var(--dash-green); }
+        [data-sua-backups] .sua-path-line { display: flex; min-width: 0; align-items: baseline; gap: 20px; }
+        [data-sua-backups] .sua-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        [data-sua-backups] .sua-copy { flex: none; white-space: nowrap; }
         [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
         [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-avatar):not(.sua-state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-strong { font-weight: 600; }
@@ -126,7 +127,7 @@
         <section class="dash-hero">
             <div class="min-w-0">
                 <h1 class="dash-title">Respaldos de SUA</h1>
-                <p class="dash-sub">{{ $root }} · Se revisa cada {{ $everyText }} · <a href="{{ route('section.guide', 'respaldos-sua') }}" title="Descargar la guía de Respaldos de SUA en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
+                <p class="dash-sub">{{ $root }} · Se actualiza sola cada {{ $everyText }} · <a href="{{ route('section.guide', 'respaldos-sua') }}" title="Descargar la guía de Respaldos de SUA en PDF" class="dash-link focus:outline-none focus:ring-0">Descargar guía PDF</a></p>
             </div>
             <div class="dash-meta">
                 <nav class="contents" aria-label="Apartados de Respaldos de SUA">
@@ -135,11 +136,6 @@
                                 class="dash-chip {{ $section === $sectionKey ? 'is-on' : '' }} focus:outline-none focus:ring-0"><span>{{ $sectionLabel }}</span></button>
                     @endforeach
                 </nav>
-                <span class="dash-chip sua-muted" title="Última vez que se leyó la carpeta compartida"><span>Revisado a las {{ $digits(\Illuminate\Support\Carbon::parse($scannedAt)->timezone(config('app.timezone'))->format('H:i')) }}</span></span>
-                <button type="button" wire:click="refresh" wire:loading.attr="disabled" wire:target="refresh" class="dash-chip focus:outline-none focus:ring-0">
-                    <span wire:loading.remove wire:target="refresh">Actualizar</span>
-                    <span wire:loading wire:target="refresh">Revisando…</span>
-                </button>
             </div>
         </section>
 
@@ -215,46 +211,34 @@
                         </div>
                     </section>
 
-                    @if ($loose !== [])
-                        <section class="dash-card sua-message" role="status" data-testid="sua-loose">
-                            <p class="dash-h2">{{ count($loose) === 1 ? 'Hay un respaldo suelto en la raíz' : 'Hay '.count($loose).' respaldos sueltos en la raíz' }}</p>
-                            <p class="sua-muted">No es de ningún usuario porque está fuera de las carpetas de las personas, en {{ $root }}. Muévelo a la carpeta de quien lo hizo para verlo aquí y poder descargarlo.</p>
-                            @foreach ($loose as $file)
-                                <p>{{ $file['name'] }} · {{ $digits($bytes($file['bytes'])) }} · {{ $digits($dateTime($file['modified_at'])) }}</p>
-                            @endforeach
-                        </section>
-                    @endif
-
                     @if ($current)
                         <section aria-label="Respaldos de {{ $current['name'] }}" class="min-w-0" data-testid="sua-backups" wire:key="sua-backups-{{ $current['key'] }}">
                             <div class="dash-head">
                                 <div class="min-w-0">
                                     <h2 class="dash-h2">{{ $current['name'] }}</h2>
-                                    <p class="dash-muted">Último respaldo: {{ $digits($longDate($current['last_date'])) }}</p>
-                                    <p class="dash-muted sua-path" data-testid="sua-path">Carpeta: {{ $current['path'] }}</p>
+                                    <p class="dash-muted">{{ $current['last_date'] ? 'Último respaldo el '.$periodDate($current['last_date']) : 'Sin respaldos' }} · {{ $digits($plural($current['count'], 'respaldo', 'respaldos')) }} · {{ $digits($bytes($current['bytes'])) }}</p>
+                                    <p class="dash-muted sua-path-line" data-testid="sua-path" x-data="{
+                                        done: false,
+                                        async copy(text) {
+                                            try { await navigator.clipboard.writeText(text) } catch (e) {
+                                                const area = Object.assign(document.createElement('textarea'), { value: text });
+                                                area.style.position = 'fixed'; area.style.opacity = '0';
+                                                document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+                                            }
+                                            this.done = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.done = false, 2000);
+                                        },
+                                    }">
+                                        <span class="sua-path" title="{{ $current['path'] }}">{{ $current['path'] }}</span>
+                                        <button type="button" class="dash-link sua-copy focus:outline-none focus:ring-0" :class="done && 'is-done'" @click="copy(@js($current['path']))" title="Copiar la ruta de la carpeta"><span x-text="done ? 'Ruta copiada' : 'Copiar ruta'">Copiar ruta</span></button>
+                                    </p>
                                 </div>
-                                <div class="dash-meta" x-data="{
-                                    done: false,
-                                    async copy(text) {
-                                        try { await navigator.clipboard.writeText(text) } catch (e) {
-                                            const area = Object.assign(document.createElement('textarea'), { value: text });
-                                            area.style.position = 'fixed'; area.style.opacity = '0';
-                                            document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
-                                        }
-                                        this.done = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.done = false, 2000);
-                                    },
-                                }">
-                                    @if (count($months) > 0)
+                                @if (count($months) > 0)
+                                    <div class="dash-meta">
                                         <x-panel-select id="sua-month" label="Mes de los respaldos" property="month" marked floating
                                             :options="collect($months)->map(fn ($item) => ['value' => $item['value'], 'label' => $monthName($item['value']).' · '.$plural($item['count'], 'respaldo', 'respaldos')])->all()"
                                             class="sua-picker" />
-                                    @endif
-                                    <button type="button" class="dash-chip sua-copy focus:outline-none focus:ring-0" :class="done && 'is-done'" @click="copy(@js($current['path']))" title="Copiar la ruta de la carpeta">
-                                        <span x-text="done ? 'Ruta copiada' : 'Copiar ruta'">Copiar ruta</span>
-                                    </button>
-                                    <span class="dash-chip">{{ $digits($plural($current['count'], 'respaldo', 'respaldos')) }}</span>
-                                    <span class="dash-chip">{{ $digits($bytes($current['bytes'])) }}</span>
-                                </div>
+                                    </div>
+                                @endif
                             </div>
                             <div class="flex flex-col gap-[20px]">
                                 @if ($current['access'] === 'none')
@@ -295,15 +279,21 @@
                                             </table>
                                         </div>
                                     </div>
-                                    @php $monthInfo = collect($months)->firstWhere('value', $month); @endphp
-                                    @if ($monthInfo)
-                                        <p class="dash-muted" data-testid="sua-month-total">{{ $monthName($month) }}: {{ $digits($plural($monthInfo['count'], 'respaldo', 'respaldos')) }} · {{ $digits($bytes($monthInfo['bytes'])) }}@if (count($months) > 1) · Elige otro mes arriba para ver los demás.@endif</p>
-                                    @endif
                                     @if ($current['truncated'])
                                         <p class="dash-muted">Se muestran los primeros {{ count($current['backups']) }} archivos de esta carpeta.</p>
                                     @endif
                                 @endif
                             </div>
+                        </section>
+                    @endif
+
+                    @if ($loose !== [])
+                        <section class="dash-card sua-message" role="status" data-testid="sua-loose">
+                            <p class="dash-h2">{{ count($loose) === 1 ? 'Respaldo suelto en la raíz' : count($loose).' respaldos sueltos en la raíz' }}</p>
+                            <p class="sua-muted">Está fuera de las carpetas de las personas: muévelo a la carpeta de quien lo hizo para verlo aquí.</p>
+                            @foreach ($loose as $file)
+                                <p>{{ $file['name'] }} · {{ $digits($bytes($file['bytes'])) }} · {{ $digits($dateTime($file['modified_at'])) }}</p>
+                            @endforeach
                         </section>
                     @endif
                 @endif
@@ -336,7 +326,7 @@
                             @if ($usbDrives === null)
                                 <p class="sua-usb-drive sua-muted" role="status">Buscando memorias USB…</p>
                             @elseif ($usbDrives === [])
-                                <p class="sua-usb-drive sua-muted" role="status">No hay ninguna memoria USB conectada. Conéctala y presiona Actualizar.</p>
+                                <p class="sua-usb-drive sua-muted" role="status">No hay ninguna memoria USB conectada. Al conectarla aparece sola en la siguiente revisión.</p>
                             @else
                                 @foreach ($usbDrives as $drive)
                                     @php
