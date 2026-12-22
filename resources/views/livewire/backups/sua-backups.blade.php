@@ -69,20 +69,29 @@
         [data-sua-backups] .sua-table :is(th, td) { padding: 20px; text-align: left; vertical-align: middle; }
         [data-sua-backups] .sua-table th { font-weight: 400; color: var(--dash-muted); white-space: nowrap; }
         [data-sua-backups] .sua-table tbody td { border-top: 1px solid var(--panel-border); }
-        [data-sua-backups] .sua-table tbody tr { transition: background-color 150ms ease; }
-        [data-sua-backups] .sua-table tbody tr:hover { background: var(--panel-hover); }
+        /* Las tablas son solo blancas (o negras en el tema oscuro): ni el encabezado, ni las filas, ni el paso del cursor
+           llevan gris. La fila elegida se marca con el nombre y las iniciales en azul fuerte. */
+        [data-sua-backups] .sua-table :is(thead, tbody, tr, th, td) { background: transparent; }
+        html.module-dark-theme #main-content [data-sua-backups] .sua-table :is(thead, tfoot, tbody, tr) { background: transparent !important; }
+        [data-sua-backups] .sua-table-card { overflow: hidden; }
         /* Anchos pensados para que el contenido más largo de cada columna («● Sin respaldos», «22/12/2026 19:52»…) quepa
            dentro de sus 20px de margen: nunca toca la línea ni el borde de la tarjeta */
         [data-sua-backups] .sua-users { min-width: 1000px; }
         [data-sua-backups] .sua-users tbody tr { cursor: pointer; }
         [data-sua-backups] .sua-users tbody tr:focus { outline: none; }
-        [data-sua-backups] .sua-users tbody tr:focus-visible { background: var(--panel-hover); }
-        [data-sua-backups] .sua-users tbody tr.is-on, [data-sua-backups] .sua-users tbody tr.is-on:hover { background: #e4e4e7; }
-        html.module-dark-theme [data-sua-backups] .sua-users tbody tr.is-on { background: #27272a; }
+        [data-sua-backups] .sua-users .sua-strong { transition: color 150ms ease; }
+        [data-sua-backups] .sua-users .sua-avatar { transition: background-color 150ms ease; }
+        [data-sua-backups] .sua-users tbody tr:is(:hover, :focus-visible, .is-on) .sua-strong { color: var(--panel-accent); }
+        [data-sua-backups] .sua-users tbody tr.is-on .sua-avatar { background: var(--panel-accent); color: #fff; }
+        html.module-dark-theme [data-sua-backups] .sua-users tbody tr.is-on .sua-avatar { color: #09090b; }
         [data-sua-backups] .sua-files { min-width: 960px; }
-        [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 15px; }
+        [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 20px; }
+        [data-sua-backups] .sua-path { overflow-wrap: anywhere; }
+        [data-sua-backups] .sua-copy.is-done { border-color: var(--dash-green); color: var(--dash-green); }
         [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
-        [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-avatar):not(.sua-state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-avatar):not(.sua-state):not(.sua-strong) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        /* El nombre completo siempre se ve: si no cabe baja a un segundo renglón, a 20px del primero */
+        [data-sua-backups] .sua-person > .sua-strong { display: block; white-space: normal; overflow-wrap: anywhere; line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; }
         [data-sua-backups] .sua-strong { font-weight: 600; }
         [data-sua-backups] .sua-download { font-weight: 600; color: var(--dash-green); }
         [data-sua-backups] .sua-download:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
@@ -146,10 +155,10 @@
                                     <input type="search" x-model="q" autocomplete="off" placeholder="Buscar usuario..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
                                 </label>
                             @endif
-                            <div class="dash-card min-w-0 !p-0">
+                            <div class="dash-card sua-table-card min-w-0 !p-0">
                                 <div class="attendance-scrollbar overflow-x-auto">
                                     <table class="sua-table sua-users" data-testid="sua-users">
-                                        <colgroup><col><col style="width: 18%;"><col style="width: 11%;"><col style="width: 11%;"><col style="width: 15%;"><col style="width: 17%;"></colgroup>
+                                        <colgroup><col><col style="width: 17%;"><col style="width: 12%;"><col style="width: 11%;"><col style="width: 14%;"><col style="width: 16%;"></colgroup>
                                         <thead>
                                             <tr><th scope="col">Usuario</th><th scope="col">Último respaldo</th><th scope="col">Respaldos</th><th scope="col">Peso</th><th scope="col">Acceso</th><th scope="col">Estado</th></tr>
                                         </thead>
@@ -160,7 +169,7 @@
                                                     wire:click="selectMachine('{{ $item['key'] }}')" @keydown.enter.prevent="$wire.selectMachine('{{ $item['key'] }}')" @keydown.space.prevent="$wire.selectMachine('{{ $item['key'] }}')"
                                                     class="{{ $on ? 'is-on' : '' }}">
                                                     <td>
-                                                        <span class="sua-person" title="{{ $item['name'] }}">
+                                                        <span class="sua-person" title="{{ $item['path'] }}">
                                                             <span class="sua-avatar" aria-hidden="true">{{ $initials($item['name']) }}</span>
                                                             <span class="sua-strong">{{ $item['name'] }}</span>
                                                         </span>
@@ -190,8 +199,22 @@
                                 <div class="min-w-0">
                                     <h2 class="dash-h2">{{ $current['name'] }}</h2>
                                     <p class="dash-muted">Último respaldo: {{ $digits($longDate($current['last_date'])) }}</p>
+                                    <p class="dash-muted sua-path" data-testid="sua-path">Carpeta: {{ $current['path'] }}</p>
                                 </div>
-                                <div class="dash-meta">
+                                <div class="dash-meta" x-data="{
+                                    done: false,
+                                    async copy(text) {
+                                        try { await navigator.clipboard.writeText(text) } catch (e) {
+                                            const area = Object.assign(document.createElement('textarea'), { value: text });
+                                            area.style.position = 'fixed'; area.style.opacity = '0';
+                                            document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+                                        }
+                                        this.done = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.done = false, 2000);
+                                    },
+                                }">
+                                    <button type="button" class="dash-chip sua-copy focus:outline-none focus:ring-0" :class="done && 'is-done'" @click="copy(@js($current['path']))" title="Copiar la ruta de la carpeta">
+                                        <span x-text="done ? 'Ruta copiada' : 'Copiar ruta'">Copiar ruta</span>
+                                    </button>
                                     <span class="dash-chip">{{ $digits($plural($current['count'], 'respaldo', 'respaldos')) }}</span>
                                     <span class="dash-chip">{{ $digits($bytes($current['bytes'])) }}</span>
                                 </div>
@@ -205,7 +228,7 @@
                                 @if ($current['access'] !== 'none' && $current['backups'] === [])
                                     <p class="dash-card sua-muted" role="status">Esta carpeta todavía no tiene respaldos.</p>
                                 @elseif ($current['backups'] !== [])
-                                    <div class="dash-card min-w-0 !p-0">
+                                    <div class="dash-card sua-table-card min-w-0 !p-0">
                                         <div class="attendance-scrollbar overflow-x-auto">
                                             <table class="sua-table sua-files">
                                                 <colgroup><col style="width: 16%;"><col><col style="width: 14%;"><col style="width: 22%;"><col style="width: 14%;"></colgroup>
@@ -218,7 +241,7 @@
                                                             <td title="{{ $backup['date_source'] === 'name' ? 'Fecha del nombre del respaldo' : 'Fecha de modificación del archivo' }}">{{ $digits($shortDate($backup['date'])) }}</td>
                                                             <td>
                                                                 <span class="sua-stack">
-                                                                    <span title="{{ $backup['name'] }}">{{ $backup['name'] }}</span>
+                                                                    <span title="{{ $current['path'].DIRECTORY_SEPARATOR.($backup['folder'] !== '' ? str_replace('/', DIRECTORY_SEPARATOR, $backup['folder']).DIRECTORY_SEPARATOR : '').$backup['name'] }}">{{ $backup['name'] }}</span>
                                                                     @if ($backup['folder'] !== '')
                                                                         <span class="sua-folder" title="{{ $backup['folder'] }}">{{ $backup['folder'] }}</span>
                                                                     @endif

@@ -153,6 +153,8 @@ class SuaBackupCatalog
         return [
             'key' => $this->token($name),
             'name' => $name,
+            // Ruta completa de la carpeta del usuario, para encontrarla en el servidor
+            'path' => $this->root().DIRECTORY_SEPARATOR.$name,
             // full: se leyó todo · partial: alguna subcarpeta no se pudo abrir · none: la carpeta del equipo no se pudo abrir
             'access' => $rootDenied ? 'none' : ($denied === [] ? 'full' : 'partial'),
             'denied' => $denied,

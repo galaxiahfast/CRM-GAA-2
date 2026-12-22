@@ -105,6 +105,7 @@ class SuaBackupsTest extends TestCase
         $this->assertSame(['full', 'full', 'full'], array_column($catalog['machines'], 'access'));
         $this->assertSame(strlen('zip reciente') + strlen('mdb'), $carlos['bytes']);
         $this->assertSame('RESPALDO SUA 21-12-2026.zip', $carlos['last_name']);
+        $this->assertSame($this->root.DIRECTORY_SEPARATOR.'MARTIN GEOVANY POLANCO PINEDA', $martin['path']);
     }
 
     public function test_it_reports_folders_that_could_not_be_opened(): void
@@ -159,6 +160,7 @@ class SuaBackupsTest extends TestCase
             ->assertSee('wire:poll.120s="poll"', false)
             ->assertSee(['Copiar a USB', 'En preparación', 'Buscando memorias USB'])
             ->assertSee('RESPALDO SUA 21-12-2026.zip')
+            ->assertSee(['Copiar ruta', 'Carpeta: '.$this->root.DIRECTORY_SEPARATOR.'CARLOS JESUS CAMPOS YAH'])
             ->assertDontSee('desktop.ini')
             ->assertDontSee('suelto.txt');
 
