@@ -32,7 +32,7 @@ class SuaBackupCatalog
 
     public function root(): string
     {
-        return rtrim((string) ($this->root ?? config('sua-backups.root', 'C:\\SUA')), '\\/');
+        return rtrim((string) ($this->root ?? config('sua-backups.root', '\\\\Win-8i52fe1nc9l\\SUA')), '\\/');
     }
 
     /**
