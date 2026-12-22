@@ -12,6 +12,7 @@ use App\Http\Controllers\EquipmentDeliveryDocumentController;
 use App\Http\Controllers\OrganizationChartController;
 use App\Http\Controllers\PanelGeneralGuideController;
 use App\Http\Controllers\SectionGuideController;
+use App\Http\Controllers\SuaBackupDownloadController;
 use App\Http\Controllers\TimeEntryController;
 use App\Http\Controllers\TechnicalSupportReportController;
 // Modelos
@@ -22,6 +23,7 @@ use App\Livewire\Administracion\Relationship\GestionRelacionesJerarquicas;
 use App\Livewire\Administracion\Roles\GestionRoles;
 use App\Livewire\Administracion\Users\GestionUsuarios;
 use App\Livewire\Backups\BackupStorageManager;
+use App\Livewire\Backups\SuaBackups;
 use App\Livewire\Customer\DetalleCliente;
 use App\Livewire\CustomerReport;
 use App\Livewire\Profile\UpdateProfileInformationForm;
@@ -278,6 +280,18 @@ Route::middleware([
         ->group(function () {
             Route::get('/', \App\Livewire\Testing\ManagerControlOwnHours::class)->name('index');
             Route::get('/reporte.pdf', \App\Http\Controllers\Testing\ManagerControlOwnPdfController::class)->name('pdf');
+        });
+
+    // Documentos › Respaldos de SUA: lectura de la carpeta de SUA del servidor (una carpeta por equipo), mismo permiso que
+    // Gestión de Respaldos.
+    Route::prefix('documentos/respaldos-sua')
+        ->middleware('can:access-system-backups')
+        ->name('sua-backups.')
+        ->group(function () {
+            Route::get('/', SuaBackups::class)->name('index');
+            Route::get('/descargar/{token}', SuaBackupDownloadController::class)
+                ->where('token', '[A-Za-z0-9_-]+')
+                ->name('download');
         });
 
     // Respaldos privados por sede y cliente (todos excepto Becarios).

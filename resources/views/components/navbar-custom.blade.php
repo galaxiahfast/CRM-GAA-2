@@ -203,6 +203,12 @@
                     <span class="text-white">›</span>
                     <span class="text-white">Gestión de Respaldos</span>
                 </div>
+            @elseif (request()->routeIs('sua-backups.*'))
+                <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
+                    <span>Documentos</span>
+                    <span class="text-white">›</span>
+                    <span class="text-white">Respaldos de SUA</span>
+                </div>
             @elseif (request()->routeIs('bank-reconciliation.*'))
                 <div class="flex min-w-0 items-center gap-[15px] text-[15px] font-normal text-white">
                     <span>Información</span>
@@ -800,6 +806,17 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 5v7c0 1.66 3.58 3 8 3s8-1.34 8-3V5M4 12v7c0 1.66 3.58 3 8 3s8-1.34 8-3v-7" />
                             </svg>
                             <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Gestión de Respaldos</span>
+                        </a>
+                    </li>
+                    {{-- Respaldos de SUA: una carpeta por equipo en la carpeta de SUA del servidor (mismo permiso) --}}
+                    <li class="relative pt-[20px] px-[15px] pb-0 m-0">
+                        <a href="{{ route('sua-backups.index') }}" data-sidebar-label="Respaldos de SUA"
+                            :class="collapsed ? 'justify-start pl-[15px] pr-[15px] py-[15px]' : 'justify-start p-[15px]'"
+                            class="group flex items-center w-full text-[15px] text-black rounded-xl transition-all duration-200 {{ request()->routeIs('sua-backups.*') ? 'bg-gray-100' : 'bg-gray-50 hover:bg-gray-100' }} whitespace-nowrap">
+                            <svg class="w-5 h-5 shrink-0 transition-colors {{ request()->routeIs('sua-backups.*') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm9 3v5m-2.5-2.5L12 15l2.5-2.5" />
+                            </svg>
+                            <span class="ms-[15px] h-[15px] leading-none flex items-center" :class="collapsed ? 'hidden' : 'inline'">Respaldos de SUA</span>
                         </a>
                     </li>
                 @endcan

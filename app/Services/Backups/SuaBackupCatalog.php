@@ -1,0 +1,227 @@
+<?php
+
+namespace App\Services\Backups;
+
+use FilesystemIterator;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use RuntimeException;
+use SplFileInfo;
+use Throwable;
+
+/**
+ * Catálogo de solo lectura de los respaldos de SUA (config/sua-backups.php). Cada subcarpeta de la raíz es un equipo (con el
+ * nombre de la persona) y cada archivo dentro de ella, en cualquier subcarpeta, es un respaldo. La fecha del respaldo sale
+ * de su nombre o del de su carpeta («21-12-2026», «2026-12-21», «20261221»…) y, si no la trae, de su fecha de modificación.
+ * Nunca escribe en la carpeta: solo la recorre y entrega archivos para descargar.
+ */
+class SuaBackupCatalog
+{
+    private ?string $root = null;
+
+    public function forRoot(?string $root): self
+    {
+        $clone = clone $this;
+        $clone->root = $root;
+
+        return $clone;
+    }
+
+    public function root(): string
+    {
+        return rtrim((string) ($this->root ?? config('sua-backups.root', 'C:\\SUA')), '\\/');
+    }
+
+    /**
+     * @return array{connected: bool, root: string, scanned_at: string, machines: list<array>}
+     */
+    public function catalog(bool $fresh = false): array
+    {
+        $key = 'sua-backups:catalog:'.hash('sha256', $this->normalize($this->root()));
+        if ($fresh) {
+            Cache::forget($key);
+        }
+
+        return Cache::remember($key, max(0, (int) config('sua-backups.cache_seconds', 120)), fn (): array => $this->scan());
+    }
+
+    /** Ruta real del archivo de un token de descarga, o RuntimeException si no existe o queda fuera de la raíz. */
+    public function resolveDownload(string $token): string
+    {
+        if ($token === '' || preg_match('/^[A-Za-z0-9_-]+$/', $token) !== 1) {
+            throw new RuntimeException('El enlace de descarga no es válido.');
+        }
+        $relative = base64_decode(strtr($token, '-_', '+/').str_repeat('=', (4 - strlen($token) % 4) % 4), true);
+        if (! is_string($relative) || $relative === '' || str_contains($relative, "\0")) {
+            throw new RuntimeException('El enlace de descarga no es válido.');
+        }
+
+        $base = realpath($this->root());
+        $candidate = realpath($this->root().DIRECTORY_SEPARATOR.str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $relative));
+        if ($base === false || $candidate === false || ! is_file($candidate)) {
+            throw new RuntimeException('El respaldo ya no está disponible.');
+        }
+        // Solo archivos dentro de la carpeta de un equipo (nunca fuera de la raíz ni sueltos en ella)
+        $prefix = $this->normalize($base).'/';
+        $path = $this->normalize($candidate);
+        if (! str_starts_with($path, $prefix) || ! str_contains(substr($path, strlen($prefix)), '/')) {
+            throw new RuntimeException('La ruta solicitada no está permitida.');
+        }
+
+        return $candidate;
+    }
+
+    public function token(string $relativePath): string
+    {
+        return rtrim(strtr(base64_encode($relativePath), '+/', '-_'), '=');
+    }
+
+    private function scan(): array
+    {
+        $root = $this->root();
+        $result = ['connected' => false, 'root' => $root, 'scanned_at' => now()->toIso8601String(), 'machines' => []];
+        if (! is_dir($root) || ! is_readable($root)) {
+            return $result;
+        }
+        $result['connected'] = true;
+
+        try {
+            $folders = new FilesystemIterator($root, FilesystemIterator::SKIP_DOTS);
+        } catch (Throwable) {
+            $result['connected'] = false;
+
+            return $result;
+        }
+
+        foreach ($folders as $folder) {
+            /** @var SplFileInfo $folder */
+            if (! $folder->isDir() || $this->hidden($folder->getFilename())) {
+                continue;
+            }
+            $result['machines'][] = $this->machine($folder);
+        }
+        usort($result['machines'], fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
+
+        return $result;
+    }
+
+    private function machine(SplFileInfo $folder): array
+    {
+        $name = $folder->getFilename();
+        $backups = [];
+        $truncated = false;
+        $readable = true;
+        $maxFiles = max(1, (int) config('sua-backups.max_files', 2000));
+
+        try {
+            $iterator = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($folder->getPathname(), FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::LEAVES_ONLY,
+                RecursiveIteratorIterator::CATCH_GET_CHILD,
+            );
+            $iterator->setMaxDepth(max(0, (int) config('sua-backups.max_depth', 4)));
+            foreach ($iterator as $file) {
+                /** @var SplFileInfo $file */
+                if (! $file->isFile() || $this->hidden($file->getFilename())) {
+                    continue;
+                }
+                if (count($backups) >= $maxFiles) {
+                    $truncated = true;
+                    break;
+                }
+                $backups[] = $this->backup($file, $name);
+            }
+        } catch (Throwable) {
+            $readable = false;
+        }
+
+        // Del más reciente al más antiguo
+        usort($backups, fn (array $a, array $b): int => [$b['date'], $b['modified_at']] <=> [$a['date'], $a['modified_at']]);
+        $last = $backups[0] ?? null;
+        $staleDays = max(1, (int) config('sua-backups.stale_days', 7));
+        $age = $last ? (int) Carbon::parse($last['date'])->startOfDay()->diffInDays(today(), false) : null;
+
+        return [
+            'key' => $this->token($name),
+            'name' => $name,
+            'readable' => $readable,
+            'truncated' => $truncated,
+            'count' => count($backups),
+            'bytes' => array_sum(array_column($backups, 'bytes')),
+            'last_date' => $last['date'] ?? null,
+            'age_days' => $age,
+            // ok: respaldo reciente · stale: más de «stale_days» días · empty: sin respaldos
+            'status' => $last === null ? 'empty' : ($age > $staleDays ? 'stale' : 'ok'),
+            'backups' => $backups,
+        ];
+    }
+
+    private function backup(SplFileInfo $file, string $machine): array
+    {
+        $relative = $this->relative($file->getPathname());
+        $inside = Str::after(str_replace('\\', '/', $relative), $machine.'/');
+        $folder = str_contains($inside, '/') ? Str::beforeLast($inside, '/') : '';
+        $modified = Carbon::createFromTimestamp($file->getMTime())->timezone(config('app.timezone'));
+        // La fecha del nombre del archivo manda; si no trae, la de su carpeta; si tampoco, la de modificación
+        $date = $this->dateFrom($file->getFilename()) ?? ($folder !== '' ? $this->dateFrom($folder) : null);
+
+        return [
+            'name' => $file->getFilename(),
+            'folder' => $folder,
+            'extension' => Str::lower($file->getExtension()),
+            'bytes' => (int) $file->getSize(),
+            'date' => $date ?? $modified->toDateString(),
+            'date_source' => $date ? 'name' : 'modified',
+            'modified_at' => $modified->format('Y-m-d H:i'),
+            'token' => $this->token($relative),
+        ];
+    }
+
+    /** Fecha AAAA-MM-DD escrita en un nombre: 2026-12-21, 21-12-2026, 21.12.2026, 21_12_26, 20261221 o 21122026. */
+    public function dateFrom(string $text): ?string
+    {
+        $patterns = [
+            '/(?<!\d)(?<y>20\d{2})[-_. ](?<m>\d{1,2})[-_. ](?<d>\d{1,2})(?!\d)/',
+            '/(?<!\d)(?<d>\d{1,2})[-_. ](?<m>\d{1,2})[-_. ](?<y>20\d{2}|\d{2})(?!\d)/',
+            '/(?<!\d)(?<y>20\d{2})(?<m>\d{2})(?<d>\d{2})(?!\d)/',
+            '/(?<!\d)(?<d>\d{2})(?<m>\d{2})(?<y>20\d{2})(?!\d)/',
+        ];
+        foreach ($patterns as $pattern) {
+            if (preg_match_all($pattern, $text, $matches, PREG_SET_ORDER) < 1) {
+                continue;
+            }
+            foreach (array_reverse($matches) as $match) {
+                $year = (int) $match['y'];
+                $year = $year < 100 ? 2000 + $year : $year;
+                if (checkdate((int) $match['m'], (int) $match['d'], $year)) {
+                    return sprintf('%04d-%02d-%02d', $year, (int) $match['m'], (int) $match['d']);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** Ruta relativa a la raíz (con «/» y conservando mayúsculas: el nombre del equipo se muestra tal cual). */
+    private function relative(string $path): string
+    {
+        $root = rtrim(str_replace('\\', '/', $this->root()), '/');
+
+        return ltrim(substr(str_replace('\\', '/', $path), strlen($root)), '/');
+    }
+
+    private function hidden(string $name): bool
+    {
+        return str_starts_with($name, '.') || str_starts_with($name, '~$') || in_array(Str::lower($name), ['thumbs.db', 'desktop.ini'], true);
+    }
+
+    private function normalize(string $path): string
+    {
+        $path = rtrim(str_replace('\\', '/', $path), '/');
+
+        return PHP_OS_FAMILY === 'Windows' ? Str::lower($path) : $path;
+    }
+}
