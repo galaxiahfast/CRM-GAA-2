@@ -65,15 +65,17 @@
         [data-sua-backups] .sua-table tbody td { border-top: 1px solid var(--panel-border); }
         [data-sua-backups] .sua-table tbody tr { transition: background-color 150ms ease; }
         [data-sua-backups] .sua-table tbody tr:hover { background: var(--panel-hover); }
-        [data-sua-backups] .sua-users { min-width: 900px; }
+        /* Anchos pensados para que el contenido más largo de cada columna («● Sin respaldos», «22/12/2026 19:52»…) quepa
+           dentro de sus 20px de margen: nunca toca la línea ni el borde de la tarjeta */
+        [data-sua-backups] .sua-users { min-width: 1000px; }
         [data-sua-backups] .sua-users tbody tr { cursor: pointer; }
         [data-sua-backups] .sua-users tbody tr:focus { outline: none; }
         [data-sua-backups] .sua-users tbody tr:focus-visible { background: var(--panel-hover); }
         [data-sua-backups] .sua-users tbody tr.is-on, [data-sua-backups] .sua-users tbody tr.is-on:hover { background: #e4e4e7; }
         html.module-dark-theme [data-sua-backups] .sua-users tbody tr.is-on { background: #27272a; }
-        [data-sua-backups] .sua-files { min-width: 820px; }
+        [data-sua-backups] .sua-files { min-width: 960px; }
         [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 15px; }
-        [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 15px; }
+        [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
         [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-avatar):not(.sua-state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-strong { font-weight: 600; }
         [data-sua-backups] .sua-download { font-weight: 600; color: var(--dash-green); }
@@ -81,11 +83,13 @@
         [data-sua-backups] .sua-stat { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px; line-height: 15px; }
         [data-sua-backups] .sua-stat + .sua-stat { border-top: 1px solid var(--panel-border); }
         [data-sua-backups] .sua-message { display: flex; flex-direction: column; gap: 20px; line-height: calc(.7em + 20px); }
-        [data-sua-backups] .sua-usb-drive { display: flex; flex-direction: column; gap: 15px; padding: 20px; line-height: 15px; }
+        [data-sua-backups] .sua-usb-drive { display: flex; flex-direction: column; gap: 20px; padding: 20px; line-height: 15px; }
+        /* Avisos de varios renglones: 20px entre renglones, igual que los textos del panel */
+        [data-sua-backups] :is(p.sua-usb-drive, p.dash-card) { line-height: calc(.7em + 20px); }
         [data-sua-backups] .sua-usb-drive + .sua-usb-drive { border-top: 1px solid var(--panel-border); }
         [data-sua-backups] .sua-meter { height: 6px; overflow: hidden; border-radius: 9999px; background: var(--panel-hover); }
         [data-sua-backups] .sua-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--panel-text); }
-        [data-sua-backups] .sua-soon { display: inline-flex; align-items: center; border: 1px solid var(--panel-border); border-radius: 9999px; padding: 6px 12px; font-size: 13px !important; line-height: 1; color: var(--dash-muted); white-space: nowrap; }
+        [data-sua-backups] .dash-primary:disabled { cursor: not-allowed; }
     </style>
 
     <div class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
@@ -139,7 +143,7 @@
                             <div class="dash-card min-w-0 !p-0">
                                 <div class="attendance-scrollbar overflow-x-auto">
                                     <table class="sua-table sua-users" data-testid="sua-users">
-                                        <colgroup><col><col style="width: 21%;"><col style="width: 12%;"><col style="width: 12%;"><col style="width: 14%;"><col style="width: 14%;"></colgroup>
+                                        <colgroup><col><col style="width: 18%;"><col style="width: 11%;"><col style="width: 11%;"><col style="width: 15%;"><col style="width: 17%;"></colgroup>
                                         <thead>
                                             <tr><th scope="col">Usuario</th><th scope="col">Último respaldo</th><th scope="col">Respaldos</th><th scope="col">Peso</th><th scope="col">Acceso</th><th scope="col">Estado</th></tr>
                                         </thead>
@@ -198,7 +202,7 @@
                                     <div class="dash-card min-w-0 !p-0">
                                         <div class="attendance-scrollbar overflow-x-auto">
                                             <table class="sua-table sua-files">
-                                                <colgroup><col style="width: 15%;"><col><col style="width: 14%;"><col style="width: 20%;"><col style="width: 15%;"></colgroup>
+                                                <colgroup><col style="width: 16%;"><col><col style="width: 14%;"><col style="width: 22%;"><col style="width: 14%;"></colgroup>
                                                 <thead>
                                                     <tr><th scope="col">Fecha</th><th scope="col">Archivo</th><th scope="col">Peso</th><th scope="col">Modificado</th><th scope="col"><span class="sr-only">Descargar</span></th></tr>
                                                 </thead>
@@ -254,9 +258,8 @@
                         <div class="dash-head">
                             <div class="min-w-0">
                                 <h2 class="dash-h2">Copiar a USB</h2>
-                                <p class="dash-muted">Memorias conectadas al equipo del CRM.</p>
+                                <p class="dash-muted">En preparación · Memorias USB conectadas al equipo del CRM.</p>
                             </div>
-                            <span class="sua-soon">En preparación</span>
                         </div>
                         <div class="dash-feed">
                             @if ($usbDrives === null)
