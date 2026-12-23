@@ -332,21 +332,6 @@
                                 <div class="min-w-0">
                                     <h2 class="dash-h2">{{ $current['name'] }}</h2>
                                     <p class="dash-muted">{{ $current['last_date'] ? 'Último respaldo el '.$periodDate($current['last_date']) : 'Sin respaldos' }} · {{ $digits($plural($current['count'], 'respaldo', 'respaldos')) }} · {{ $digits($bytes($current['bytes'])) }}</p>
-                                    <p class="dash-muted sua-path-line" data-testid="sua-path" x-data="{
-                                        done: false,
-                                        async copy(text) {
-                                            try { await navigator.clipboard.writeText(text) } catch (e) {
-                                                const area = Object.assign(document.createElement('textarea'), { value: text });
-                                                area.style.position = 'fixed'; area.style.opacity = '0';
-                                                document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
-                                            }
-                                            this.done = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.done = false, 2000);
-                                        },
-                                    }">
-                                        <span class="sua-path" title="{{ $current['path'] }}">{{ $current['path'] }}</span>
-                                        <span class="sua-dot" aria-hidden="true">·</span>
-                                        <button type="button" class="dash-link sua-copy focus:outline-none focus:ring-0" :class="done && 'is-done'" @click="copy(@js($current['path']))" title="Copiar la ruta de la carpeta"><span x-text="done ? 'Ruta copiada' : 'Copiar ruta'">Copiar ruta</span></button>
-                                    </p>
                                 </div>
                                 @if (count($months) > 0)
                                     <div class="dash-meta">
@@ -450,6 +435,22 @@
                                         <p class="dash-muted">Se muestran los primeros {{ count($current['backups']) }} archivos de esta carpeta.</p>
                                     @endif
                                 @endif
+                                {{-- Debajo de la tabla: la ruta de la carpeta del usuario y «Copiar ruta» --}}
+                                <p class="dash-muted sua-path-line !mt-0" data-testid="sua-path" x-data="{
+                                    done: false,
+                                    async copy(text) {
+                                        try { await navigator.clipboard.writeText(text) } catch (e) {
+                                            const area = Object.assign(document.createElement('textarea'), { value: text });
+                                            area.style.position = 'fixed'; area.style.opacity = '0';
+                                            document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+                                        }
+                                        this.done = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.done = false, 2000);
+                                    },
+                                }">
+                                    <span class="sua-path" title="{{ $current['path'] }}">{{ $current['path'] }}</span>
+                                    <span class="sua-dot" aria-hidden="true">·</span>
+                                    <button type="button" class="dash-link sua-copy focus:outline-none focus:ring-0" :class="done && 'is-done'" @click="copy(@js($current['path']))" title="Copiar la ruta de la carpeta"><span x-text="done ? 'Ruta copiada' : 'Copiar ruta'">Copiar ruta</span></button>
+                                </p>
                             </div>
                         </section>
                     @endif
