@@ -26,6 +26,7 @@ class SuaBackupEvent extends Model
     public const DOWNLOADED = 'downloaded';
     public const DELETED = 'deleted';
     public const REPLACED = 'replaced';
+    public const UPLOADED = 'uploaded';
     public const USB_COPY = 'usb_copy';
 
     // Acceso a la carpeta compartida
@@ -49,6 +50,7 @@ class SuaBackupEvent extends Model
         self::DOWNLOADED => 'Descargado',
         self::DELETED => 'A la papelera',
         self::REPLACED => 'Reemplazado',
+        self::UPLOADED => 'Subido',
         self::USB_COPY => 'Copiado a USB',
         self::DENIED => 'Sin acceso',
         self::READABLE => 'Acceso recuperado',

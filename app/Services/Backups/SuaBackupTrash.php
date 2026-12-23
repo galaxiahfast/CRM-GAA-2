@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * «Eliminar» y «Editar» (reemplazar) un respaldo de SUA desde el CRM: nada se borra, el archivo se mueve a la papelera de la carpeta compartida
+ * «Eliminar» y «Editar» (reemplazar) un respaldo de SUA desde el CRM (y, desde Archivos, mandar una carpeta completa a la papelera): nada se borra, el archivo se mueve a la papelera de la carpeta compartida
  * (config sua-backups.trash_folder, «.papelera»), conservando su carpeta («.papelera\MARTIN…\ALUNA\…»), para poder
  * recuperarlo. La papelera empieza con punto: la página y la revisión automática no la cuentan como un usuario.
  * Queda en el historial quién lo eliminó y a dónde fue.
@@ -84,6 +84,42 @@ class SuaBackupTrash
         });
     }
 
+    /**
+     * Manda una carpeta completa (con todo lo que tiene) a la papelera, conservando dónde estaba: «.papelera\MARTIN…\ALUNA».
+     *
+     * @return array{name: string, from: string, to: string}
+     */
+    public function moveFolderToTrash(string $relative, User $user): array
+    {
+        return Cache::lock('sua-backups:monitor', 60)->block(10, function () use ($relative, $user): array {
+            $relative = trim(str_replace('\\', '/', $relative), '/');
+            $base = realpath($this->catalog->root());
+            $path = $relative === '' ? false : realpath($this->catalog->root().DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative));
+            $prefix = rtrim(str_replace('\\', '/', (string) $base), '/').'/';
+            if ($base === false || $path === false || ! is_dir($path)) {
+                throw new RuntimeException('La carpeta ya no está en la carpeta compartida.');
+            }
+            if (! str_starts_with(Str::lower(str_replace('\\', '/', $path)), Str::lower($prefix))
+                || Str::lower($relative) === Str::lower($this->folder()) || str_starts_with(Str::lower($relative), Str::lower($this->folder()).'/')) {
+                throw new RuntimeException('La ruta solicitada no está permitida.');
+            }
+            $to = $this->trash($path, $relative, true);
+            $machine = str_contains($relative, '/') ? Str::before($relative, '/') : $relative;
+
+            SuaBackupEvent::record(SuaBackupEvent::DELETED, [
+                'machine' => $machine, 'relative_path' => $relative, 'user_id' => $user->getKey(),
+                'message' => 'Se movió la carpeta, con todo lo que tenía, a la papelera: '.$to.'. Se puede recuperar desde ahí.',
+            ]);
+            // La revisión automática no anota «Carpeta ya no está» ni cada archivo de adentro como «Ya no está»
+            SuaBackupEntry::query()->where('machine', $machine)->whereNull('missing_at')->get()
+                ->filter(fn (SuaBackupEntry $row): bool => Str::lower($row->relative_path) === Str::lower($relative) || str_starts_with(Str::lower($row->relative_path), Str::lower($relative).'/'))
+                ->each(fn (SuaBackupEntry $row) => $row->forceFill(['missing_at' => now()])->save());
+            $this->catalog->forget();
+
+            return ['name' => basename($relative), 'from' => $relative, 'to' => $to];
+        });
+    }
+
     /** Ruta real y relativa del archivo de un token (nunca uno que ya está en la papelera). */
     private function locate(string $token): array
     {
@@ -98,7 +134,7 @@ class SuaBackupTrash
     }
 
     /** Mueve el archivo a la papelera con su misma carpeta y devuelve a dónde fue (relativo a la raíz). */
-    private function trash(string $path, string $relative): string
+    private function trash(string $path, string $relative, bool $isDir = false): string
     {
         $directory = dirname($relative) === '.' ? '' : dirname($relative);
         $targetDirectory = $this->catalog->root().DIRECTORY_SEPARATOR.$this->folder().($directory !== '' ? DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $directory) : '');
@@ -109,11 +145,14 @@ class SuaBackupTrash
         // Nunca encima de otro archivo de la papelera: «RESPSUA (2).TBK»
         $name = basename($relative);
         $target = $targetDirectory.DIRECTORY_SEPARATOR.$name;
+        // (una carpeta no lleva extensión: «12.-DICIEMBRE (2)», no «12 (2).-DICIEMBRE»)
+        $stem = $isDir ? $name : pathinfo($name, PATHINFO_FILENAME);
+        $extension = $isDir ? '' : pathinfo($name, PATHINFO_EXTENSION);
         for ($copy = 2; file_exists($target); $copy++) {
-            $target = $targetDirectory.DIRECTORY_SEPARATOR.pathinfo($name, PATHINFO_FILENAME).' ('.$copy.')'.(pathinfo($name, PATHINFO_EXTENSION) !== '' ? '.'.pathinfo($name, PATHINFO_EXTENSION) : '');
+            $target = $targetDirectory.DIRECTORY_SEPARATOR.$stem.' ('.$copy.')'.($extension !== '' ? '.'.$extension : '');
         }
         if (! $this->move($path, $target)) {
-            throw new RuntimeException('No se pudo mover el respaldo a la papelera. Puede que SUA o alguien lo tenga abierto.');
+            throw new RuntimeException($isDir ? 'No se pudo mover la carpeta a la papelera. Puede que SUA o alguien tenga abierto un archivo de ella.' : 'No se pudo mover el respaldo a la papelera. Puede que SUA o alguien lo tenga abierto.');
         }
 
         return trim(substr(str_replace('\\', '/', $target), strlen(rtrim(str_replace('\\', '/', $this->catalog->root()), '/'))), '/');
