@@ -686,8 +686,8 @@
         @endif
     </div>
     {{-- Globo de las tablas de respaldos: uno solo, creado una vez al final del body y fuera de lo que Livewire vuelve a dibujar
-         (si Livewire lo tocara al actualizarse sola la página, el globo quedaría visible, vacío y trabado). Se esconde al salir de
-         la fila, al desplazar la página o una tabla y cuando la fila ya no existe tras una actualización. --}}
+         (si Livewire lo tocara al actualizarse sola la página, el globo quedaría visible, vacío y trabado). Se esconde sobre los
+         iconos de Acción, al salir de la fila, al desplazar la página o una tabla y cuando la fila ya no existe tras una actualización. --}}
     @script
     <script>
         window.suaTip ??= (() => {
@@ -715,11 +715,16 @@
                     note.textContent = tip.note;
                     copied = false;
                     label();
-                    box.style.display = '';
                     api.move(event);
                 },
+                // Sobre los iconos de Acción (descargar, editar, eliminar) el globo se esconde; al salir de ellos vuelve
                 move(event) {
-                    if (!box || box.style.display === 'none') return;
+                    if (!box || !row) return;
+                    if (event.target.closest('.sua-actions, a, button')) {
+                        box.style.display = 'none';
+                        return;
+                    }
+                    box.style.display = '';
                     box.style.left = `clamp(300px, ${event.clientX}px, calc(100vw - 300px))`;
                     box.style.top = `${event.clientY}px`;
                 },
