@@ -322,9 +322,9 @@
                                     <div class="dash-card sua-table-card min-w-0 !p-0">
                                         <div class="attendance-scrollbar overflow-x-auto">
                                             <table class="sua-table sua-files">
-                                                <colgroup><col style="width: 17%;"><col style="width: 11%;"><col style="width: 18%;"><col><col style="width: 11%;"><col style="width: 14%;"></colgroup>
+                                                <colgroup><col style="width: 20%;"><col style="width: 13%;"><col><col style="width: 14%;"><col style="width: 17%;"></colgroup>
                                                 <thead>
-                                                    <tr><th scope="col">Fecha</th><th scope="col">Folio</th><th scope="col">Empresa</th><th scope="col">Archivo</th><th scope="col">Peso</th><th scope="col">Acción</th></tr>
+                                                    <tr><th scope="col">Fecha</th><th scope="col">Folio</th><th scope="col">Archivo/Empresa</th><th scope="col">Peso</th><th scope="col">Acción</th></tr>
                                                 </thead>
                                                 <tbody>
                                                     @foreach ($monthBackups as $backup)
@@ -333,13 +333,12 @@
                                                             {{-- Fecha y hora en que se guardó; si el nombre trae otra fecha, manda la del nombre (la de guardado, al pasar el cursor) --}}
                                                             <td title="{{ $sameDay ? 'Guardado el '.$dateTime($backup['modified_at']) : 'Fecha del nombre del respaldo · guardado el '.$dateTime($backup['modified_at']) }}">{{ $digits($sameDay ? $dateTime($backup['modified_at']) : $shortDate($backup['date'])) }}</td>
                                                             <td class="{{ $backup['folio'] ? '' : 'sua-muted' }}" title="{{ $backup['folio'] ? 'Folio que le puso el CRM al renombrarlo' : 'Todavía sin folio' }}">{{ $digits($folioCode($backup['folio'])) }}</td>
-                                                            <td><span class="sua-line {{ $backup['company'] ? '' : 'sua-muted' }}" title="{{ $backup['company'] ?? 'Sin carpeta de empresa' }}">{{ $backup['company'] ?? '—' }}</span></td>
-                                                            <td>
+                                                            @php $fullPath = $current['path'].DIRECTORY_SEPARATOR.($backup['folder'] !== '' ? str_replace('/', DIRECTORY_SEPARATOR, $backup['folder']).DIRECTORY_SEPARATOR : '').$backup['name']; @endphp
+                                                            {{-- Arriba el archivo y abajo la empresa; la ruta completa, al pasar el cursor --}}
+                                                            <td title="{{ $fullPath }}">
                                                                 <span class="sua-stack">
-                                                                    <span title="{{ $current['path'].DIRECTORY_SEPARATOR.($backup['folder'] !== '' ? str_replace('/', DIRECTORY_SEPARATOR, $backup['folder']).DIRECTORY_SEPARATOR : '').$backup['name'] }}">{{ $backup['name'] }}</span>
-                                                                    @if ($backup['folder'] !== '')
-                                                                        <span class="sua-folder" title="{{ $backup['folder'] }}">{{ $backup['folder'] }}</span>
-                                                                    @endif
+                                                                    <span>{{ $backup['name'] }}</span>
+                                                                    <span class="sua-folder">{{ $backup['company'] ?? 'Sin empresa' }}</span>
                                                                 </span>
                                                             </td>
                                                             <td>{{ $digits($bytes($backup['bytes'])) }}</td>

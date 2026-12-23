@@ -161,7 +161,9 @@ class SuaBackupsTest extends TestCase
             // «Hace 1 día» (no «Ayer») y la fecha de modificación con su hora
             ->assertSeeHtml('Hace <span class="sua-dg">1</span> día')
             ->assertDontSee('Ayer')
-            ->assertSeeHtml('<span class="sua-dg">1</span><span class="sua-dg">8</span>:<span class="sua-dg">0</span><span class="sua-dg">0</span>')
+            // Se guardó a las 18:00 UTC: en la hora de México son las 12:00
+            ->assertSeeHtml('<span class="sua-dg">1</span><span class="sua-dg">2</span>:<span class="sua-dg">0</span><span class="sua-dg">0</span>')
+            ->assertSee('Archivo/Empresa')
             // Una sola columna de fecha (con hora) y «Acción» sobre los iconos
             ->assertSee('Acción')
             ->assertDontSee('Modificado')

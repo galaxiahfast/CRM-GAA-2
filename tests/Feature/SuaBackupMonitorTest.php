@@ -392,5 +392,15 @@ class SuaBackupMonitorTest extends TestCase
         $this->monitor()->run();
         $this->assertSame(0, SuaBackupEvent::query()->where('type', SuaBackupEvent::MISSING)->count());
     }
-}
 
+    public function test_backup_dates_use_mexico_time_not_utc(): void
+    {
+        File::deleteDirectory($this->root);
+        // 1 de diciembre a las 03:00 UTC = 30 de noviembre a las 21:00 en México
+        $this->file('AXEL BLADIMIR DZUL PAT/RESPSUA.TBK', 'nov', '2026-12-01 03:00');
+
+        $backup = collect(app(SuaBackupCatalog::class)->catalog(true)['machines'])->firstWhere('name', 'AXEL BLADIMIR DZUL PAT')['backups'][0];
+        $this->assertSame('2026-11-30', $backup['date']);
+        $this->assertSame('2026-11-30 21:00', $backup['modified_at']);
+    }
+}

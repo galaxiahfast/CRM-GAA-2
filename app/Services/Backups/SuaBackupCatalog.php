@@ -53,6 +53,12 @@ class SuaBackupCatalog
         Cache::forget($this->cacheKey());
     }
 
+    /** Las fechas de los respaldos van en la hora de México (la del CRM), no en UTC */
+    private function timezone(): string
+    {
+        return (string) config('time-control.timezone', config('app.timezone'));
+    }
+
     private function cacheKey(): string
     {
         return 'sua-backups:catalog:'.hash('sha256', $this->normalize($this->root()));
@@ -149,7 +155,7 @@ class SuaBackupCatalog
             // Un respaldo suelto en la raíz no es de nadie: se avisa aparte (no se puede descargar desde aquí)
             if ($folder->isFile()) {
                 $result['loose'][] = ['name' => $folder->getFilename(), 'bytes' => (int) $folder->getSize(), 'folio' => $this->folioFrom($folder->getFilename()),
-                    'modified_at' => Carbon::createFromTimestamp($folder->getMTime())->timezone(config('app.timezone'))->format('Y-m-d H:i')];
+                    'modified_at' => Carbon::createFromTimestamp($folder->getMTime())->timezone($this->timezone())->format('Y-m-d H:i')];
 
                 continue;
             }
@@ -206,8 +212,9 @@ class SuaBackupCatalog
         // Se respalda una vez al mes: está al día si su último respaldo es de este mes o del anterior (el de este mes
         // puede hacerse hasta el último día). Atrasado cuando pasó un mes completo sin respaldo.
         $months = max(1, (int) config('sua-backups.stale_months', 1));
-        $stale = $last !== null && Carbon::parse($last['date'])->startOfMonth()->lt(today()->startOfMonth()->subMonthsNoOverflow($months));
-        $age = $last ? (int) Carbon::parse($last['date'])->startOfDay()->diffInDays(today(), false) : null;
+        $today = Carbon::parse(now($this->timezone())->toDateString());
+        $stale = $last !== null && Carbon::parse($last['date'])->startOfMonth()->lt($today->copy()->startOfMonth()->subMonthsNoOverflow($months));
+        $age = $last ? (int) Carbon::parse($last['date'])->startOfDay()->diffInDays($today, false) : null;
         $rootDenied = in_array($this->relative($folder->getPathname()), $denied, true);
 
         return [
@@ -237,7 +244,7 @@ class SuaBackupCatalog
         $relative = $this->relative($file->getPathname());
         $inside = Str::after(str_replace('\\', '/', $relative), $machine.'/');
         $folder = str_contains($inside, '/') ? Str::beforeLast($inside, '/') : '';
-        $modified = Carbon::createFromTimestamp($file->getMTime())->timezone(config('app.timezone'));
+        $modified = Carbon::createFromTimestamp($file->getMTime())->timezone($this->timezone());
         // La fecha del nombre del archivo manda; si no trae, la de su carpeta; si tampoco, la de modificación
         $date = $this->dateFrom($file->getFilename()) ?? ($folder !== '' ? $this->dateFrom($folder) : null);
 
