@@ -56,31 +56,6 @@
         ->sortBy(fn (array $row): string => \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($row[0])))
         ->values()
         ->all();
-    // Globo de las tablas de respaldos: sigue al puntero y, con un clic en la fila (fuera de los iconos), copia la ruta completa
-    $balloonData = <<<'JS'
-        {
-            tip: null, x: 0, y: 0, copied: false,
-            show(event, tip) { this.tip = tip; this.copied = false; this.move(event); },
-            move(event) { this.x = event.clientX; this.y = event.clientY; },
-            async copy(event, text) {
-                if (event.target.closest('a, button')) return;
-                try { await navigator.clipboard.writeText(text) } catch (e) {
-                    const area = Object.assign(document.createElement('textarea'), { value: text });
-                    area.style.position = 'fixed'; area.style.opacity = '0';
-                    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
-                }
-                this.copied = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.copied = false, 2000);
-            },
-        }
-        JS;
-    $balloon = <<<'HTML'
-        <template x-teleport="body">
-            <div x-show="tip" x-cloak class="sua-balloon" role="tooltip" :style="`left: clamp(300px, ${x}px, calc(100vw - 300px)); top: ${y}px;`">
-                <span class="sua-balloon-path" x-text="tip?.path"></span>
-                <span class="sua-balloon-note"><span x-text="tip?.note"></span> · <span :class="copied && 'is-copied'" x-text="copied ? 'Ruta copiada' : 'Clic para copiar la ruta'"></span></span>
-            </div>
-        </template>
-        HTML;
 @endphp
 
 {{-- Documentos › Respaldos de SUA, con el diseño de Inicio, Reloj Checador y Gráficos Generales: título de 30px, tarjetas
@@ -387,12 +362,9 @@
                                         $monthCompanies = collect($monthBackups)->pluck('company')->filter()->unique()->count();
                                         $monthBytes = (int) collect($monthBackups)->sum('bytes');
                                     @endphp
-                                    {{-- Al pasar el puntero por una fila aparece un globo con la ruta completa del archivo (va en el body para que la tarjeta
-                                         no lo recorte); con un clic en la fila (fuera de los iconos) se copia esa ruta --}}
-                                    <div class="dash-card sua-table-card min-w-0 !p-0"
-                                         x-data="{{ $balloonData }}"
-                                         @scroll.window.passive="tip = null">
-                                        {!! $balloon !!}
+                                    {{-- Al pasar el puntero por una fila aparece un globo con la ruta completa del archivo; con un clic en la fila
+                                         (fuera de los iconos) se copia esa ruta. El globo es uno solo para toda la página (ver @script al final) --}}
+                                    <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
                                         <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                             <table class="sua-table sua-files">
                                                 <colgroup><col style="width: 22%;"><col><col style="width: 16%;"><col style="width: 19%;"></colgroup>
@@ -406,7 +378,7 @@
                                                             $fullPath = $current['path'].DIRECTORY_SEPARATOR.($backup['folder'] !== '' ? str_replace('/', DIRECTORY_SEPARATOR, $backup['folder']).DIRECTORY_SEPARATOR : '').$backup['name'];
                                                             $tip = ['path' => $fullPath, 'note' => ($sameDay ? 'Se guardó el ' : 'La fecha sale del nombre · se guardó el ').$dateTime($backup['modified_at']).' · '.$bytes($backup['bytes'])];
                                                         @endphp
-                                                        <tr wire:key="sua-file-{{ $backup['token'] }}" @mouseenter="show($event, @js($tip))" @mousemove="move($event)" @mouseleave="tip = null" @click="copy($event, @js($fullPath))">
+                                                        <tr wire:key="sua-file-{{ $backup['token'] }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                                             {{-- Fecha y hora en que se guardó; si el nombre trae otra fecha, manda la del nombre --}}
                                                             <td>{{ $digits($sameDay ? $dateTime($backup['modified_at']) : $shortDate($backup['date'])) }}</td>
                                                             {{-- Arriba el archivo y abajo la empresa --}}
@@ -465,8 +437,7 @@
                                     <p class="dash-muted">{{ $looseOne ? 'Está fuera de las carpetas de las personas: muévelo a la carpeta de quien lo hizo para verlo aquí.' : 'Están fuera de las carpetas de las personas: muévelos a la carpeta de quien los hizo para verlos aquí.' }}</p>
                                 </div>
                             </div>
-                            <div class="dash-card sua-table-card min-w-0 !p-0" x-data="{{ $balloonData }}" @scroll.window.passive="tip = null">
-                                {!! $balloon !!}
+                            <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
                                 <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                     <table class="sua-table sua-files sua-loose">
                                         <colgroup><col style="width: 22%;"><col><col style="width: 16%;"></colgroup>
@@ -479,7 +450,7 @@
                                                     $fullPath = $root.DIRECTORY_SEPARATOR.$file['name'];
                                                     $tip = ['path' => $fullPath, 'note' => 'Se guardó el '.$dateTime($file['modified_at']).' · '.$bytes($file['bytes'])];
                                                 @endphp
-                                                <tr wire:key="sua-loose-{{ md5($file['name']) }}" @mouseenter="show($event, @js($tip))" @mousemove="move($event)" @mouseleave="tip = null" @click="copy($event, @js($fullPath))">
+                                                <tr wire:key="sua-loose-{{ md5($file['name']) }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                                     <td>{{ $digits($dateTime($file['modified_at'])) }}</td>
                                                     <td>{{ $file['name'] }}</td>
                                                     <td>{{ $digits($bytes($file['bytes'])) }}</td>
@@ -651,4 +622,71 @@
         </div>
         @endif
     </div>
+    {{-- Globo de las tablas de respaldos: uno solo, creado una vez al final del body y fuera de lo que Livewire vuelve a dibujar
+         (si Livewire lo tocara al actualizarse sola la página, el globo quedaría visible, vacío y trabado). Se esconde al salir de
+         la fila, al desplazar la página o una tabla y cuando la fila ya no existe tras una actualización. --}}
+    @script
+    <script>
+        window.suaTip ??= (() => {
+            let box, path, note, state, row = null, timer, copied = false;
+            const ensure = () => {
+                if (box?.isConnected) return;
+                box = document.createElement('div');
+                box.className = 'sua-balloon';
+                box.setAttribute('role', 'tooltip');
+                box.style.display = 'none';
+                box.innerHTML = '<span class="sua-balloon-path"></span><span class="sua-balloon-note"><span></span> · <span></span></span>';
+                path = box.children[0];
+                [note, state] = box.children[1].children;
+                document.body.appendChild(box);
+            };
+            const label = () => {
+                state.textContent = copied ? 'Ruta copiada' : 'Clic para copiar la ruta';
+                state.classList.toggle('is-copied', copied);
+            };
+            const api = {
+                show(event, tip) {
+                    ensure();
+                    row = event.currentTarget;
+                    path.textContent = tip.path;
+                    note.textContent = tip.note;
+                    copied = false;
+                    label();
+                    box.style.display = '';
+                    api.move(event);
+                },
+                move(event) {
+                    if (!box || box.style.display === 'none') return;
+                    box.style.left = `clamp(300px, ${event.clientX}px, calc(100vw - 300px))`;
+                    box.style.top = `${event.clientY}px`;
+                },
+                hide() {
+                    row = null;
+                    if (box) box.style.display = 'none';
+                },
+                async copy(event, text) {
+                    if (event.target.closest('a, button')) return;
+                    try { await navigator.clipboard.writeText(text); } catch (error) {
+                        const area = Object.assign(document.createElement('textarea'), { value: text });
+                        area.style.position = 'fixed';
+                        area.style.opacity = '0';
+                        document.body.appendChild(area);
+                        area.select();
+                        document.execCommand('copy');
+                        area.remove();
+                    }
+                    ensure();
+                    copied = true;
+                    label();
+                    clearTimeout(timer);
+                    timer = setTimeout(() => { copied = false; label(); }, 2000);
+                },
+            };
+            addEventListener('scroll', api.hide, { capture: true, passive: true });
+            document.addEventListener('livewire:navigating', api.hide);
+            Livewire.hook('morphed', () => requestAnimationFrame(() => { if (row && (!row.isConnected || !row.matches(':hover'))) api.hide(); }));
+            return api;
+        })();
+    </script>
+    @endscript
 </div>
