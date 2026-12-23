@@ -111,8 +111,10 @@
            Coincidencia se reparten lo que queda. (En columnas de tabla Chrome no respeta max() con porcentajes.) */
         [data-sua-backups] .sua-users .sua-w-user { width: 370px; }
         [data-sua-backups] .sua-users .sua-w-date { width: 190px; }
-        /* En pantallas angostas se esconden Respaldos y Peso (ya aparecen arriba de la tabla de respaldos del usuario elegido) */
-        @container sua (max-width: 859px) {
+        /* Si la tabla mide menos de 940px (pantallas angostas, o con el Resumen a un lado) se esconden Respaldos y Peso: ya
+           aparecen arriba de la tabla de respaldos del usuario elegido. Así nada se sale de su celda */
+        [data-sua-backups] .sua-users-box { container: sua-users / inline-size; }
+        @container sua-users (max-width: 939px) {
             [data-sua-backups] .sua-users .sua-wide { display: none; }
             [data-sua-backups] .sua-users .sua-w-user { width: auto; }
             [data-sua-backups] .sua-users .sua-w-date { width: 26%; }
@@ -205,7 +207,9 @@
         [data-sua-backups] .sua-history.is-all { min-width: 660px; }
         [data-sua-backups] td > .sua-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 20px; }
-        [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
+        /* Renglones de una misma celda: 20px de la base de uno a lo alto de las mayúsculas del siguiente. Cada renglón mide
+           15px y la tinta de las mayúsculas unos 11px, así que el hueco entre renglones es de 16px */
+        [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 16px; }
         [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-strong { font-weight: 600; }
         /* Acciones de cada respaldo: iconos de 40px con borde gris; al pasar el cursor cambia el fondo (descargar) o se pone en rojo (eliminar) */
@@ -396,7 +400,7 @@
                                 </label>
                             @endif
                             <div class="dash-card sua-table-card min-w-0 !p-0">
-                                <div class="attendance-scrollbar sua-scroll overflow-x-auto">
+                                <div class="attendance-scrollbar sua-scroll sua-users-box overflow-x-auto">
                                     <table class="sua-table sua-users" data-testid="sua-users">
                                         <thead>
                                             <tr><th scope="col" class="sua-w-user">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-wide">Respaldos</th><th scope="col" class="sua-wide">Peso</th><th scope="col" class="sua-w-coin">Coincidencia</th></tr>
