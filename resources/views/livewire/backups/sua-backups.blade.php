@@ -169,10 +169,6 @@
         [data-sua-backups] .sua-history.is-all { min-width: 660px; }
         [data-sua-backups] td > .sua-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 20px; }
-        [data-sua-backups] .sua-path-line { display: flex; min-width: 0; align-items: baseline; }
-        [data-sua-backups] .sua-dot { flex: none; margin-inline: .35em; }
-        [data-sua-backups] .sua-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        [data-sua-backups] .sua-copy { flex: none; white-space: nowrap; }
         [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
         [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-strong { font-weight: 600; }
@@ -443,22 +439,6 @@
                                         <p class="dash-muted">Se muestran los primeros {{ count($current['backups']) }} archivos de esta carpeta.</p>
                                     @endif
                                 @endif
-                                {{-- Debajo de la tabla: la ruta de la carpeta del usuario y «Copiar ruta» --}}
-                                <p class="dash-muted sua-path-line !mt-0" data-testid="sua-path" x-data="{
-                                    done: false,
-                                    async copy(text) {
-                                        try { await navigator.clipboard.writeText(text) } catch (e) {
-                                            const area = Object.assign(document.createElement('textarea'), { value: text });
-                                            area.style.position = 'fixed'; area.style.opacity = '0';
-                                            document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
-                                        }
-                                        this.done = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.done = false, 2000);
-                                    },
-                                }">
-                                    <span class="sua-path" title="{{ $current['path'] }}">{{ $current['path'] }}</span>
-                                    <span class="sua-dot" aria-hidden="true">·</span>
-                                    <button type="button" class="dash-link sua-copy focus:outline-none focus:ring-0" :class="done && 'is-done'" @click="copy(@js($current['path']))" title="Copiar la ruta de la carpeta"><span x-text="done ? 'Ruta copiada' : 'Copiar ruta'">Copiar ruta</span></button>
-                                </p>
                             </div>
                         </section>
                     @endif

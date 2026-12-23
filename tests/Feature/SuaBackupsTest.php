@@ -182,7 +182,8 @@ class SuaBackupsTest extends TestCase
             ->assertDontSee(['Revisado a las', 'Actualizar'])
             ->assertSee('Se actualiza sola cada 2 minutos')
             ->assertSee('RESPALDO SUA 21-12-2026.zip')
-            ->assertSee(['Copiar ruta', $this->root.DIRECTORY_SEPARATOR.'CARLOS JESUS CAMPOS YAH'])
+            // Sin la línea de la ruta de la carpeta: la ruta de cada archivo está en el globo de su fila
+            ->assertDontSee('Copiar ruta')
             ->assertDontSee('desktop.ini')
             // El archivo suelto en la raíz no es de nadie: se avisa aparte, sin descarga
             ->assertSee(['Respaldo suelto en la raíz', 'suelto.txt']);
