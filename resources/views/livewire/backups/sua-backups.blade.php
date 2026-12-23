@@ -136,6 +136,18 @@
         [data-sua-backups] .sua-users tbody tr.is-on td,
         html.module-dark-theme #main-content [data-sua-backups] .sua-users tbody tr.is-on td { background: var(--panel-hover) !important; }
         [data-sua-backups] .sua-files { min-width: 620px; }
+        [data-sua-backups] .sua-files tfoot td { border-top: 1px solid var(--panel-border); font-weight: 600; }
+        /* La fila bajo el puntero cambia un poco de fondo, como la fila elegida de Usuarios */
+        [data-sua-backups] .sua-files tbody td { transition: background-color 150ms ease; }
+        [data-sua-backups] .sua-files tbody tr:hover td,
+        html.module-dark-theme #main-content [data-sua-backups] .sua-files tbody tr:hover td { background: var(--panel-hover) !important; }
+        /* Globo con la ruta completa: sigue al puntero, arriba de él */
+        .sua-balloon { position: fixed; z-index: 120; display: flex; max-width: 560px; flex-direction: column; gap: 10px; padding: 15px 20px; border-radius: 12px; background: #18181b; color: #fff; font-size: 14px; line-height: 20px; pointer-events: none; transform: translate(-50%, calc(-100% - 15px)); box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+        .sua-balloon::after { content: ""; position: absolute; left: 50%; bottom: -6px; height: 12px; width: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+        .sua-balloon-path { overflow-wrap: anywhere; }
+        .sua-balloon-note { color: #a1a1aa; }
+        html.module-dark-theme .sua-balloon { background: #fafafa; color: #18181b; }
+        html.module-dark-theme .sua-balloon-note { color: #52525b; }
         [data-sua-backups] .sua-history { min-width: 600px; }
         /* «Qué pasó» nunca se encima con el Detalle: si no cabe, baja de renglón */
         [data-sua-backups] .sua-history .sua-state { white-space: normal; line-height: 20px; }
@@ -342,7 +354,20 @@
                                 @if ($current['access'] !== 'none' && $current['backups'] === [])
                                     <p class="dash-card sua-muted" role="status">Esta carpeta todavía no tiene respaldos.</p>
                                 @elseif ($current['backups'] !== [])
-                                    <div class="dash-card sua-table-card min-w-0 !p-0">
+                                    @php
+                                        $monthCompanies = collect($monthBackups)->pluck('company')->filter()->unique()->count();
+                                        $monthBytes = (int) collect($monthBackups)->sum('bytes');
+                                    @endphp
+                                    {{-- Al pasar el puntero por una fila aparece un globo con la ruta completa del archivo (va en el body para que la tarjeta no lo recorte) --}}
+                                    <div class="dash-card sua-table-card min-w-0 !p-0"
+                                         x-data="{ tip: null, x: 0, y: 0, show(event, tip) { this.tip = tip; this.move(event); }, move(event) { this.x = event.clientX; this.y = event.clientY; } }"
+                                         @scroll.window.passive="tip = null">
+                                        <template x-teleport="body">
+                                            <div x-show="tip" x-cloak class="sua-balloon" role="tooltip" :style="`left: clamp(300px, ${x}px, calc(100vw - 300px)); top: ${y}px;`">
+                                                <span class="sua-balloon-path" x-text="tip?.path"></span>
+                                                <span class="sua-balloon-note" x-text="tip?.note"></span>
+                                            </div>
+                                        </template>
                                         <div class="attendance-scrollbar overflow-x-auto">
                                             <table class="sua-table sua-files">
                                                 <colgroup><col style="width: 22%;"><col><col style="width: 16%;"><col style="width: 19%;"></colgroup>
@@ -351,13 +376,16 @@
                                                 </thead>
                                                 <tbody>
                                                     @foreach ($monthBackups as $backup)
-                                                        <tr wire:key="sua-file-{{ $backup['token'] }}">
-                                                            @php $sameDay = substr($backup['modified_at'], 0, 10) === $backup['date']; @endphp
-                                                            {{-- Fecha y hora en que se guardó; si el nombre trae otra fecha, manda la del nombre (la de guardado, al pasar el cursor) --}}
-                                                            <td title="{{ $sameDay ? 'Guardado el '.$dateTime($backup['modified_at']) : 'Fecha del nombre del respaldo · guardado el '.$dateTime($backup['modified_at']) }}">{{ $digits($sameDay ? $dateTime($backup['modified_at']) : $shortDate($backup['date'])) }}</td>
-                                                            @php $fullPath = $current['path'].DIRECTORY_SEPARATOR.($backup['folder'] !== '' ? str_replace('/', DIRECTORY_SEPARATOR, $backup['folder']).DIRECTORY_SEPARATOR : '').$backup['name']; @endphp
-                                                            {{-- Arriba el archivo y abajo la empresa; la ruta completa, al pasar el cursor --}}
-                                                            <td title="{{ $fullPath }}">
+                                                        @php
+                                                            $sameDay = substr($backup['modified_at'], 0, 10) === $backup['date'];
+                                                            $fullPath = $current['path'].DIRECTORY_SEPARATOR.($backup['folder'] !== '' ? str_replace('/', DIRECTORY_SEPARATOR, $backup['folder']).DIRECTORY_SEPARATOR : '').$backup['name'];
+                                                            $tip = ['path' => $fullPath, 'note' => ($sameDay ? 'Se guardó el ' : 'La fecha sale del nombre · se guardó el ').$dateTime($backup['modified_at']).' · '.$bytes($backup['bytes'])];
+                                                        @endphp
+                                                        <tr wire:key="sua-file-{{ $backup['token'] }}" @mouseenter="show($event, @js($tip))" @mousemove="move($event)" @mouseleave="tip = null">
+                                                            {{-- Fecha y hora en que se guardó; si el nombre trae otra fecha, manda la del nombre --}}
+                                                            <td>{{ $digits($sameDay ? $dateTime($backup['modified_at']) : $shortDate($backup['date'])) }}</td>
+                                                            {{-- Arriba el archivo y abajo la empresa --}}
+                                                            <td>
                                                                 <span class="sua-stack">
                                                                     <span>{{ $backup['name'] }}</span>
                                                                     <span class="sua-folder">{{ $backup['company'] ?? 'Sin empresa' }}</span>
@@ -378,6 +406,15 @@
                                                         </tr>
                                                     @endforeach
                                                 </tbody>
+                                                {{-- Pie: totales del mes que se ve --}}
+                                                <tfoot>
+                                                    <tr>
+                                                        <td>Total</td>
+                                                        <td>{{ $digits($plural(count($monthBackups), 'archivo', 'archivos')) }} · {{ $digits($plural($monthCompanies, 'empresa', 'empresas')) }}</td>
+                                                        <td>{{ $digits($bytes($monthBytes)) }}</td>
+                                                        <td></td>
+                                                    </tr>
+                                                </tfoot>
                                             </table>
                                         </div>
                                     </div>

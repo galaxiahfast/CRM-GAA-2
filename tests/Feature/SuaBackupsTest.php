@@ -164,6 +164,11 @@ class SuaBackupsTest extends TestCase
             // Se guardó a las 18:00 UTC: en la hora de México son las 12:00
             ->assertSeeHtml('<span class="sua-dg">1</span><span class="sua-dg">2</span>:<span class="sua-dg">0</span><span class="sua-dg">0</span>')
             ->assertSee('Archivo/Empresa')
+            // Pie con los totales y, al pasar el puntero por una fila, un globo con la ruta completa
+            ->assertSeeHtml('<tfoot>')
+            ->assertSee('Total')
+            ->assertSeeHtml('class="sua-balloon"')
+            ->assertSee('@mouseenter="show($event', false)
             // Sin columna Folio: el folio ya va en el nombre del archivo
             ->assertDontSeeHtml('<th scope="col">Folio</th>')
             // Una sola columna de fecha (con hora) y «Acción» sobre los iconos
