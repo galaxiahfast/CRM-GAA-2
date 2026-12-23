@@ -162,6 +162,9 @@ class SuaBackupsTest extends TestCase
             ->assertSeeHtml('Hace <span class="sua-dg">1</span> día')
             ->assertDontSee('Ayer')
             ->assertSeeHtml('<span class="sua-dg">1</span><span class="sua-dg">8</span>:<span class="sua-dg">0</span><span class="sua-dg">0</span>')
+            // Una sola columna de fecha (con hora) y «Acción» sobre los iconos
+            ->assertSee('Acción')
+            ->assertDontSee('Modificado')
             ->assertSee(['Acceso/Estado', 'Acceso: Correcto', 'Estado: Al día', 'Estado: Atrasado', 'sua-light is-good', 'sua-light is-bad'], false)
             ->assertSee('wire:poll.120s="poll"', false)
             ->assertSee(['Copiar a USB', 'En preparación', 'Buscando memorias USB'])

@@ -104,8 +104,10 @@
         html.module-dark-theme [data-sua-backups] .sua-light.is-bad { color: #f87171; }
         [data-sua-backups] .sua-users tbody tr { cursor: pointer; }
         [data-sua-backups] .sua-users tbody tr:focus { outline: none; }
-        [data-sua-backups] .sua-users .sua-strong { transition: color 150ms ease; }
-        [data-sua-backups] .sua-users tbody tr:is(:hover, :focus-visible, .is-on) .sua-strong { color: var(--panel-accent); }
+        /* La fila elegida se marca con un fondo apenas distinto (en las celdas: así no tapa las esquinas de la tarjeta) */
+        [data-sua-backups] .sua-users tbody td { transition: background-color 150ms ease; }
+        [data-sua-backups] .sua-users tbody tr.is-on td,
+        html.module-dark-theme #main-content [data-sua-backups] .sua-users tbody tr.is-on td { background: var(--panel-hover) !important; }
         [data-sua-backups] .sua-files { min-width: 1000px; }
         [data-sua-backups] .sua-history { min-width: 700px; }
         [data-sua-backups] .sua-history.is-all { min-width: 860px; }
@@ -315,14 +317,16 @@
                                     <div class="dash-card sua-table-card min-w-0 !p-0">
                                         <div class="attendance-scrollbar overflow-x-auto">
                                             <table class="sua-table sua-files">
-                                                <colgroup><col style="width: 13%;"><col style="width: 11%;"><col style="width: 16%;"><col><col style="width: 11%;"><col style="width: 16%;"><col style="width: 14%;"></colgroup>
+                                                <colgroup><col style="width: 17%;"><col style="width: 11%;"><col style="width: 18%;"><col><col style="width: 11%;"><col style="width: 14%;"></colgroup>
                                                 <thead>
-                                                    <tr><th scope="col">Fecha</th><th scope="col">Folio</th><th scope="col">Empresa</th><th scope="col">Archivo</th><th scope="col">Peso</th><th scope="col">Modificado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr>
+                                                    <tr><th scope="col">Fecha</th><th scope="col">Folio</th><th scope="col">Empresa</th><th scope="col">Archivo</th><th scope="col">Peso</th><th scope="col">Acción</th></tr>
                                                 </thead>
                                                 <tbody>
                                                     @foreach ($monthBackups as $backup)
                                                         <tr wire:key="sua-file-{{ $backup['token'] }}">
-                                                            <td title="{{ $backup['date_source'] === 'name' ? 'Fecha del nombre del respaldo' : 'Fecha de modificación del archivo' }}">{{ $digits($shortDate($backup['date'])) }}</td>
+                                                            @php $sameDay = substr($backup['modified_at'], 0, 10) === $backup['date']; @endphp
+                                                            {{-- Fecha y hora en que se guardó; si el nombre trae otra fecha, manda la del nombre (la de guardado, al pasar el cursor) --}}
+                                                            <td title="{{ $sameDay ? 'Guardado el '.$dateTime($backup['modified_at']) : 'Fecha del nombre del respaldo · guardado el '.$dateTime($backup['modified_at']) }}">{{ $digits($sameDay ? $dateTime($backup['modified_at']) : $shortDate($backup['date'])) }}</td>
                                                             <td class="{{ $backup['folio'] ? '' : 'sua-muted' }}" title="{{ $backup['folio'] ? 'Folio que le puso el CRM al renombrarlo' : 'Todavía sin folio' }}">{{ $digits($folioCode($backup['folio'])) }}</td>
                                                             <td><span class="sua-line {{ $backup['company'] ? '' : 'sua-muted' }}" title="{{ $backup['company'] ?? 'Sin carpeta de empresa' }}">{{ $backup['company'] ?? '—' }}</span></td>
                                                             <td>
@@ -334,7 +338,6 @@
                                                                 </span>
                                                             </td>
                                                             <td>{{ $digits($bytes($backup['bytes'])) }}</td>
-                                                            <td>{{ $digits($dateTime($backup['modified_at'])) }}</td>
                                                             @php $restoreName = \Illuminate\Support\Str::of($backup['name'])->replaceMatches('/^\d{4}-\d{2}-\d{2}_F\d{3,}_/i', ''); @endphp
                                                             <td>
                                                                 <span class="sua-actions">
