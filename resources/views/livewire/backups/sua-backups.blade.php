@@ -111,7 +111,7 @@
             [data-sua-backups] .sua-aside { grid-template-columns: minmax(0, 1fr); }
         }
         [data-sua-backups] .sua-users { min-width: 560px; }
-        [data-sua-backups] .sua-users .sua-w-date { width: 18%; min-width: 160px; }
+        [data-sua-backups] .sua-users .sua-w-date { width: 18%; min-width: 180px; }
         [data-sua-backups] .sua-users .sua-w-num { width: 14%; }
         [data-sua-backups] .sua-users .sua-w-lights { width: 18%; }
         /* En pantallas angostas se esconden Respaldos y Peso (ya aparecen arriba de la tabla de respaldos del usuario elegido) */
@@ -410,9 +410,16 @@
                                                             <span title="{{ $item['name'] }} · {{ $item['path'] }}">{{ $item['name'] }}</span>
                                                         </span>
                                                     </td>
+                                                    @php
+                                                        // Con hora, como en la tabla de archivos: la de cuando se guardó, si es del mismo día que la fecha del respaldo
+                                                        $lastSaved = $item['last_modified_at'] ?? ($item['backups'][0]['modified_at'] ?? null);
+                                                        $lastText = $item['last_date'] && $lastSaved && substr($lastSaved, 0, 10) === $item['last_date']
+                                                            ? $dateTime($lastSaved)
+                                                            : $shortDate($item['last_date']);
+                                                    @endphp
                                                     <td>
                                                         <span class="sua-stack">
-                                                            <span>{{ $digits($shortDate($item['last_date'])) }}</span>
+                                                            <span>{{ $digits($lastText) }}</span>
                                                             <span class="sua-muted">{{ $digits($ago($item['age_days'])) }}</span>
                                                         </span>
                                                     </td>

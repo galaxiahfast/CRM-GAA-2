@@ -105,6 +105,8 @@ class SuaBackupsTest extends TestCase
         $this->assertSame(['full', 'full', 'full'], array_column($catalog['machines'], 'access'));
         $this->assertSame(strlen('zip reciente') + strlen('mdb'), $carlos['bytes']);
         $this->assertSame('RESPALDO SUA 21-12-2026.zip', $carlos['last_name']);
+        // La hora del último respaldo (para mostrarla junto a su fecha en la tabla de usuarios)
+        $this->assertSame($carlos['backups'][0]['modified_at'], $carlos['last_modified_at']);
         $this->assertSame($this->root.DIRECTORY_SEPARATOR.'MARTIN GEOVANY POLANCO PINEDA', $martin['path']);
     }
 

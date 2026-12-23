@@ -232,6 +232,7 @@ class SuaBackupCatalog
             'count' => count($backups),
             'bytes' => array_sum(array_column($backups, 'bytes')),
             'last_date' => $last['date'] ?? null,
+            'last_modified_at' => $last['modified_at'] ?? null,
             'last_name' => $last['name'] ?? null,
             'last_bytes' => $last['bytes'] ?? 0,
             'age_days' => $age,
