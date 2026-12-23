@@ -10,18 +10,17 @@
     $digits = fn (string $text) => new \Illuminate\Support\HtmlString('<span class="sua-num">'.preg_replace('/\d/', '<span class="sua-dg">$0</span>', e($text)).'</span>');
     $longDate = fn (?string $date): string => $date ? \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Carbon::parse($date)->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY')) : 'Sin respaldos';
     $shortDate = fn (?string $date): string => $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y') : '—';
-    $dateTime = fn (string $value): string => \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i');
     $ago = function (?int $days): string {
         if ($days === null) return 'Sin respaldos';
         if ($days <= 0) return 'Hoy';
-        if ($days === 1) return 'Ayer';
+        if ($days === 1) return 'Hace 1 día';
         return 'Hace '.$days.' días';
     };
     $plural = fn (int $count, string $one, string $many): string => $count.' '.($count === 1 ? $one : $many);
     $statusText = ['ok' => 'Al día', 'stale' => 'Atrasado', 'empty' => 'Sin respaldos'];
     $accessText = ['full' => 'Correcto', 'partial' => 'Incompleto', 'none' => 'Sin acceso'];
-    $checkIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-    $crossIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10M17 7 7 17"/></svg>';
+    $checkIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    $crossIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10M17 7 7 17"/></svg>';
     $initials = fn (string $name): string => collect(preg_split('/\s+/', trim($name)))->filter()->take(2)->map(fn ($word) => mb_substr($word, 0, 1))->implode('');
     $all = collect($machines);
     $totalBytes = (int) $all->sum('bytes');
@@ -97,10 +96,11 @@
         [data-sua-backups] .sua-users td:not(:first-child) .sua-stack { align-items: center; }
         /* Acceso/Estado: dos iconos, verde bien y rojo mal */
         [data-sua-backups] .sua-lights { display: inline-flex; align-items: center; justify-content: center; gap: 20px; vertical-align: middle; }
-        [data-sua-backups] .sua-light { display: inline-flex; height: 30px; width: 30px; align-items: center; justify-content: center; border-radius: 9999px; color: #fff; }
-        [data-sua-backups] .sua-light > svg { height: 16px; width: 16px; }
-        [data-sua-backups] .sua-light.is-good { background: #16a34a; }
-        [data-sua-backups] .sua-light.is-bad { background: #dc2626; }
+        [data-sua-backups] .sua-light { display: inline-flex; height: 15px; width: 15px; flex: none; }
+        [data-sua-backups] .sua-light > svg { height: 15px; width: 15px; }
+        [data-sua-backups] .sua-light.is-good { color: var(--dash-green); }
+        [data-sua-backups] .sua-light.is-bad { color: #dc2626; }
+        html.module-dark-theme [data-sua-backups] .sua-light.is-bad { color: #f87171; }
         [data-sua-backups] .sua-users tbody tr { cursor: pointer; }
         [data-sua-backups] .sua-users tbody tr:focus { outline: none; }
         [data-sua-backups] .sua-users .sua-strong { transition: color 150ms ease; }
@@ -110,7 +110,8 @@
         [data-sua-backups] .sua-history.is-all { min-width: 860px; }
         [data-sua-backups] td > .sua-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 20px; }
-        [data-sua-backups] .sua-path-line { display: flex; min-width: 0; align-items: baseline; gap: 20px; }
+        [data-sua-backups] .sua-path-line { display: flex; min-width: 0; align-items: baseline; }
+        [data-sua-backups] .sua-dot { flex: none; margin-inline: .35em; }
         [data-sua-backups] .sua-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-copy { flex: none; white-space: nowrap; }
         [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
@@ -286,6 +287,7 @@
                                         },
                                     }">
                                         <span class="sua-path" title="{{ $current['path'] }}">{{ $current['path'] }}</span>
+                                        <span class="sua-dot" aria-hidden="true">·</span>
                                         <button type="button" class="dash-link sua-copy focus:outline-none focus:ring-0" :class="done && 'is-done'" @click="copy(@js($current['path']))" title="Copiar la ruta de la carpeta"><span x-text="done ? 'Ruta copiada' : 'Copiar ruta'">Copiar ruta</span></button>
                                     </p>
                                 </div>
@@ -331,7 +333,7 @@
                                                                 </span>
                                                             </td>
                                                             <td>{{ $digits($bytes($backup['bytes'])) }}</td>
-                                                            <td>{{ $digits($dateTime($backup['modified_at'])) }}</td>
+                                                            <td>{{ $digits($shortDate(substr($backup['modified_at'], 0, 10))) }}</td>
                                                             @php $restoreName = \Illuminate\Support\Str::of($backup['name'])->replaceMatches('/^\d{4}-\d{2}-\d{2}_F\d{3,}_/i', ''); @endphp
                                                             <td>
                                                                 <span class="sua-actions">
@@ -362,7 +364,7 @@
                             <p class="dash-h2">{{ count($loose) === 1 ? 'Respaldo suelto en la raíz' : count($loose).' respaldos sueltos en la raíz' }}</p>
                             <p class="sua-muted">Está fuera de las carpetas de las personas: muévelo a la carpeta de quien lo hizo para verlo aquí.</p>
                             @foreach ($loose as $file)
-                                <p>{{ $file['name'] }} · {{ $digits($bytes($file['bytes'])) }} · {{ $digits($dateTime($file['modified_at'])) }}</p>
+                                <p>{{ $file['name'] }} · {{ $digits($bytes($file['bytes'])) }} · {{ $digits($shortDate(substr($file['modified_at'], 0, 10))) }}</p>
                             @endforeach
                         </section>
                     @endif
