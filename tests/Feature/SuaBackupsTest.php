@@ -261,7 +261,7 @@ class SuaBackupsTest extends TestCase
 
         $this->actingAs($admin)->get(route('sua-backups.index'))
             ->assertOk()
-            ->assertSeeHtml('<th scope="col" class="sua-w-num">Coincidencia</th>')
+            ->assertSeeHtml('<th scope="col" class="sua-w-coin">Coincidencia</th>')
             ->assertSee(['Cuenta del CRM: MARTÍN POLANCO PINEDA', 'Asignada', 'Ninguna cuenta del CRM se parece a esta carpeta', 'Sin cuenta'])
             ->assertSeeHtml('<span class="sua-dg">8</span><span class="sua-dg">6</span> %');
     }

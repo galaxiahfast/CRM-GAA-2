@@ -107,15 +107,20 @@
             [data-sua-backups] .sua-aside { grid-template-columns: minmax(0, 1fr); }
         }
         [data-sua-backups] .sua-users { min-width: 560px; }
-        [data-sua-backups] .sua-users .sua-w-date { width: 18%; min-width: 180px; }
-        [data-sua-backups] .sua-users .sua-w-num { width: 14%; }
+        /* Usuario mide lo que ocupa el nombre más largo con su foto (370px), sin que le sobre espacio; Respaldos, Peso y
+           Coincidencia se reparten lo que queda. (En columnas de tabla Chrome no respeta max() con porcentajes.) */
+        [data-sua-backups] .sua-users .sua-w-user { width: 370px; }
+        [data-sua-backups] .sua-users .sua-w-date { width: 190px; }
         /* En pantallas angostas se esconden Respaldos y Peso (ya aparecen arriba de la tabla de respaldos del usuario elegido) */
         @container sua (max-width: 859px) {
             [data-sua-backups] .sua-users .sua-wide { display: none; }
-            [data-sua-backups] .sua-users .sua-w-date { width: 30%; }
+            [data-sua-backups] .sua-users .sua-w-user { width: auto; }
+            [data-sua-backups] .sua-users .sua-w-date { width: 26%; }
+            [data-sua-backups] .sua-users .sua-w-coin { width: 20%; }
         }
-        /* Todo centrado menos el nombre, para que las filas queden alineadas en columna */
-        [data-sua-backups] .sua-users :is(th, td):not(:first-child) { text-align: center; }
+        /* Todo centrado menos el nombre, para que las filas queden alineadas en columna; el título Usuario sí va en medio */
+        [data-sua-backups] .sua-users :is(th, td):not(:first-child),
+        [data-sua-backups] .sua-users th:first-child { text-align: center; }
         [data-sua-backups] .sua-users td:not(:first-child) .sua-stack { align-items: center; }
         /* Respaldos: encabezados y contenido centrados en su celda, para que todo quede alineado en columna */
         [data-sua-backups] .sua-files :is(th, td) { text-align: center; }
@@ -394,7 +399,7 @@
                                 <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                     <table class="sua-table sua-users" data-testid="sua-users">
                                         <thead>
-                                            <tr><th scope="col">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-w-num sua-wide">Respaldos</th><th scope="col" class="sua-w-num sua-wide">Peso</th><th scope="col" class="sua-w-num">Coincidencia</th></tr>
+                                            <tr><th scope="col" class="sua-w-user">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-wide">Respaldos</th><th scope="col" class="sua-wide">Peso</th><th scope="col" class="sua-w-coin">Coincidencia</th></tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($machines as $item)
