@@ -322,9 +322,9 @@
                                     <div class="dash-card sua-table-card min-w-0 !p-0">
                                         <div class="attendance-scrollbar overflow-x-auto">
                                             <table class="sua-table sua-files">
-                                                <colgroup><col style="width: 20%;"><col style="width: 13%;"><col><col style="width: 14%;"><col style="width: 17%;"></colgroup>
+                                                <colgroup><col style="width: 22%;"><col><col style="width: 16%;"><col style="width: 19%;"></colgroup>
                                                 <thead>
-                                                    <tr><th scope="col">Fecha</th><th scope="col">Folio</th><th scope="col">Archivo/Empresa</th><th scope="col">Peso</th><th scope="col">Acción</th></tr>
+                                                    <tr><th scope="col">Fecha</th><th scope="col">Archivo/Empresa</th><th scope="col">Peso</th><th scope="col">Acción</th></tr>
                                                 </thead>
                                                 <tbody>
                                                     @foreach ($monthBackups as $backup)
@@ -332,7 +332,6 @@
                                                             @php $sameDay = substr($backup['modified_at'], 0, 10) === $backup['date']; @endphp
                                                             {{-- Fecha y hora en que se guardó; si el nombre trae otra fecha, manda la del nombre (la de guardado, al pasar el cursor) --}}
                                                             <td title="{{ $sameDay ? 'Guardado el '.$dateTime($backup['modified_at']) : 'Fecha del nombre del respaldo · guardado el '.$dateTime($backup['modified_at']) }}">{{ $digits($sameDay ? $dateTime($backup['modified_at']) : $shortDate($backup['date'])) }}</td>
-                                                            <td class="{{ $backup['folio'] ? '' : 'sua-muted' }}" title="{{ $backup['folio'] ? 'Folio que le puso el CRM al renombrarlo' : 'Todavía sin folio' }}">{{ $digits($folioCode($backup['folio'])) }}</td>
                                                             @php $fullPath = $current['path'].DIRECTORY_SEPARATOR.($backup['folder'] !== '' ? str_replace('/', DIRECTORY_SEPARATOR, $backup['folder']).DIRECTORY_SEPARATOR : '').$backup['name']; @endphp
                                                             {{-- Arriba el archivo y abajo la empresa; la ruta completa, al pasar el cursor --}}
                                                             <td title="{{ $fullPath }}">
