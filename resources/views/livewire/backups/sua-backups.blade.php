@@ -145,7 +145,12 @@
         [data-sua-backups] .sua-files tbody tr { cursor: pointer; }
         .sua-balloon { position: fixed; z-index: 120; display: flex; max-width: 560px; flex-direction: column; gap: 20px; padding: 20px; border-radius: 12px; background: #18181b; color: #fff; font-size: 14px; line-height: 20px; pointer-events: none; transform: translate(-50%, calc(-100% - 15px)); box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
         .sua-balloon::after { content: ""; position: absolute; left: 50%; bottom: -6px; height: 12px; width: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+        /* Si la ruta se parte en varios renglones, también van 20px entre ellos (el recorte deja el margen de 20px exacto) */
         .sua-balloon-path { overflow-wrap: anywhere; }
+        .sua-balloon :is(.sua-balloon-path, .sua-balloon-note) { line-height: calc(.7em + 20px); }
+        @@supports (text-box: trim-both cap alphabetic) {
+            .sua-balloon :is(.sua-balloon-path, .sua-balloon-note) { text-box: trim-both cap alphabetic; }
+        }
         .sua-balloon-note { color: #a1a1aa; }
         .sua-balloon-note .is-copied { color: #4ade80; }
         html.module-dark-theme .sua-balloon-note .is-copied { color: #15803d; }
