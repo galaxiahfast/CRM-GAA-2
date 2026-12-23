@@ -184,6 +184,9 @@
         html.module-dark-theme .sua-balloon { background: #fafafa; color: #18181b; }
         html.module-dark-theme .sua-balloon-note { color: #52525b; }
         [data-sua-backups] .sua-history { min-width: 600px; }
+        [data-sua-backups] .dash-head.sua-head-wrap { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px; }
+        [data-sua-backups] .dash-head.sua-head-wrap > .min-w-0 { flex: 0 1 auto; }
+        [data-sua-backups] .dash-head.sua-head-wrap > .dash-meta { margin-top: 0; margin-left: auto; }
         /* «Qué pasó» nunca se encima con el Detalle: si no cabe, baja de renglón */
         [data-sua-backups] .sua-history .sua-state { display: block; white-space: normal; line-height: calc(.7em + 20px); }
         /* Periodo del historial: si la nota de un atajo no cabe en un renglón, 20px entre renglones (como los demás textos) */
@@ -658,7 +661,8 @@
         @else
         <div class="sua-layout" wire:key="sua-section-historial">
             <section aria-label="Historial" class="min-w-0" data-testid="sua-history">
-                <div class="dash-head">
+                {{-- El periodo y el aviso, cada uno en un renglón: si no caben junto al menú de usuario, el menú baja --}}
+                <div class="dash-head sua-head-wrap">
                     <div class="min-w-0">
                         <h2 class="dash-h2">Historial</h2>
                         <p class="dash-muted">Del {{ $digits($periodDate($from)) }} al {{ $digits($periodDate($to)) }}</p>
