@@ -37,14 +37,17 @@
     [data-sua-backups] .sua-kind > svg { height: 18px; width: 18px; }
     /* Ruta para regresar: cada carpeta se puede abrir; la abierta va sin enlace */
     /* Es un párrafo como los demás textos grises: 20px abajo del título y, si no cabe, 20px entre renglones */
-    [data-sua-backups] .sua-crumbs { overflow-wrap: anywhere; }
+    [data-sua-backups] .sua-crumbbar { padding: 20px; border-bottom: 1px solid var(--panel-border); }
+    [data-sua-backups] .sua-crumbs { font-size: 15px; line-height: calc(.7em + 20px); overflow-wrap: anywhere; }
+    /* Carpeta vacía: el aviso abajo de la ruta, dentro de la misma tarjeta */
+    [data-sua-backups] .sua-folder-empty { padding: 40px 20px; line-height: calc(.7em + 20px); text-align: center; }
     [data-sua-backups] .sua-crumb-sep { margin: 0 10px; }
     /* Entre la ruta y la tabla, los mismos 20px que en los demás apartados */
-    [data-sua-backups] .sua-drop > .dash-head { margin-bottom: 0; }
+    [data-sua-backups] .sua-drop > .dash-head { margin-bottom: 0; align-items: center; }
     /* En las carpetas no hay descargar: su lugar queda vacío para que mover y eliminar queden en la misma columna que en los archivos */
     [data-sua-backups] .sua-icon.is-blank { visibility: hidden; }
     /* Mientras se abre otra carpeta, la tabla se aclara y no se puede presionar (así se nota que el clic sí se tomó) */
-    [data-sua-backups] .sua-drop :is(.sua-table-card, .sua-message) { transition: opacity 150ms ease, background-color 150ms ease; }
+    [data-sua-backups] .sua-drop .sua-table-card { transition: opacity 150ms ease, background-color 150ms ease; }
     [data-sua-backups] .sua-drop .is-busy { opacity: .5; pointer-events: none; }
     [data-sua-backups] .sua-archivos-notes p { overflow-wrap: anywhere; }
     [data-sua-backups] .sua-crumb { color: var(--dash-muted); transition: color 150ms ease; }
@@ -114,9 +117,6 @@
                 <div class="dash-head sua-head-wrap">
                     <div class="min-w-0">
                         <h2 class="dash-h2">{{ $openName }}</h2>
-                        <nav aria-label="Ruta de la carpeta" data-testid="sua-crumbs">
-                            <p class="dash-muted sua-crumbs">@foreach ($crumbs as $crumb)@if (! $loop->first)<span class="sua-crumb-sep" aria-hidden="true">›</span>@endif @if ($loop->last)<span class="sua-crumb is-here" aria-current="page">{{ $crumb['name'] }}</span>@else<button type="button" wire:click="openFolder(@js($crumb['path']))" class="sua-crumb focus:outline-none focus:ring-0">{{ $crumb['name'] }}</button>@endif @endforeach</p>
-                        </nav>
                     </div>
                     <div class="dash-meta sua-tools">
                         <button type="button" wire:click="openNewFolder" class="dash-chip focus:outline-none focus:ring-0" data-testid="sua-new-folder">Carpeta nueva</button>
@@ -132,12 +132,14 @@
                 <p wire:loading.delay wire:target="openFolder" class="dash-card sua-muted" role="status">Abriendo la carpeta…</p>
                 <p x-show="failed" x-cloak x-text="failed" class="dash-card text-red-700" role="alert"></p>
 
+                {{-- La ruta va arriba dentro de la misma tarjeta que la tabla (como la barra de dirección del Explorador) --}}
+                <div class="dash-card sua-table-card min-w-0 !p-0" x-data wire:loading.delay.class="is-busy" wire:target="openFolder">
+                    <nav class="sua-crumbbar" aria-label="Ruta de la carpeta" data-testid="sua-crumbs">
+                        <p class="sua-crumbs">@foreach ($crumbs as $crumb)@if (! $loop->first)<span class="sua-crumb-sep" aria-hidden="true">›</span>@endif @if ($loop->last)<span class="sua-crumb is-here" aria-current="page">{{ $crumb['name'] }}</span>@else<button type="button" wire:click="openFolder(@js($crumb['path']))" class="sua-crumb focus:outline-none focus:ring-0">{{ $crumb['name'] }}</button>@endif @endforeach</p>
+                    </nav>
                 @if ($folderCount + $fileCount === 0)
-                    <div class="dash-card sua-message" role="status" data-testid="sua-folder-empty" wire:loading.delay.class="is-busy" wire:target="openFolder">
-                        <p class="sua-muted">Esta carpeta está vacía. Arrastra aquí los respaldos o usa Subir respaldos.</p>
-                    </div>
+                    <p class="sua-folder-empty sua-muted" role="status" data-testid="sua-folder-empty">Esta carpeta está vacía. Arrastra aquí los respaldos o usa Subir respaldos.</p>
                 @else
-                    <div class="dash-card sua-table-card min-w-0 !p-0" x-data wire:loading.delay.class="is-busy" wire:target="openFolder">
                         <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                             <table class="sua-table sua-browser" data-testid="sua-browser">
                                 <colgroup><col><col style="width: 190px;"><col style="width: 200px;"></colgroup>
@@ -203,8 +205,8 @@
                                 </tfoot>
                             </table>
                         </div>
-                    </div>
                 @endif
+                </div>
 
                 <label for="sua-upload" class="sua-dropzone sua-muted cursor-pointer" data-testid="sua-dropzone">
                     <span x-text="over > 0 ? @js('Suelta los archivos para subirlos a '.$openName) : @js('Arrastra aquí los respaldos para subirlos a '.$openName)">Arrastra aquí los respaldos para subirlos a {{ $openName }}</span>
