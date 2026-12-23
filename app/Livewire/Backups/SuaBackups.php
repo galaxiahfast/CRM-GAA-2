@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Backups\SuaBackupCatalog;
 use App\Services\Backups\SuaBackupTrash;
 use App\Services\Backups\SuaUsbDrives;
+use App\Services\Backups\SuaUserMatcher;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
@@ -431,7 +432,7 @@ class SuaBackups extends Component
             'years' => $years->all(),
             'months' => $months->all(),
             'monthBackups' => $monthBackups,
-            'avatars' => $this->avatars($machines),
+            'owners' => $this->owners($machines),
             // El respaldo a eliminar puede ser del usuario elegido o uno suelto en la raíz
             'pendingDelete' => $this->deleteToken !== null ? collect($current['backups'] ?? [])->merge($data['loose'])->firstWhere('token', $this->deleteToken) : null,
             'pendingReplace' => $this->replaceToken !== null ? collect($current['backups'] ?? [])->merge($data['loose'])->firstWhere('token', $this->replaceToken) : null,
@@ -495,39 +496,34 @@ class SuaBackups extends Component
     }
 
     /**
-     * Foto de cada usuario: la de su cuenta del CRM (la que subió o su ilustración por defecto) buscándolo por su nombre
-     * completo, que es el de su carpeta. Si no tiene cuenta, la ilustración por defecto según su nombre, como en el CRM.
+     * Cuenta del CRM de cada carpeta, buscada por el nombre (la carpeta se llama como la persona), con qué tanto se
+     * parecen. Si se parece lo suficiente y es una sola cuenta, su foto (la que subió o su ilustración por defecto); si
+     * no, la ilustración por defecto según el nombre de la carpeta, como en el CRM.
      *
-     * @return array<string, string>
+     * @return array<string, array{avatar: string, score: int, account: ?string, assigned: bool, ties: list<string>}>
      */
-    private function avatars(array $machines): array
+    private function owners(array $machines): array
     {
         if ($machines === []) {
             return [];
         }
-        $norm = fn (string $text): string => trim(preg_replace('/\s+/', ' ', Str::lower(Str::ascii($text))));
+        $matcher = app(SuaUserMatcher::class);
         $users = User::query()->get();
-        $byName = $users->keyBy(fn (User $user): string => $norm($user->name.' '.$user->last_name));
-        $avatars = [];
+        $owners = [];
         foreach ($machines as $machine) {
-            $folder = $norm($machine['name']);
-            $user = $byName->get($folder);
-            if ($user === null) {
-                // Por palabras: todas las del nombre de la cuenta (al menos tres) están en el de la carpeta, y es una sola
-                $words = explode(' ', $folder);
-                $matches = $users->filter(function (User $candidate) use ($norm, $words): bool {
-                    $own = array_filter(explode(' ', $norm($candidate->name.' '.$candidate->last_name)));
-
-                    return count($own) >= 3 && array_diff($own, $words) === [];
-                });
-                $user = $matches->count() === 1 ? $matches->first() : null;
-            }
-            $avatars[$machine['name']] = $user !== null
-                ? $user->avatarUrl()
-                : (new User)->forceFill(['id' => crc32($machine['name']) % 1000, 'name' => $machine['name']])->defaultAvatarUrl();
+            $match = $matcher->match($machine['name'], $users);
+            $owners[$machine['name']] = [
+                'avatar' => $match['user'] !== null
+                    ? $match['user']->avatarUrl()
+                    : (new User)->forceFill(['id' => crc32($machine['name']) % 1000, 'name' => $machine['name']])->defaultAvatarUrl(),
+                'score' => $match['score'],
+                'account' => $match['best'] !== null ? $matcher->accountName($match['best']) : null,
+                'assigned' => $match['user'] !== null,
+                'ties' => $match['ties'],
+            ];
         }
 
-        return $avatars;
+        return $owners;
     }
 
     private function validDate(string $value, string $fallback): string

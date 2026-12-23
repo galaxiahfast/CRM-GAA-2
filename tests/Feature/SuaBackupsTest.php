@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Backups\SuaBackupCatalog;
 use App\Services\Backups\SuaUsbDrives;
+use App\Services\Backups\SuaUserMatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -212,6 +213,57 @@ class SuaBackupsTest extends TestCase
         $response = $this->get(route('sua-backups.download', $catalog['machines'][0]['backups'][0]['token']));
         $response->assertOk();
         $this->assertSame('zip reciente', file_get_contents($response->baseResponse->getFile()->getPathname()));
+    }
+
+    public function test_each_folder_is_matched_to_the_crm_account_with_the_closest_name(): void
+    {
+        $matcher = app(SuaUserMatcher::class);
+
+        // El mismo nombre, sin importar acentos, mayúsculas ni el orden de las palabras
+        $this->assertSame(100, $matcher->score('MARTIN GEOVANY POLANCO PINEDA', 'Martín Geovany Polanco Pineda'));
+        $this->assertSame(100, $matcher->score('POLANCO PINEDA MARTIN GEOVANY', 'Martín Geovany Polanco Pineda'));
+        // Una letra de más cuenta casi completa; menos palabras en la cuenta, menos parecido
+        $this->assertSame(95, $matcher->score('MARTIN GEOVANY POLANCO PINEDA', 'Martín Geovanny Polanco Pineda'));
+        $this->assertSame(86, $matcher->score('MARTIN GEOVANY POLANCO PINEDA', 'Martín Polanco Pineda'));
+        $this->assertSame(67, $matcher->score('MARTIN GEOVANY POLANCO PINEDA', 'Martín Polanco'));
+        // «de», «la», etc. no cuentan
+        $this->assertSame(0, $matcher->score('EQUIPO DE RECEPCION', 'Rosa de la Cruz'));
+
+        $make = fn (string $name, string $last): User => (new User)->forceFill(['name' => $name, 'last_name' => $last]);
+        $users = collect([$make('Martín', 'Polanco Pineda'), $make('Carlos Jesús', 'Campos Yah'), $make('Carlos', 'Campos Uc')]);
+
+        $martin = $matcher->match('MARTIN GEOVANY POLANCO PINEDA', $users);
+        $this->assertSame('MARTÍN POLANCO PINEDA', $matcher->accountName($martin['user']));
+        $this->assertSame(86, $martin['score']);
+
+        $this->assertSame(100, $matcher->match('CARLOS JESUS CAMPOS YAH', $users)['score']);
+
+        // Se parece poco: se dice a quién, pero no se le asigna
+        $low = $matcher->match('PEDRO CAMPOS', $users);
+        $this->assertNull($low['user']);
+        $this->assertLessThan(SuaUserMatcher::ASSIGN_FROM, $low['score']);
+
+        // Dos cuentas igual de parecidas: no se le asigna a ninguna
+        $tie = $matcher->match('CARLOS CAMPOS', collect([$make('Carlos', 'Campos Yah'), $make('Carlos', 'Campos Uc')]));
+        $this->assertNull($tie['user']);
+        $this->assertSame(['CARLOS CAMPOS UC'], $tie['ties']);
+
+        $this->assertSame(['user' => null, 'best' => null, 'score' => 0, 'ties' => []], $matcher->match('EQUIPO DE RECEPCION', $users));
+    }
+
+    public function test_the_users_table_shows_how_close_each_folder_is_to_its_account(): void
+    {
+        $admin = $this->user('Administrador', 'admin-sua-coincidencia@datamid.test');
+        User::query()->create([
+            'name' => 'Martín', 'last_name' => 'Polanco Pineda', 'email' => 'martin-sua@datamid.test',
+            'email_verified_at' => now(), 'password' => Hash::make('secret'), 'role_id' => $admin->role_id,
+        ]);
+
+        $this->actingAs($admin)->get(route('sua-backups.index'))
+            ->assertOk()
+            ->assertSeeHtml('<th scope="col" class="sua-w-num">Coincidencia</th>')
+            ->assertSee(['Cuenta del CRM: MARTÍN POLANCO PINEDA', 'Asignada', 'Ninguna cuenta del CRM se parece a esta carpeta', 'Sin cuenta'])
+            ->assertSeeHtml('<span class="sua-dg">8</span><span class="sua-dg">6</span> %');
     }
 
     public function test_summary_rows_are_in_alphabetical_order(): void

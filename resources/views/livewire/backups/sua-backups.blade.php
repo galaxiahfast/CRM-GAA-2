@@ -113,7 +113,7 @@
         @container sua (max-width: 859px) {
             [data-sua-backups] .sua-users .sua-wide { display: none; }
             [data-sua-backups] .sua-users .sua-w-date { width: 30%; }
-            }
+        }
         /* Todo centrado menos el nombre, para que las filas queden alineadas en columna */
         [data-sua-backups] .sua-users :is(th, td):not(:first-child) { text-align: center; }
         [data-sua-backups] .sua-users td:not(:first-child) .sua-stack { align-items: center; }
@@ -383,7 +383,7 @@
                                 <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                     <table class="sua-table sua-users" data-testid="sua-users">
                                         <thead>
-                                            <tr><th scope="col">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-w-num sua-wide">Respaldos</th><th scope="col" class="sua-w-num sua-wide">Peso</th></tr>
+                                            <tr><th scope="col">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-w-num sua-wide">Respaldos</th><th scope="col" class="sua-w-num sua-wide">Peso</th><th scope="col" class="sua-w-num">Coincidencia</th></tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($machines as $item)
@@ -393,7 +393,7 @@
                                                     class="{{ $on ? 'is-on' : '' }}">
                                                     <td>
                                                         <span class="sua-person" title="{{ $item['path'] }}">
-                                                            <img src="{{ $avatars[$item['name']] ?? '' }}" alt="" class="sua-photo" loading="lazy">
+                                                            <img src="{{ $owners[$item['name']]['avatar'] ?? '' }}" alt="" class="sua-photo" loading="lazy">
                                                             <span title="{{ $item['name'] }} · {{ $item['path'] }}">{{ $item['name'] }}</span>
                                                         </span>
                                                     </td>
@@ -412,6 +412,22 @@
                                                     </td>
                                                     <td class="sua-wide">{{ $digits((string) $item['count']) }}</td>
                                                     <td class="sua-wide">{{ $digits($bytes($item['bytes'])) }}</td>
+                                                    @php
+                                                        // Qué tanto se parece el nombre de la carpeta al de la cuenta del CRM que más se le parece
+                                                        $owner = $owners[$item['name']] ?? ['score' => 0, 'account' => null, 'assigned' => false, 'ties' => []];
+                                                        $ownerTitle = match (true) {
+                                                            $owner['account'] === null => 'Ninguna cuenta del CRM se parece a esta carpeta',
+                                                            $owner['ties'] !== [] => 'Se parece igual a varias cuentas: '.implode(', ', [$owner['account'], ...$owner['ties']]).'. No se le asignó ninguna',
+                                                            $owner['assigned'] => 'Cuenta del CRM: '.$owner['account'],
+                                                            default => 'Se parece poco a la cuenta '.$owner['account'].'. No se le asignó',
+                                                        };
+                                                    @endphp
+                                                    <td>
+                                                        <span class="sua-stack" title="{{ $ownerTitle }}">
+                                                            <span>{!! $owner['account'] === null ? '—' : $digits($owner['score'].' %') !!}</span>
+                                                            <span class="sua-muted">{{ $owner['account'] === null ? 'Sin cuenta' : ($owner['assigned'] ? 'Asignada' : 'Sin asignar') }}</span>
+                                                        </span>
+                                                    </td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
