@@ -56,7 +56,8 @@ class SuaBackupTrash
             }
 
             $to = trim(substr(str_replace('\\', '/', $target), strlen(rtrim(str_replace('\\', '/', $this->catalog->root()), '/'))), '/');
-            $machine = Str::before($relative, '/');
+            // Un respaldo suelto en la raíz no es de ningún usuario
+            $machine = str_contains($relative, '/') ? Str::before($relative, '/') : '';
             SuaBackupEvent::record(SuaBackupEvent::DELETED, [
                 'machine' => $machine, 'relative_path' => $relative, 'folio' => $this->catalog->folioFrom($name), 'bytes' => $bytes,
                 'message' => 'Se movió a la papelera: '.$to.'. Se puede recuperar desde ahí.', 'user_id' => $user->getKey(),

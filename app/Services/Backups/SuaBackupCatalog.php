@@ -115,10 +115,11 @@ class SuaBackupCatalog
         if ($base === false || $candidate === false || ! is_file($candidate)) {
             throw new RuntimeException('El respaldo ya no está disponible.');
         }
-        // Solo archivos dentro de la carpeta de un equipo (nunca fuera de la raíz ni sueltos en ella)
+        // Solo archivos dentro de la raíz: en la carpeta de un equipo o sueltos en ella (nunca fuera, ni los ocultos de la raíz)
         $prefix = $this->normalize($base).'/';
         $path = $this->normalize($candidate);
-        if (! str_starts_with($path, $prefix) || ! str_contains(substr($path, strlen($prefix)), '/')) {
+        $inside = substr($path, strlen($prefix));
+        if (! str_starts_with($path, $prefix) || (! str_contains($inside, '/') && $this->hidden(basename($candidate)))) {
             throw new RuntimeException('La ruta solicitada no está permitida.');
         }
 
@@ -152,9 +153,10 @@ class SuaBackupCatalog
             if ($this->hidden($folder->getFilename())) {
                 continue;
             }
-            // Un respaldo suelto en la raíz no es de nadie: se avisa aparte (no se puede descargar desde aquí)
+            // Un respaldo suelto en la raíz no es de nadie: va en su propia tabla (se puede descargar o mandar a la papelera)
             if ($folder->isFile()) {
-                $result['loose'][] = ['name' => $folder->getFilename(), 'bytes' => (int) $folder->getSize(), 'folio' => $this->folioFrom($folder->getFilename()),
+                $result['loose'][] = ['name' => $folder->getFilename(), 'folder' => '', 'token' => $this->token($folder->getFilename()),
+                    'bytes' => (int) $folder->getSize(), 'folio' => $this->folioFrom($folder->getFilename()),
                     'modified_at' => Carbon::createFromTimestamp($folder->getMTime())->timezone($this->timezone())->format('Y-m-d H:i')];
 
                 continue;

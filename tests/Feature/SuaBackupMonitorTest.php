@@ -391,6 +391,20 @@ class SuaBackupMonitorTest extends TestCase
         $this->assertNotContains('.papelera', array_column($catalog->catalog(true)['machines'], 'name'));
         $this->monitor()->run();
         $this->assertSame(0, SuaBackupEvent::query()->where('type', SuaBackupEvent::MISSING)->count());
+
+        // Un respaldo suelto en la raíz también va a la papelera (a su raíz) y queda sin usuario en el historial
+        $loose = $catalog->catalog(true)['loose'][0];
+        Livewire::actingAs($admin)->test(SuaBackups::class)
+            ->call('openDelete', $loose['token'])
+            ->assertSet('deleteToken', $loose['token'])
+            ->assertSee(['Eliminar respaldo', $loose['name']])
+            ->set('deletePassword', 'secret')->set('deleteTwoFactorCode', '123456')
+            ->call('deleteBackup')
+            ->assertHasNoErrors()
+            ->assertSet('deleteToken', null);
+        $this->assertFileDoesNotExist($this->root.'/'.$loose['name']);
+        $this->assertSame('suelto', File::get($this->root.'/.papelera/'.$loose['name']));
+        $this->assertSame('', SuaBackupEvent::query()->where('type', SuaBackupEvent::DELETED)->where('relative_path', $loose['name'])->value('machine'));
     }
 
     public function test_backup_dates_use_mexico_time_not_utc(): void

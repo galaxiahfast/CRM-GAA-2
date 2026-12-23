@@ -238,6 +238,8 @@ class SuaBackups extends Component
     public function render(SuaBackupCatalog $catalog)
     {
         $data = $catalog->catalog($this->fresh);
+        // Los sueltos de una lectura guardada antes de que tuvieran descarga llegan sin token: se completa aquí
+        $data['loose'] = collect($data['loose'] ?? [])->map(fn (array $file): array => $file + ['folder' => '', 'token' => $catalog->token($file['name'])])->all();
         $this->fresh = false;
         $machines = $data['machines'];
         $current = collect($machines)->firstWhere('key', $this->machine) ?? ($machines[0] ?? null);
@@ -281,12 +283,13 @@ class SuaBackups extends Component
             'months' => $months->all(),
             'monthBackups' => $monthBackups,
             'avatars' => $this->avatars($machines),
-            'pendingDelete' => $this->deleteToken !== null ? collect($current['backups'] ?? [])->firstWhere('token', $this->deleteToken) : null,
+            // El respaldo a eliminar puede ser del usuario elegido o uno suelto en la raíz
+            'pendingDelete' => $this->deleteToken !== null ? collect($current['backups'] ?? [])->merge($data['loose'])->firstWhere('token', $this->deleteToken) : null,
             'staleMonths' => max(1, (int) config('sua-backups.stale_months', 1)),
             'readEvery' => max(30, (int) config('sua-backups.refresh_seconds', 120)),
             'usbEnabled' => (bool) config('sua-backups.usb.enabled', true),
             'usbFolder' => (string) config('sua-backups.usb.folder', 'RESPALDOS SUA'),
-            'loose' => $data['loose'] ?? [],
+            'loose' => $data['loose'],
             'lastFolio' => SuaBackupFolio::query()->max('folio'),
             'watchEnabled' => (bool) config('sua-backups.watch.enabled'),
             'renameEnabled' => (bool) config('sua-backups.watch.rename', true),

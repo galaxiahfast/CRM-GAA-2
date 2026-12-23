@@ -30,7 +30,7 @@ class SuaBackupDownloadController extends Controller
         $name = $catalog->downloadName(basename($path));
         try {
             SuaBackupEvent::record(SuaBackupEvent::DOWNLOADED, [
-                'machine' => Str::before($relative, '/'),
+                'machine' => str_contains($relative, '/') ? Str::before($relative, '/') : '',
                 'relative_path' => $relative,
                 'folio' => $catalog->folioFrom(basename($path)),
                 'bytes' => (int) @filesize($path),

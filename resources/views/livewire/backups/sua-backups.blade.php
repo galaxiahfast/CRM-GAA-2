@@ -56,6 +56,10 @@
         ->sortBy(fn (array $row): string => \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($row[0])))
         ->values()
         ->all();
+    // Iconos de Acción y nombre con el que se descarga (el renombrado «…_F00015_RESPSUA.TBK» vuelve a «RESPSUA.TBK»)
+    $downloadIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>';
+    $trashIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>';
+    $downloadAs = fn (string $name): string => (string) \Illuminate\Support\Str::of($name)->replaceMatches('/^\d{4}-\d{2}-\d{2}_F\d{3,}_/i', '');
 @endphp
 
 {{-- Documentos › Respaldos de SUA, con el diseño de Inicio, Reloj Checador y Gráficos Generales: título de 30px, tarjetas
@@ -389,14 +393,13 @@
                                                                 </span>
                                                             </td>
                                                             <td>{{ $digits($bytes($backup['bytes'])) }}</td>
-                                                            @php $restoreName = \Illuminate\Support\Str::of($backup['name'])->replaceMatches('/^\d{4}-\d{2}-\d{2}_F\d{3,}_/i', ''); @endphp
                                                             <td>
                                                                 <span class="sua-actions">
-                                                                    <a href="{{ route('sua-backups.download', $backup['token']) }}" class="sua-icon focus:outline-none focus:ring-0" title="Descargar (se descarga como {{ $restoreName }})" aria-label="Descargar {{ $backup['name'] }}">
-                                                                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                                                                    <a href="{{ route('sua-backups.download', $backup['token']) }}" class="sua-icon focus:outline-none focus:ring-0" title="Descargar (se descarga como {{ $downloadAs($backup['name']) }})" aria-label="Descargar {{ $backup['name'] }}">
+                                                                        {!! $downloadIcon !!}
                                                                     </a>
                                                                     <button type="button" wire:click="openDelete('{{ $backup['token'] }}')" class="sua-icon is-danger focus:outline-none focus:ring-0" title="Eliminar (pide contraseña y código del autenticador)" aria-label="Eliminar {{ $backup['name'] }}">
-                                                                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+                                                                        {!! $trashIcon !!}
                                                                     </button>
                                                                 </span>
                                                             </td>
@@ -428,8 +431,8 @@
                             $looseFiles = collect($loose)->sortByDesc('modified_at')->values()->all();
                             $looseOne = count($looseFiles) === 1;
                         @endphp
-                        {{-- Respaldos sueltos en la raíz: misma tabla que la de arriba (con globo y clic para copiar), sin descarga ni
-                             eliminar porque no son de nadie hasta que se muevan a una carpeta --}}
+                        {{-- Respaldos sueltos en la raíz: misma tabla que la de arriba (con globo y clic para copiar): el peso va abajo
+                             del nombre y en Acción se descargan o se mandan a la papelera --}}
                         <section aria-label="Respaldos sueltos en la raíz" class="min-w-0" data-testid="sua-loose">
                             <div class="dash-head">
                                 <div class="min-w-0">
@@ -440,9 +443,9 @@
                             <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
                                 <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                     <table class="sua-table sua-files sua-loose">
-                                        <colgroup><col style="width: 22%;"><col><col style="width: 16%;"></colgroup>
+                                        <colgroup><col style="width: 22%;"><col><col style="width: 19%;"></colgroup>
                                         <thead>
-                                            <tr><th scope="col">Fecha</th><th scope="col">Archivo</th><th scope="col">Peso</th></tr>
+                                            <tr><th scope="col">Fecha</th><th scope="col">Archivo/Peso</th><th scope="col">Acción</th></tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($looseFiles as $file)
@@ -452,16 +455,27 @@
                                                 @endphp
                                                 <tr wire:key="sua-loose-{{ md5($file['name']) }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                                     <td>{{ $digits($dateTime($file['modified_at'])) }}</td>
-                                                    <td>{{ $file['name'] }}</td>
-                                                    <td>{{ $digits($bytes($file['bytes'])) }}</td>
+                                                    {{-- Arriba el archivo y abajo lo que pesa --}}
+                                                    <td>
+                                                        <span class="sua-stack">
+                                                            <span>{{ $file['name'] }}</span>
+                                                            <span class="sua-folder">{{ $digits($bytes($file['bytes'])) }}</span>
+                                                        </span>
+                                                    </td>
+                                                    <td>
+                                                        <span class="sua-actions">
+                                                            <a href="{{ route('sua-backups.download', $file['token']) }}" class="sua-icon focus:outline-none focus:ring-0" title="Descargar (se descarga como {{ $downloadAs($file['name']) }})" aria-label="Descargar {{ $file['name'] }}">{!! $downloadIcon !!}</a>
+                                                            <button type="button" wire:click="openDelete('{{ $file['token'] }}')" class="sua-icon is-danger focus:outline-none focus:ring-0" title="Eliminar (pide contraseña y código del autenticador)" aria-label="Eliminar {{ $file['name'] }}">{!! $trashIcon !!}</button>
+                                                        </span>
+                                                    </td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
                                         <tfoot>
                                             <tr>
                                                 <td>Total</td>
-                                                <td>{{ $digits($plural(count($looseFiles), 'archivo', 'archivos')) }}</td>
-                                                <td>{{ $digits($bytes((int) collect($looseFiles)->sum('bytes'))) }}</td>
+                                                <td>{{ $digits($plural(count($looseFiles), 'archivo', 'archivos')) }} · {{ $digits($bytes((int) collect($looseFiles)->sum('bytes'))) }}</td>
+                                                <td></td>
                                             </tr>
                                         </tfoot>
                                     </table>

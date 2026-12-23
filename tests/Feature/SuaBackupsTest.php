@@ -189,7 +189,10 @@ class SuaBackupsTest extends TestCase
             // El archivo suelto en la raíz no es de nadie: va en su propia tabla (con pie y globo), sin descarga
             ->assertSee(['Respaldo suelto en la raíz', 'suelto.txt'])
             ->assertSeeHtml('sua-files sua-loose')
-            ->assertSeeInOrder(['data-testid="sua-loose"', '<th scope="col">Fecha</th>', '<th scope="col">Archivo</th>', '<th scope="col">Peso</th>', 'suelto.txt', 'Total', '<span class="sua-dg">1</span> archivo<'], false);
+            // Peso abajo del nombre y, en vez de la columna Peso, Acción con descargar y eliminar
+            ->assertSeeInOrder(['data-testid="sua-loose"', '<th scope="col">Fecha</th>', '<th scope="col">Archivo/Peso</th>', '<th scope="col">Acción</th>',
+                'suelto.txt', 'sua-folder', route('sua-backups.download', app(SuaBackupCatalog::class)->token('suelto.txt')), "openDelete('".app(SuaBackupCatalog::class)->token('suelto.txt')."')",
+                'Total', '<span class="sua-dg">1</span> archivo'], false);
 
         $catalog = app(SuaBackupCatalog::class)->catalog();
         $martin = $catalog['machines'][2];
@@ -218,13 +221,19 @@ class SuaBackupsTest extends TestCase
         $this->assertSame(['Acceso correcto', 'Al día', 'Atrasados', 'Carpeta compartida', 'Equipos', 'Peso total', 'Respaldos', 'Sin respaldos', 'Último folio'], $matches[1]);
     }
 
-    public function test_downloads_never_leave_the_machine_folders(): void
+    public function test_downloads_never_leave_the_shared_folder(): void
     {
         $admin = $this->user('Administrador', 'admin-sua-ruta@datamid.test');
         $catalog = app(SuaBackupCatalog::class);
         File::put(dirname($this->root).'/fuera-'.basename($this->root).'.txt', 'secreto');
+        $this->file('desktop.ini', 'oculto', '2026-12-20 10:00');
 
-        foreach (['suelto.txt', '../fuera-'.basename($this->root).'.txt', 'NO EXISTE/archivo.zip'] as $path) {
+        // Un respaldo suelto en la raíz sí se descarga (y queda en el historial sin usuario)
+        $this->actingAs($admin)->get(route('sua-backups.download', $catalog->token('suelto.txt')))->assertOk()->assertDownload('suelto.txt');
+        $this->assertSame('', \App\Models\SuaBackupEvent::query()->where('relative_path', 'suelto.txt')->value('machine'));
+
+        // Nunca fuera de la carpeta compartida, ni los archivos ocultos de la raíz
+        foreach (['desktop.ini', '../fuera-'.basename($this->root).'.txt', 'NO EXISTE/archivo.zip'] as $path) {
             $this->actingAs($admin)->get(route('sua-backups.download', $catalog->token($path)))->assertNotFound();
         }
         File::delete(dirname($this->root).'/fuera-'.basename($this->root).'.txt');
