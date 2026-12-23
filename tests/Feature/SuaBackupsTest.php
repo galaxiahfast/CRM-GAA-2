@@ -169,6 +169,7 @@ class SuaBackupsTest extends TestCase
             ->assertSee('Total')
             ->assertSeeHtml('class="sua-balloon"')
             ->assertSee('@mouseenter="show($event', false)
+            ->assertSee(['@click="copy($event', 'Clic para copiar la ruta'], false)
             // Sin columna Folio: el folio ya va en el nombre del archivo
             ->assertDontSeeHtml('<th scope="col">Folio</th>')
             // Una sola columna de fecha (con hora) y «Acción» sobre los iconos

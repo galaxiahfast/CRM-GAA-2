@@ -142,10 +142,13 @@
         [data-sua-backups] .sua-files tbody tr:hover td,
         html.module-dark-theme #main-content [data-sua-backups] .sua-files tbody tr:hover td { background: var(--panel-hover) !important; }
         /* Globo con la ruta completa: sigue al puntero, arriba de él */
-        .sua-balloon { position: fixed; z-index: 120; display: flex; max-width: 560px; flex-direction: column; gap: 10px; padding: 15px 20px; border-radius: 12px; background: #18181b; color: #fff; font-size: 14px; line-height: 20px; pointer-events: none; transform: translate(-50%, calc(-100% - 15px)); box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+        [data-sua-backups] .sua-files tbody tr { cursor: pointer; }
+        .sua-balloon { position: fixed; z-index: 120; display: flex; max-width: 560px; flex-direction: column; gap: 20px; padding: 20px; border-radius: 12px; background: #18181b; color: #fff; font-size: 14px; line-height: 20px; pointer-events: none; transform: translate(-50%, calc(-100% - 15px)); box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
         .sua-balloon::after { content: ""; position: absolute; left: 50%; bottom: -6px; height: 12px; width: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); }
         .sua-balloon-path { overflow-wrap: anywhere; }
         .sua-balloon-note { color: #a1a1aa; }
+        .sua-balloon-note .is-copied { color: #4ade80; }
+        html.module-dark-theme .sua-balloon-note .is-copied { color: #15803d; }
         html.module-dark-theme .sua-balloon { background: #fafafa; color: #18181b; }
         html.module-dark-theme .sua-balloon-note { color: #52525b; }
         [data-sua-backups] .sua-history { min-width: 600px; }
@@ -358,14 +361,28 @@
                                         $monthCompanies = collect($monthBackups)->pluck('company')->filter()->unique()->count();
                                         $monthBytes = (int) collect($monthBackups)->sum('bytes');
                                     @endphp
-                                    {{-- Al pasar el puntero por una fila aparece un globo con la ruta completa del archivo (va en el body para que la tarjeta no lo recorte) --}}
+                                    {{-- Al pasar el puntero por una fila aparece un globo con la ruta completa del archivo (va en el body para que la tarjeta
+                                         no lo recorte); con un clic en la fila (fuera de los iconos) se copia esa ruta --}}
                                     <div class="dash-card sua-table-card min-w-0 !p-0"
-                                         x-data="{ tip: null, x: 0, y: 0, show(event, tip) { this.tip = tip; this.move(event); }, move(event) { this.x = event.clientX; this.y = event.clientY; } }"
+                                         x-data="{
+                                             tip: null, x: 0, y: 0, copied: false,
+                                             show(event, tip) { this.tip = tip; this.copied = false; this.move(event); },
+                                             move(event) { this.x = event.clientX; this.y = event.clientY; },
+                                             async copy(event, text) {
+                                                 if (event.target.closest('a, button')) return;
+                                                 try { await navigator.clipboard.writeText(text) } catch (e) {
+                                                     const area = Object.assign(document.createElement('textarea'), { value: text });
+                                                     area.style.position = 'fixed'; area.style.opacity = '0';
+                                                     document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+                                                 }
+                                                 this.copied = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.copied = false, 2000);
+                                             },
+                                         }"
                                          @scroll.window.passive="tip = null">
                                         <template x-teleport="body">
                                             <div x-show="tip" x-cloak class="sua-balloon" role="tooltip" :style="`left: clamp(300px, ${x}px, calc(100vw - 300px)); top: ${y}px;`">
                                                 <span class="sua-balloon-path" x-text="tip?.path"></span>
-                                                <span class="sua-balloon-note" x-text="tip?.note"></span>
+                                                <span class="sua-balloon-note"><span x-text="tip?.note"></span> · <span :class="copied && 'is-copied'" x-text="copied ? 'Ruta copiada' : 'Clic para copiar la ruta'"></span></span>
                                             </div>
                                         </template>
                                         <div class="attendance-scrollbar overflow-x-auto">
@@ -381,7 +398,7 @@
                                                             $fullPath = $current['path'].DIRECTORY_SEPARATOR.($backup['folder'] !== '' ? str_replace('/', DIRECTORY_SEPARATOR, $backup['folder']).DIRECTORY_SEPARATOR : '').$backup['name'];
                                                             $tip = ['path' => $fullPath, 'note' => ($sameDay ? 'Se guardó el ' : 'La fecha sale del nombre · se guardó el ').$dateTime($backup['modified_at']).' · '.$bytes($backup['bytes'])];
                                                         @endphp
-                                                        <tr wire:key="sua-file-{{ $backup['token'] }}" @mouseenter="show($event, @js($tip))" @mousemove="move($event)" @mouseleave="tip = null">
+                                                        <tr wire:key="sua-file-{{ $backup['token'] }}" @mouseenter="show($event, @js($tip))" @mousemove="move($event)" @mouseleave="tip = null" @click="copy($event, @js($fullPath))">
                                                             {{-- Fecha y hora en que se guardó; si el nombre trae otra fecha, manda la del nombre --}}
                                                             <td>{{ $digits($sameDay ? $dateTime($backup['modified_at']) : $shortDate($backup['date'])) }}</td>
                                                             {{-- Arriba el archivo y abajo la empresa --}}
