@@ -20,6 +20,8 @@
     $plural = fn (int $count, string $one, string $many): string => $count.' '.($count === 1 ? $one : $many);
     $statusText = ['ok' => 'Al día', 'stale' => 'Atrasado', 'empty' => 'Sin respaldos'];
     $accessText = ['full' => 'Correcto', 'partial' => 'Incompleto', 'none' => 'Sin acceso'];
+    $checkIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    $crossIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10M17 7 7 17"/></svg>';
     $initials = fn (string $name): string => collect(preg_split('/\s+/', trim($name)))->filter()->take(2)->map(fn ($word) => mb_substr($word, 0, 1))->implode('');
     $all = collect($machines);
     $totalBytes = (int) $all->sum('bytes');
@@ -90,6 +92,15 @@
         /* Anchos pensados para que el contenido más largo de cada columna («● Sin respaldos», «22/12/2026 19:52»…) quepa
            dentro de sus 20px de margen: nunca toca la línea ni el borde de la tarjeta */
         [data-sua-backups] .sua-users { min-width: 1000px; }
+        /* Todo centrado menos el nombre, para que las filas queden alineadas en columna */
+        [data-sua-backups] .sua-users :is(th, td):not(:first-child) { text-align: center; }
+        [data-sua-backups] .sua-users td:not(:first-child) .sua-stack { align-items: center; }
+        /* Acceso/Estado: dos iconos, verde bien y rojo mal */
+        [data-sua-backups] .sua-lights { display: inline-flex; align-items: center; justify-content: center; gap: 20px; vertical-align: middle; }
+        [data-sua-backups] .sua-light { display: inline-flex; height: 30px; width: 30px; align-items: center; justify-content: center; border-radius: 9999px; color: #fff; }
+        [data-sua-backups] .sua-light > svg { height: 16px; width: 16px; }
+        [data-sua-backups] .sua-light.is-good { background: #16a34a; }
+        [data-sua-backups] .sua-light.is-bad { background: #dc2626; }
         [data-sua-backups] .sua-users tbody tr { cursor: pointer; }
         [data-sua-backups] .sua-users tbody tr:focus { outline: none; }
         [data-sua-backups] .sua-users .sua-strong { transition: color 150ms ease; }
@@ -211,9 +222,9 @@
                             <div class="dash-card sua-table-card min-w-0 !p-0">
                                 <div class="attendance-scrollbar overflow-x-auto">
                                     <table class="sua-table sua-users" data-testid="sua-users">
-                                        <colgroup><col><col style="width: 17%;"><col style="width: 12%;"><col style="width: 11%;"><col style="width: 14%;"><col style="width: 16%;"></colgroup>
+                                        <colgroup><col><col style="width: 18%;"><col style="width: 14%;"><col style="width: 14%;"><col style="width: 18%;"></colgroup>
                                         <thead>
-                                            <tr><th scope="col">Usuario</th><th scope="col">Último respaldo</th><th scope="col">Respaldos</th><th scope="col">Peso</th><th scope="col">Acceso</th><th scope="col">Estado</th></tr>
+                                            <tr><th scope="col">Usuario</th><th scope="col">Último respaldo</th><th scope="col">Respaldos</th><th scope="col">Peso</th><th scope="col">Acceso/Estado</th></tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($machines as $item)
@@ -235,8 +246,19 @@
                                                     </td>
                                                     <td>{{ $digits((string) $item['count']) }}</td>
                                                     <td>{{ $digits($bytes($item['bytes'])) }}</td>
-                                                    <td><span class="sua-state is-{{ $item['access'] }}" @if ($item['denied'] !== []) title="Sin acceso: {{ implode(', ', $item['denied']) }}" @endif>{{ $accessText[$item['access']] }}</span></td>
-                                                    <td><span class="sua-state is-{{ $item['status'] }}">{{ $statusText[$item['status']] }}</span></td>
+                                                    @php
+                                                        $accessOk = $item['access'] === 'full';
+                                                        $statusOk = $item['status'] === 'ok';
+                                                        $accessTitle = 'Acceso: '.$accessText[$item['access']].($item['denied'] !== [] ? ' ('.implode(', ', $item['denied']).')' : '');
+                                                        $statusTitle = 'Estado: '.$statusText[$item['status']];
+                                                    @endphp
+                                                    <td>
+                                                        {{-- Primero el acceso y luego el estado: verde bien, rojo mal (el detalle al pasar el cursor) --}}
+                                                        <span class="sua-lights">
+                                                            <span class="sua-light {{ $accessOk ? 'is-good' : 'is-bad' }}" title="{{ $accessTitle }}" role="img" aria-label="{{ $accessTitle }}">{!! $accessOk ? $checkIcon : $crossIcon !!}</span>
+                                                            <span class="sua-light {{ $statusOk ? 'is-good' : 'is-bad' }}" title="{{ $statusTitle }}" role="img" aria-label="{{ $statusTitle }}">{!! $statusOk ? $checkIcon : $crossIcon !!}</span>
+                                                        </span>
+                                                    </td>
                                                 </tr>
                                             @endforeach
                                         </tbody>

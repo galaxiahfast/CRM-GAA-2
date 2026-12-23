@@ -157,6 +157,8 @@ class SuaBackupsTest extends TestCase
             ->assertSee('Respaldos de SUA')
             ->assertSee(['Usuarios', 'Último respaldo', 'Peso', 'Acceso', 'Correcto', 'Se actualiza sola cada 2 minutos', 'Descargar guía PDF'])
             ->assertSee(['CARLOS JESUS CAMPOS YAH', 'MARTIN GEOVANY POLANCO PINEDA', 'Al día', 'Atrasado', 'Sin respaldos'])
+            // Acceso y estado en una columna: dos iconos, verde bien y rojo mal, con el detalle al pasar el cursor
+            ->assertSee(['Acceso/Estado', 'Acceso: Correcto', 'Estado: Al día', 'Estado: Atrasado', 'sua-light is-good', 'sua-light is-bad'], false)
             ->assertSee('wire:poll.120s="poll"', false)
             ->assertSee(['Copiar a USB', 'En preparación', 'Buscando memorias USB'])
             // Se actualiza sola: sin «Revisado a las» ni «Actualizar»
