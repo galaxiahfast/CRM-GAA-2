@@ -136,7 +136,13 @@
         [data-sua-backups] .sua-users tbody tr.is-on td,
         html.module-dark-theme #main-content [data-sua-backups] .sua-users tbody tr.is-on td { background: var(--panel-hover) !important; }
         [data-sua-backups] .sua-files { min-width: 620px; }
+        /* Las tablas no retienen la rueda del mouse: con el puntero encima, la página sigue bajando y subiendo */
+        [data-sua-backups] .sua-scroll.attendance-scrollbar { overscroll-behavior: auto; }
+        /* Encabezado y pie con 40px arriba y abajo */
+        [data-sua-backups] .sua-table th,
+        [data-sua-backups] .sua-table tfoot td { padding-top: 40px; padding-bottom: 40px; }
         [data-sua-backups] .sua-files tfoot td { border-top: 1px solid var(--panel-border); font-weight: 600; }
+        [data-sua-backups] .sua-files tfoot td:first-child { font-weight: 400; }
         /* La fila bajo el puntero cambia un poco de fondo, como la fila elegida de Usuarios */
         [data-sua-backups] .sua-files tbody td { transition: background-color 150ms ease; }
         [data-sua-backups] .sua-files tbody tr:hover td,
@@ -273,7 +279,7 @@
                                 </label>
                             @endif
                             <div class="dash-card sua-table-card min-w-0 !p-0">
-                                <div class="attendance-scrollbar overflow-x-auto">
+                                <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                     <table class="sua-table sua-users" data-testid="sua-users">
                                         <thead>
                                             <tr><th scope="col">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-w-num sua-wide">Respaldos</th><th scope="col" class="sua-w-num sua-wide">Peso</th><th scope="col" class="sua-w-lights">Acceso/Estado</th></tr>
@@ -390,7 +396,7 @@
                                                 <span class="sua-balloon-note"><span x-text="tip?.note"></span> · <span :class="copied && 'is-copied'" x-text="copied ? 'Ruta copiada' : 'Clic para copiar la ruta'"></span></span>
                                             </div>
                                         </template>
-                                        <div class="attendance-scrollbar overflow-x-auto">
+                                        <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                             <table class="sua-table sua-files">
                                                 <colgroup><col style="width: 22%;"><col><col style="width: 16%;"><col style="width: 19%;"></colgroup>
                                                 <thead>
@@ -537,7 +543,7 @@
                     @php $showUser = $historyMachine === ''; @endphp
                     <div class="flex flex-col gap-[20px]">
                         <div class="dash-card sua-table-card min-w-0 !p-0">
-                            <div class="attendance-scrollbar overflow-x-auto">
+                            <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                 <table class="sua-table sua-history {{ $showUser ? 'is-all' : '' }}">
                                     <colgroup><col style="width: 175px;">@if ($showUser)<col style="width: 20%;">@endif<col style="width: 20%;"><col></colgroup>
                                     <thead>
