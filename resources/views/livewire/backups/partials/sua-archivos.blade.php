@@ -12,7 +12,7 @@
         $fileCount ? $plural($fileCount, 'archivo', 'archivos') : null,
         $fileCount ? $bytes($folderBytes) : null,
     ])->filter()->implode(' · ');
-    $uploadFailed = 'No se pudo subir. Revisa que ningún archivo pese más de '.$uploadLimitText.' y vuelve a intentarlo.';
+    $uploadFailed = 'No se pudo subir. Vuelve a intentarlo; si sigue fallando, revisa la conexión con el servidor.';
     $browseStats = collect([
         ['Archivos', $digits((string) $fileCount)],
         ['Carpetas', $digits((string) $folderCount)],
@@ -43,6 +43,9 @@
     [data-sua-backups] .sua-drop > .dash-head { margin-bottom: 0; }
     /* En las carpetas no hay descargar: su lugar queda vacío para que mover y eliminar queden en la misma columna que en los archivos */
     [data-sua-backups] .sua-icon.is-blank { visibility: hidden; }
+    /* Mientras se abre otra carpeta, la tabla se aclara y no se puede presionar (así se nota que el clic sí se tomó) */
+    [data-sua-backups] .sua-drop :is(.sua-table-card, .sua-message) { transition: opacity 150ms ease, background-color 150ms ease; }
+    [data-sua-backups] .sua-drop .is-busy { opacity: .5; pointer-events: none; }
     [data-sua-backups] .sua-archivos-notes p { overflow-wrap: anywhere; }
     [data-sua-backups] .sua-crumb { color: var(--dash-muted); transition: color 150ms ease; }
     [data-sua-backups] button.sua-crumb:is(:hover, :focus-visible) { color: var(--panel-text); text-decoration: underline; text-underline-offset: 4px; }
@@ -66,9 +69,32 @@
         @else
             <div class="sua-drop flex min-w-0 flex-col gap-[20px]"
                  x-data="{
-                     over: 0, uploading: false, progress: 0, failed: '',
+                     over: 0, uploading: false, progress: 0, sending: '', failed: '',
+                     limit: {{ (int) $uploadLimitBytes }}, limitText: @js($uploadLimitText), blocked: @js($blockedExtensions),
+                     size(bytes) { return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(1) + ' GB' : (bytes / 1048576).toFixed(1) + ' MB'; },
                      folders(event) {
                          return [...(event.dataTransfer.items || [])].some((item) => item.kind === 'file' && item.webkitGetAsEntry && item.webkitGetAsEntry()?.isDirectory);
+                     },
+                     {{-- Antes de subir se revisa cada archivo: los que pesan más que el tope del servidor o son programas no se mandan
+                          (y se dice cuál y por qué); los demás se suben juntos a la carpeta abierta --}}
+                     send(list) {
+                         const files = [...(list || [])];
+                         if (! files.length || this.uploading) return;
+                         const extension = (name) => (name.includes('.') ? name.split('.').pop() : '').toLowerCase();
+                         const problems = [];
+                         const ready = files.filter((file) => {
+                             if (this.blocked.includes(extension(file.name))) { problems.push(file.name + ' no se subió: no se suben programas ni scripts.'); return false; }
+                             if (file.size > this.limit) { problems.push(file.name + ' no se subió: pesa ' + this.size(file.size) + ' y el servidor acepta hasta ' + this.limitText + ' por archivo.'); return false; }
+                             return true;
+                         });
+                         this.failed = problems.join(' ');
+                         if (! ready.length) return;
+                         this.uploading = true; this.progress = 0;
+                         this.sending = ready.length === 1 ? ready[0].name : ready.length + ' archivos';
+                         $wire.uploadMultiple('uploads', ready,
+                             () => { this.uploading = false; },
+                             () => { this.uploading = false; this.failed = [this.failed, @js($uploadFailed)].filter(Boolean).join(' '); },
+                             (event) => { this.progress = event.detail.progress; });
                      },
                      drop(event) {
                          this.over = 0;
@@ -76,25 +102,14 @@
                              this.failed = 'No se suben carpetas completas: crea la carpeta con Carpeta nueva, entra a ella y arrastra sus archivos.';
                              return;
                          }
-                         const files = [...(event.dataTransfer.files || [])];
-                         if (! files.length) return;
-                         this.failed = ''; this.uploading = true; this.progress = 0;
-                         $wire.uploadMultiple('uploads', files,
-                             () => { this.uploading = false; },
-                             () => { this.uploading = false; this.failed = @js($uploadFailed); },
-                             (progress) => { this.progress = progress.detail.progress; });
+                         this.send(event.dataTransfer.files);
                      },
                  }"
                  :class="{ 'is-over': over > 0 }"
                  @dragenter.prevent="if ([...($event.dataTransfer?.types || [])].includes('Files')) over++"
                  @dragover.prevent
                  @dragleave="over = Math.max(0, over - 1)"
-                 @drop.prevent="drop($event)"
-                 x-on:livewire-upload-start="uploading = true; progress = 0; failed = ''"
-                 x-on:livewire-upload-finish="uploading = false"
-                 x-on:livewire-upload-cancel="uploading = false"
-                 x-on:livewire-upload-error="uploading = false; failed = @js($uploadFailed)"
-                 x-on:livewire-upload-progress="progress = $event.detail.progress">
+                 @drop.prevent="drop($event)">
                 {{-- Ruta de la carpeta abierta y los botones; si no caben a un lado, los botones bajan --}}
                 <div class="dash-head sua-head-wrap">
                     <div class="min-w-0">
@@ -106,22 +121,23 @@
                     <div class="dash-meta sua-tools">
                         <button type="button" wire:click="openNewFolder" class="dash-chip focus:outline-none focus:ring-0" data-testid="sua-new-folder">Carpeta nueva</button>
                         <label for="sua-upload" class="dash-primary focus-within:outline-none" data-testid="sua-upload-button">Subir respaldos</label>
-                        <input id="sua-upload" type="file" multiple wire:model="uploads" class="sr-only">
+                        <input id="sua-upload" type="file" multiple class="sr-only" @change="send($event.target.files); $event.target.value = ''">
                     </div>
                 </div>
 
                 @if ($notice)
                     <p class="dash-card sua-muted" role="status" data-testid="sua-notice">{{ $notice }}</p>
                 @endif
-                <p x-show="uploading" x-cloak class="dash-card sua-muted" role="status">Subiendo… <span x-text="progress + '%'"></span></p>
+                <p x-show="uploading" x-cloak class="dash-card sua-muted" role="status" x-text="progress < 100 ? 'Subiendo ' + sending + '… ' + progress + ' %' : 'Guardando ' + sending + ' en la carpeta de SUA…'"></p>
+                <p wire:loading.delay wire:target="openFolder" class="dash-card sua-muted" role="status">Abriendo la carpeta…</p>
                 <p x-show="failed" x-cloak x-text="failed" class="dash-card text-red-700" role="alert"></p>
 
                 @if ($folderCount + $fileCount === 0)
-                    <div class="dash-card sua-message" role="status" data-testid="sua-folder-empty">
+                    <div class="dash-card sua-message" role="status" data-testid="sua-folder-empty" wire:loading.delay.class="is-busy" wire:target="openFolder">
                         <p class="sua-muted">Esta carpeta está vacía. Arrastra aquí los respaldos o usa Subir respaldos.</p>
                     </div>
                 @else
-                    <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
+                    <div class="dash-card sua-table-card min-w-0 !p-0" x-data wire:loading.delay.class="is-busy" wire:target="openFolder">
                         <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                             <table class="sua-table sua-browser" data-testid="sua-browser">
                                 <colgroup><col><col style="width: 190px;"><col style="width: 200px;"></colgroup>

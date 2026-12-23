@@ -602,7 +602,11 @@ class SuaBackups extends Component
 
     public function render(SuaBackupCatalog $catalog)
     {
-        $data = $catalog->catalog($this->fresh);
+        // En Archivos no se lee toda la carpeta compartida (por la red tarda): solo la carpeta abierta. Así entrar a una
+        // carpeta, subir o mover responde en cuanto termina, sin esperar a que se revisen los respaldos de todos.
+        $data = $this->section === 'archivos'
+            ? ['connected' => @is_dir($catalog->root()), 'root' => $catalog->root(), 'scanned_at' => now()->toDateTimeString(), 'machines' => [], 'loose' => []]
+            : $catalog->catalog($this->fresh);
         // Los sueltos de una lectura guardada antes de que tuvieran descarga llegan sin token: se completa aquí
         $data['loose'] = collect($data['loose'] ?? [])->map(fn (array $file): array => $file + ['folder' => '', 'token' => $catalog->token($file['name'])])->all();
         $this->fresh = false;
@@ -625,7 +629,9 @@ class SuaBackups extends Component
         }
         $years = $byMonth->keys()->map(fn (string $month): string => substr($month, 0, 4))->push($currentYear)->unique()->sortDesc()->values()
             ->map(fn (string $year): array => ['value' => $year, 'count' => (int) $byMonth->filter(fn (int $count, string $month): bool => str_starts_with($month, $year.'-'))->sum()]);
-        if (! $years->contains('value', $this->year)) {
+        // (en Archivos no se leyeron los respaldos: el año y el mes elegidos se quedan como estaban)
+        $keepChoice = $this->section === 'archivos';
+        if (! $keepChoice && ! $years->contains('value', $this->year)) {
             $this->year = $currentYear;
         }
         $months = $byMonth->filter(fn (int $count, string $month): bool => str_starts_with($month, $this->year.'-'));
@@ -633,7 +639,7 @@ class SuaBackups extends Component
             $months->put($currentMonth, 0);
         }
         $months = $months->sortKeysDesc()->map(fn (int $count, string $month): array => ['value' => $month, 'count' => $count])->values();
-        if (! $months->contains('value', $this->month)) {
+        if (! $keepChoice && ! $months->contains('value', $this->month)) {
             $this->month = $this->year === $currentYear ? $currentMonth : (string) ($months->first()['value'] ?? '');
         }
         $monthBackups = collect($current['backups'] ?? [])->filter(fn (array $backup): bool => $this->month !== '' && str_starts_with($backup['date'], $this->month))->values()->all();
@@ -653,6 +659,7 @@ class SuaBackups extends Component
             'pendingReplace' => $this->replaceToken !== null ? collect($current['backups'] ?? [])->merge($data['loose'])->firstWhere('token', $this->replaceToken) : null,
             'twoFactorReady' => $this->hasTwoFactor(),
             'uploadLimitText' => $this->bytesText($this->uploadLimit()),
+            'uploadLimitBytes' => $this->uploadLimit(),
             'staleMonths' => max(1, (int) config('sua-backups.stale_months', 1)),
             'readEvery' => max(30, (int) config('sua-backups.refresh_seconds', 120)),
             'usbEnabled' => (bool) config('sua-backups.usb.enabled', true),
