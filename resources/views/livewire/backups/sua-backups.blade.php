@@ -95,6 +95,11 @@
         /* Todo centrado menos el nombre, para que las filas queden alineadas en columna */
         [data-sua-backups] .sua-users :is(th, td):not(:first-child) { text-align: center; }
         [data-sua-backups] .sua-users td:not(:first-child) .sua-stack { align-items: center; }
+        /* Respaldos: encabezados y contenido centrados en su celda, para que todo quede alineado en columna */
+        [data-sua-backups] .sua-files :is(th, td) { text-align: center; }
+        [data-sua-backups] .sua-files .sua-stack { align-items: center; }
+        [data-sua-backups] .sua-files .sua-stack > span { max-width: 100%; }
+        [data-sua-backups] .sua-files .sua-actions { justify-content: center; }
         /* Acceso/Estado: dos iconos, verde bien y rojo mal */
         [data-sua-backups] .sua-lights { display: inline-flex; align-items: center; justify-content: center; gap: 20px; vertical-align: middle; }
         [data-sua-backups] .sua-light { display: inline-flex; height: 15px; width: 15px; flex: none; }
