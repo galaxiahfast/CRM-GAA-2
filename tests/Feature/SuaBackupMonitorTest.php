@@ -284,7 +284,8 @@ class SuaBackupMonitorTest extends TestCase
             ->call('showSection', 'historial')
             ->assertSet('from', '2026-12-21')
             ->assertSet('to', '2026-12-22')
-            ->assertSee(['Inicio del historial', 'Renombrado con folio', 'Raíz', 'la revisión automática está apagada', 'Consultar historial'])
+            ->assertSee(['Inicio del historial', 'Renombrado con folio', 'Raíz', 'Consultar historial'])
+            ->assertDontSee(['la revisión automática está apagada', 'Se revisa cada minuto'])
             // Debajo del usuario, la ruta completa del archivo en el servidor; la fila muestra el globo y copia la ruta al dar clic
             ->assertSee($this->root.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, 'MARTIN GEOVANY POLANCO PINEDA/ALUNA/11.-NOVIEMBRE/2026-11-06_F00002_RESPSUA.TBK'))
             ->assertSee(['suaTip.show($event', 'suaTip.copy($event'], false)

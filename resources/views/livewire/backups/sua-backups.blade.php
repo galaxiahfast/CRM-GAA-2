@@ -666,16 +666,15 @@
         @else
         <div class="sua-layout" wire:key="sua-section-historial">
             <section aria-label="Historial" class="min-w-0" data-testid="sua-history">
-                {{-- El periodo y el aviso, cada uno en un renglón: si no caben junto al menú de usuario, el menú baja --}}
+                {{-- El periodo y, en el servidor, el aviso, cada uno en un renglón: si no caben junto al menú de usuario, el menú baja --}}
                 <div class="dash-head sua-head-wrap">
                     <div class="min-w-0">
                         <h2 class="dash-h2">Historial</h2>
                         <p class="dash-muted">Del {{ $digits($periodDate($from)) }} al {{ $digits($periodDate($to)) }}</p>
-                        @if (! $watchEnabled)
-                            <p class="dash-muted">En este equipo la revisión automática está apagada: el renombrado con folio y el historial funcionan en el servidor.</p>
-                        @elseif ($renameEnabled)
+                        {{-- Solo donde corre la revisión automática (el servidor); en los demás equipos no se dice nada --}}
+                        @if ($watchEnabled && $renameEnabled)
                             <p class="dash-muted">Se revisa cada minuto. Ningún archivo se borra: cada RESPSUA.TBK solo se renombra con su fecha y folio.</p>
-                        @else
+                        @elseif ($watchEnabled)
                             <p class="dash-muted">Se revisa cada minuto. Ningún archivo se borra ni se renombra.</p>
                         @endif
                     </div>
