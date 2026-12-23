@@ -142,7 +142,7 @@
         [data-sua-backups] .sua-files tbody tr:hover td,
         html.module-dark-theme #main-content [data-sua-backups] .sua-files tbody tr:hover td { background: var(--panel-hover) !important; }
         /* Globo con la ruta completa: sigue al puntero, arriba de él */
-        [data-sua-backups] .sua-files tbody tr { cursor: pointer; }
+        [data-sua-backups] :is(.sua-files, .sua-history) tbody tr { cursor: pointer; }
         .sua-balloon { position: fixed; z-index: 120; display: flex; max-width: 560px; flex-direction: column; gap: 20px; padding: 20px; border-radius: 12px; background: #18181b; color: #fff; font-size: 14px; line-height: 20px; pointer-events: none; transform: translate(-50%, calc(-100% - 15px)); box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
         .sua-balloon::after { content: ""; position: absolute; left: 50%; bottom: -6px; height: 12px; width: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); }
         /* Si la ruta se parte en varios renglones, también van 20px entre ellos (el recorte deja el margen de 20px exacto) */
@@ -687,7 +687,7 @@
                         <div class="dash-card sua-table-card min-w-0 !p-0">
                             <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                 <table class="sua-table sua-history {{ $showUser ? 'is-all' : '' }}">
-                                    <colgroup><col style="width: 175px;">@if ($showUser)<col style="width: 20%;">@endif<col style="width: 20%;"><col></colgroup>
+                                    <colgroup><col style="width: 175px;">@if ($showUser)<col style="width: 25%;">@endif<col style="width: 20%;"><col></colgroup>
                                     <thead>
                                         <tr><th scope="col">Fecha y hora</th>@if ($showUser)<th scope="col">Usuario</th>@endif<th scope="col">Qué pasó</th><th scope="col">Detalle</th></tr>
                                     </thead>
@@ -703,15 +703,24 @@
                                                     $event->previous_bytes !== null ? 'antes '.$bytes($event->previous_bytes) : null,
                                                     $who ? 'por '.$who : null,
                                                 ])->filter()->implode(' · ');
+                                                // Ruta completa del archivo o carpeta en el servidor (la raíz, si el movimiento es de toda la carpeta):
+                                                // debajo del usuario, completa en el globo y se copia al dar clic en la fila
+                                                $fullPath = $event->relative_path ? $root.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $event->relative_path) : $root;
+                                                $tip = ['path' => $fullPath, 'note' => collect([$event->label(), $event->previous_path ? 'Antes: '.$event->previous_path : null, $event->message])->filter()->implode(' · ')];
                                             @endphp
-                                            <tr wire:key="sua-event-{{ $event->id }}">
+                                            <tr wire:key="sua-event-{{ $event->id }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                                 <td>{{ $digits($event->occurred_at->timezone($timezone)->format('d/m/Y H:i')) }}</td>
                                                 @if ($showUser)
-                                                    <td><span class="sua-line {{ $event->machine === '' ? 'sua-muted' : '' }}" title="{{ $event->machine ?: 'Raíz de la carpeta compartida' }}">{{ $event->machine ?: 'Raíz' }}</span></td>
+                                                    <td>
+                                                        <span class="sua-stack">
+                                                            <span class="{{ $event->machine === '' ? 'sua-muted' : '' }}">{{ $event->machine ?: 'Raíz' }}</span>
+                                                            <span class="sua-muted">{{ $fullPath }}</span>
+                                                        </span>
+                                                    </td>
                                                 @endif
                                                 <td><span class="sua-state {{ $eventTone($event->type) }}">{{ $event->label() }}</span></td>
                                                 <td>
-                                                    <span class="sua-stack" title="{{ collect([$event->relative_path, $event->previous_path ? 'Antes: '.$event->previous_path : null, $event->message])->filter()->implode(' · ') }}">
+                                                    <span class="sua-stack">
                                                         <span>{{ $where !== '' ? $where : ($event->message ?? '—') }}</span>
                                                         @if ($before !== '' && $event->type !== 'renamed')
                                                             <span class="sua-muted">Antes en {{ $before }}</span>
