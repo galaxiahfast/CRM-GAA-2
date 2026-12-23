@@ -191,6 +191,18 @@ class SuaBackups extends Component
         $this->notice = 'Se movió '.$moved['name'].' a la papelera de la carpeta de SUA ('.$moved['to'].'). Se puede recuperar desde ahí.';
     }
 
+    /** Pestañas del panel lateral del respaldo (Editar | Eliminar): el mismo archivo, sin borrar lo que ya se escribió. */
+    public function switchFileTab(string $tab): void
+    {
+        $token = $this->replaceToken ?? $this->deleteToken;
+        if ($token === null) {
+            return;
+        }
+        $this->replaceToken = $tab === 'editar' ? $token : null;
+        $this->deleteToken = $tab === 'editar' ? null : $token;
+        $this->resetErrorBag(['replaceFile', 'deletePassword', 'deleteTwoFactorCode']);
+    }
+
     /** Icono de editar: reemplaza el archivo de la fila por otro que se sube; el anterior va a la papelera. */
     public function openReplace(string $token, SuaBackupCatalog $catalog): void
     {
