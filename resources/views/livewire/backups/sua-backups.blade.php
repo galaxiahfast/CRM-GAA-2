@@ -185,7 +185,15 @@
         html.module-dark-theme .sua-balloon-note { color: #52525b; }
         [data-sua-backups] .sua-history { min-width: 600px; }
         /* «Qué pasó» nunca se encima con el Detalle: si no cabe, baja de renglón */
-        [data-sua-backups] .sua-history .sua-state { white-space: normal; line-height: 20px; }
+        [data-sua-backups] .sua-history .sua-state { display: block; white-space: normal; line-height: calc(.7em + 20px); }
+        /* Periodo del historial: si la nota de un atajo no cabe en un renglón, 20px entre renglones (como los demás textos) */
+        [data-panel][data-sua-backups] .attn-range :is(.attn-range-title, .attn-range-note) { line-height: calc(.7em + 20px); }
+        @@supports (text-box: trim-both cap alphabetic) {
+            [data-sua-backups] .sua-history .sua-state,
+            [data-panel][data-sua-backups] .attn-range :is(.attn-range-title, .attn-range-note) { text-box: trim-both cap alphabetic; }
+        }
+        /* Las fechas de Desde y Hasta siempre en un renglón: el campo mide lo mismo que los demás */
+        [data-sua-backups] .app-date-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-history.is-all { min-width: 660px; }
         [data-sua-backups] td > .sua-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 20px; }
@@ -728,6 +736,8 @@
                 @include('livewire.time-control.admin.partials.attendance-period', [
                     'ownMode' => true, 'periodAction' => 'consultHistory', 'periodButton' => 'Consultar historial',
                     'periodNote' => 'Elige las fechas del historial.',
+                    // Sin el día de la semana: ya va arriba en «Del lunes … al miércoles …» y así la fecha cabe en un renglón
+                    'periodWeekday' => false,
                 ])
                 <section class="min-w-0" aria-label="Resumen del historial">
                     <div class="dash-head">

@@ -1,7 +1,7 @@
 {{-- Periodo (Reloj Checador y Gráficos Generales). Lo usan «Preparar informe» del administrador, el «Informe» y el «Historial» de los
      becarios y las gráficas de los becarios. En el historial ($periodFilter) no consulta al servidor: el botón filtra la tabla de
      cambios por la fecha de la jornada. Otra página puede dar su propia acción ($periodAction, el método de Livewire que consulta),
-     su texto ($periodNote) y el del botón ($periodButton). --}}
+     su texto ($periodNote), el del botón ($periodButton) y si las fechas llevan el día de la semana ($periodWeekday). --}}
 @php
     $periodFilter = $periodFilter ?? false;
     $periodAction = $periodAction ?? 'generateSelectionReport';
@@ -48,11 +48,11 @@
             </div>
             <div class="flex flex-col gap-[20px]">
                 <label for="attendance-report-from" class="dash-label">Desde</label>
-                <x-date-picker input-id="attendance-report-from" model="from" min="2020-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" :weekday="$ownMode" />
+                <x-date-picker input-id="attendance-report-from" model="from" min="2020-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" :weekday="$periodWeekday ?? $ownMode" />
             </div>
             <div class="flex flex-col gap-[20px]">
                 <label for="attendance-report-to" class="dash-label">Hasta</label>
-                <x-date-picker input-id="attendance-report-to" model="to" min="2020-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" :weekday="$ownMode" />
+                <x-date-picker input-id="attendance-report-to" model="to" min="2020-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" :weekday="$periodWeekday ?? $ownMode" />
             </div>
             <button type="submit" wire:loading.attr="disabled" wire:target="{{ $periodAction }}" @unless ($ownMode) :disabled="selectedIds.length === 0" @endunless class="dash-primary focus:outline-none focus:ring-0">
                 @unless ($periodFilter)
