@@ -407,7 +407,7 @@
                                                     <td>
                                                         <span class="sua-person" title="{{ $item['path'] }}">
                                                             <img src="{{ $avatars[$item['name']] ?? '' }}" alt="" class="sua-photo" loading="lazy">
-                                                            <span class="sua-strong" title="{{ $item['name'] }} · {{ $item['path'] }}">{{ $item['name'] }}</span>
+                                                            <span title="{{ $item['name'] }} · {{ $item['path'] }}">{{ $item['name'] }}</span>
                                                         </span>
                                                     </td>
                                                     <td>
@@ -423,12 +423,14 @@
                                                         $statusOk = $item['status'] === 'ok';
                                                         $accessTitle = 'Acceso: '.$accessText[$item['access']].($item['denied'] !== [] ? ' ('.implode(', ', $item['denied']).')' : '');
                                                         $statusTitle = 'Estado: '.$statusText[$item['status']];
+                                                        $allOk = $accessOk && $statusOk;
+                                                        $lightTitle = $accessTitle.' · '.$statusTitle;
                                                     @endphp
                                                     <td>
-                                                        {{-- Primero el acceso y luego el estado: verde bien, rojo mal (el detalle al pasar el cursor) --}}
+                                                        {{-- Un solo icono para acceso y estado: palomita verde si los dos están bien; tache rojo si falla alguno
+                                                             (al pasar el cursor dice cuál) --}}
                                                         <span class="sua-lights">
-                                                            <span class="sua-light {{ $accessOk ? 'is-good' : 'is-bad' }}" title="{{ $accessTitle }}" role="img" aria-label="{{ $accessTitle }}">{!! $accessOk ? $checkIcon : $crossIcon !!}</span>
-                                                            <span class="sua-light {{ $statusOk ? 'is-good' : 'is-bad' }}" title="{{ $statusTitle }}" role="img" aria-label="{{ $statusTitle }}">{!! $statusOk ? $checkIcon : $crossIcon !!}</span>
+                                                            <span class="sua-light {{ $allOk ? 'is-good' : 'is-bad' }}" title="{{ $lightTitle }}" role="img" aria-label="{{ $lightTitle }}">{!! $allOk ? $checkIcon : $crossIcon !!}</span>
                                                         </span>
                                                     </td>
                                                 </tr>

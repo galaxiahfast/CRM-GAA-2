@@ -176,7 +176,8 @@ class SuaBackupsTest extends TestCase
             // Una sola columna de fecha (con hora) y «Acción» sobre los iconos
             ->assertSee('Acción')
             ->assertDontSee('Modificado')
-            ->assertSee(['Acceso/Estado', 'Acceso: Correcto', 'Estado: Al día', 'Estado: Atrasado', 'sua-light is-good', 'sua-light is-bad'], false)
+            // Un solo icono para acceso y estado: verde si los dos están bien, rojo si falla alguno (el detalle al pasar el cursor)
+            ->assertSee(['Acceso/Estado', 'Acceso: Correcto · Estado: Al día', 'Acceso: Correcto · Estado: Atrasado', 'sua-light is-good', 'sua-light is-bad'], false)
             ->assertSee('wire:poll.120s="poll"', false)
             ->assertSee(['Copiar a USB', 'En preparación', 'Buscando memorias USB'])
             // Se actualiza sola: sin «Revisado a las» ni «Actualizar»
