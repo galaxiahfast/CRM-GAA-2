@@ -18,10 +18,6 @@
         return 'Hace '.$days.' días';
     };
     $plural = fn (int $count, string $one, string $many): string => $count.' '.($count === 1 ? $one : $many);
-    $statusText = ['ok' => 'Al día', 'stale' => 'Atrasado', 'empty' => 'Sin respaldos'];
-    $accessText = ['full' => 'Correcto', 'partial' => 'Incompleto', 'none' => 'Sin acceso'];
-    $checkIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-    $crossIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7l10 10M17 7 7 17"/></svg>';
     $initials = fn (string $name): string => collect(preg_split('/\s+/', trim($name)))->filter()->take(2)->map(fn ($word) => mb_substr($word, 0, 1))->implode('');
     $all = collect($machines);
     $totalBytes = (int) $all->sum('bytes');
@@ -113,13 +109,11 @@
         [data-sua-backups] .sua-users { min-width: 560px; }
         [data-sua-backups] .sua-users .sua-w-date { width: 18%; min-width: 180px; }
         [data-sua-backups] .sua-users .sua-w-num { width: 14%; }
-        [data-sua-backups] .sua-users .sua-w-lights { width: 18%; }
         /* En pantallas angostas se esconden Respaldos y Peso (ya aparecen arriba de la tabla de respaldos del usuario elegido) */
         @container sua (max-width: 859px) {
             [data-sua-backups] .sua-users .sua-wide { display: none; }
             [data-sua-backups] .sua-users .sua-w-date { width: 30%; }
-            [data-sua-backups] .sua-users .sua-w-lights { width: 26%; }
-        }
+            }
         /* Todo centrado menos el nombre, para que las filas queden alineadas en columna */
         [data-sua-backups] .sua-users :is(th, td):not(:first-child) { text-align: center; }
         [data-sua-backups] .sua-users td:not(:first-child) .sua-stack { align-items: center; }
@@ -128,13 +122,6 @@
         [data-sua-backups] .sua-files .sua-stack { align-items: center; }
         [data-sua-backups] .sua-files .sua-stack > span { max-width: 100%; }
         [data-sua-backups] .sua-files .sua-actions { justify-content: center; }
-        /* Acceso/Estado: dos iconos, verde bien y rojo mal */
-        [data-sua-backups] .sua-lights { display: inline-flex; align-items: center; justify-content: center; gap: 20px; vertical-align: middle; }
-        [data-sua-backups] .sua-light { display: inline-flex; height: 15px; width: 15px; flex: none; }
-        [data-sua-backups] .sua-light > svg { height: 15px; width: 15px; }
-        [data-sua-backups] .sua-light.is-good { color: var(--dash-green); }
-        [data-sua-backups] .sua-light.is-bad { color: #dc2626; }
-        html.module-dark-theme [data-sua-backups] .sua-light.is-bad { color: #f87171; }
         [data-sua-backups] .sua-users tbody tr { cursor: pointer; }
         [data-sua-backups] .sua-users tbody tr:focus { outline: none; }
         /* La fila elegida se marca con un fondo apenas distinto (en las celdas: así no tapa las esquinas de la tarjeta) */
@@ -396,7 +383,7 @@
                                 <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                     <table class="sua-table sua-users" data-testid="sua-users">
                                         <thead>
-                                            <tr><th scope="col">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-w-num sua-wide">Respaldos</th><th scope="col" class="sua-w-num sua-wide">Peso</th><th scope="col" class="sua-w-lights">Acceso/Estado</th></tr>
+                                            <tr><th scope="col">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-w-num sua-wide">Respaldos</th><th scope="col" class="sua-w-num sua-wide">Peso</th></tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($machines as $item)
@@ -425,21 +412,6 @@
                                                     </td>
                                                     <td class="sua-wide">{{ $digits((string) $item['count']) }}</td>
                                                     <td class="sua-wide">{{ $digits($bytes($item['bytes'])) }}</td>
-                                                    @php
-                                                        $accessOk = $item['access'] === 'full';
-                                                        $statusOk = $item['status'] === 'ok';
-                                                        $accessTitle = 'Acceso: '.$accessText[$item['access']].($item['denied'] !== [] ? ' ('.implode(', ', $item['denied']).')' : '');
-                                                        $statusTitle = 'Estado: '.$statusText[$item['status']];
-                                                        $allOk = $accessOk && $statusOk;
-                                                        $lightTitle = $accessTitle.' · '.$statusTitle;
-                                                    @endphp
-                                                    <td>
-                                                        {{-- Un solo icono para acceso y estado: palomita verde si los dos están bien; tache rojo si falla alguno
-                                                             (al pasar el cursor dice cuál) --}}
-                                                        <span class="sua-lights">
-                                                            <span class="sua-light {{ $allOk ? 'is-good' : 'is-bad' }}" title="{{ $lightTitle }}" role="img" aria-label="{{ $lightTitle }}">{!! $allOk ? $checkIcon : $crossIcon !!}</span>
-                                                        </span>
-                                                    </td>
                                                 </tr>
                                             @endforeach
                                         </tbody>

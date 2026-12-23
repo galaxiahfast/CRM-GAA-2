@@ -157,9 +157,8 @@ class SuaBackupsTest extends TestCase
         $this->actingAs($admin)->get(route('sua-backups.index'))
             ->assertOk()
             ->assertSee('Respaldos de SUA')
-            ->assertSee(['Usuarios', 'Último respaldo', 'Peso', 'Acceso', 'Correcto', 'Se actualiza sola cada 2 minutos', 'Descargar guía PDF'])
+            ->assertSee(['Usuarios', 'Último respaldo', 'Peso', 'Acceso correcto', 'Se actualiza sola cada 2 minutos', 'Descargar guía PDF'])
             ->assertSee(['CARLOS JESUS CAMPOS YAH', 'MARTIN GEOVANY POLANCO PINEDA', 'Al día', 'Atrasado', 'Sin respaldos'])
-            // Acceso y estado en una columna: dos iconos, verde bien y rojo mal, con el detalle al pasar el cursor
             // «Hace 1 día» (no «Ayer») y la fecha de modificación con su hora
             ->assertSeeHtml('Hace <span class="sua-dg">1</span> día')
             ->assertDontSee('Ayer')
@@ -178,8 +177,8 @@ class SuaBackupsTest extends TestCase
             // Una sola columna de fecha (con hora) y «Acción» sobre los iconos
             ->assertSee('Acción')
             ->assertDontSee('Modificado')
-            // Un solo icono para acceso y estado: verde si los dos están bien, rojo si falla alguno (el detalle al pasar el cursor)
-            ->assertSee(['Acceso/Estado', 'Acceso: Correcto · Estado: Al día', 'Acceso: Correcto · Estado: Atrasado', 'sua-light is-good', 'sua-light is-bad'], false)
+            // Sin columna Acceso/Estado: el Resumen ya cuenta cuántos están al día, atrasados y con acceso correcto
+            ->assertDontSee(['Acceso/Estado', 'sua-light'], false)
             ->assertSee('wire:poll.120s="poll"', false)
             ->assertSee(['Copiar a USB', 'En preparación', 'Buscando memorias USB'])
             // Se actualiza sola: sin «Revisado a las» ni «Actualizar»
