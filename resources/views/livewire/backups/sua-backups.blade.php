@@ -91,7 +91,29 @@
         [data-sua-backups] .sua-table-card { overflow: hidden; }
         /* Anchos pensados para que el contenido más largo de cada columna («● Sin respaldos», «22/12/2026 19:52»…) quepa
            dentro de sus 20px de margen: nunca toca la línea ni el borde de la tarjeta */
-        [data-sua-backups] .sua-users { min-width: 1000px; }
+        /* Se acomoda al espacio que deja el menú lateral (no al ancho de la pantalla): el Resumen va a la derecha solo
+           si a las tablas les queda su ancho completo; si no, baja debajo y, si cabe, en dos columnas */
+        [data-sua-backups] .sua-shell { container: sua / inline-size; }
+        [data-sua-backups] .sua-layout { display: grid; min-width: 0; align-items: start; gap: 50px; }
+        [data-sua-backups] .sua-aside { display: grid; min-width: 0; align-items: start; gap: 50px; }
+        [data-sua-backups] .sua-aside > * { min-width: 0; }
+        @container sua (min-width: 860px) {
+            [data-sua-backups] .sua-aside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @container sua (min-width: 1200px) {
+            [data-sua-backups] .sua-layout { grid-template-columns: minmax(0, 1fr) 360px; }
+            [data-sua-backups] .sua-aside { grid-template-columns: minmax(0, 1fr); }
+        }
+        [data-sua-backups] .sua-users { min-width: 560px; }
+        [data-sua-backups] .sua-users .sua-w-date { width: 18%; min-width: 160px; }
+        [data-sua-backups] .sua-users .sua-w-num { width: 14%; }
+        [data-sua-backups] .sua-users .sua-w-lights { width: 18%; }
+        /* En pantallas angostas se esconden Respaldos y Peso (ya aparecen arriba de la tabla de respaldos del usuario elegido) */
+        @container sua (max-width: 859px) {
+            [data-sua-backups] .sua-users .sua-wide { display: none; }
+            [data-sua-backups] .sua-users .sua-w-date { width: 30%; }
+            [data-sua-backups] .sua-users .sua-w-lights { width: 26%; }
+        }
         /* Todo centrado menos el nombre, para que las filas queden alineadas en columna */
         [data-sua-backups] .sua-users :is(th, td):not(:first-child) { text-align: center; }
         [data-sua-backups] .sua-users td:not(:first-child) .sua-stack { align-items: center; }
@@ -113,9 +135,11 @@
         [data-sua-backups] .sua-users tbody td { transition: background-color 150ms ease; }
         [data-sua-backups] .sua-users tbody tr.is-on td,
         html.module-dark-theme #main-content [data-sua-backups] .sua-users tbody tr.is-on td { background: var(--panel-hover) !important; }
-        [data-sua-backups] .sua-files { min-width: 1000px; }
-        [data-sua-backups] .sua-history { min-width: 700px; }
-        [data-sua-backups] .sua-history.is-all { min-width: 860px; }
+        [data-sua-backups] .sua-files { min-width: 620px; }
+        [data-sua-backups] .sua-history { min-width: 600px; }
+        /* «Qué pasó» nunca se encima con el Detalle: si no cabe, baja de renglón */
+        [data-sua-backups] .sua-history .sua-state { white-space: normal; line-height: 20px; }
+        [data-sua-backups] .sua-history.is-all { min-width: 660px; }
         [data-sua-backups] td > .sua-line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-person { display: flex; min-width: 0; align-items: center; gap: 20px; }
         [data-sua-backups] .sua-path-line { display: flex; min-width: 0; align-items: baseline; }
@@ -178,7 +202,7 @@
         @endteleport
     @endif
 
-    <div class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
+    <div class="sua-shell flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
         <section class="dash-hero">
             <div class="min-w-0">
                 <h1 class="dash-title">Respaldos de SUA</h1>
@@ -195,7 +219,7 @@
         </section>
 
         @if ($section === 'respaldos')
-        <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_400px]" wire:key="sua-section-respaldos">
+        <div class="sua-layout" wire:key="sua-section-respaldos">
             <div class="flex min-w-0 flex-col gap-[50px]">
                 @if (! $connected)
                     <section class="dash-card sua-message" role="status" data-testid="sua-offline">
@@ -231,9 +255,8 @@
                             <div class="dash-card sua-table-card min-w-0 !p-0">
                                 <div class="attendance-scrollbar overflow-x-auto">
                                     <table class="sua-table sua-users" data-testid="sua-users">
-                                        <colgroup><col><col style="width: 18%;"><col style="width: 14%;"><col style="width: 14%;"><col style="width: 18%;"></colgroup>
                                         <thead>
-                                            <tr><th scope="col">Usuario</th><th scope="col">Último respaldo</th><th scope="col">Respaldos</th><th scope="col">Peso</th><th scope="col">Acceso/Estado</th></tr>
+                                            <tr><th scope="col">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-w-num sua-wide">Respaldos</th><th scope="col" class="sua-w-num sua-wide">Peso</th><th scope="col" class="sua-w-lights">Acceso/Estado</th></tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($machines as $item)
@@ -253,8 +276,8 @@
                                                             <span class="sua-muted">{{ $digits($ago($item['age_days'])) }}</span>
                                                         </span>
                                                     </td>
-                                                    <td>{{ $digits((string) $item['count']) }}</td>
-                                                    <td>{{ $digits($bytes($item['bytes'])) }}</td>
+                                                    <td class="sua-wide">{{ $digits((string) $item['count']) }}</td>
+                                                    <td class="sua-wide">{{ $digits($bytes($item['bytes'])) }}</td>
                                                     @php
                                                         $accessOk = $item['access'] === 'full';
                                                         $statusOk = $item['status'] === 'ok';
@@ -378,7 +401,7 @@
                 @endif
             </div>
 
-            <aside class="flex min-w-0 flex-col gap-[50px]" aria-label="Resumen y copia a USB">
+            <aside class="sua-aside" aria-label="Resumen y copia a USB">
                 <section class="min-w-0">
                     <div class="dash-head">
                         <div class="min-w-0">
@@ -430,7 +453,7 @@
             </aside>
         </div>
         @else
-        <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_400px]" wire:key="sua-section-historial">
+        <div class="sua-layout" wire:key="sua-section-historial">
             <section aria-label="Historial" class="min-w-0" data-testid="sua-history">
                 <div class="dash-head">
                     <div class="min-w-0">
@@ -457,7 +480,7 @@
                         <div class="dash-card sua-table-card min-w-0 !p-0">
                             <div class="attendance-scrollbar overflow-x-auto">
                                 <table class="sua-table sua-history {{ $showUser ? 'is-all' : '' }}">
-                                    <colgroup><col style="width: 19%;">@if ($showUser)<col style="width: 20%;">@endif<col style="width: 22%;"><col></colgroup>
+                                    <colgroup><col style="width: 175px;">@if ($showUser)<col style="width: 20%;">@endif<col style="width: 20%;"><col></colgroup>
                                     <thead>
                                         <tr><th scope="col">Fecha y hora</th>@if ($showUser)<th scope="col">Usuario</th>@endif<th scope="col">Qué pasó</th><th scope="col">Detalle</th></tr>
                                     </thead>
@@ -506,7 +529,7 @@
                 @endif
             </section>
 
-            <aside class="flex min-w-0 flex-col gap-[50px]" aria-label="Periodo y resumen del historial">
+            <aside class="sua-aside" aria-label="Periodo y resumen del historial">
                 @include('livewire.time-control.admin.partials.attendance-period', [
                     'ownMode' => true, 'periodAction' => 'consultHistory', 'periodButton' => 'Consultar historial',
                     'periodNote' => 'Elige las fechas del historial.',
