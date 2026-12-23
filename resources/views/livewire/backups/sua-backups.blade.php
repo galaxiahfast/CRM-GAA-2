@@ -9,6 +9,7 @@
     // una etiqueta flexible (con espacio entre sus elementos), las cifras no se separan entre sí.
     $digits = fn (string $text) => new \Illuminate\Support\HtmlString('<span class="sua-num">'.preg_replace('/\d/', '<span class="sua-dg">$0</span>', e($text)).'</span>');
     $longDate = fn (?string $date): string => $date ? \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Carbon::parse($date)->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY')) : 'Sin respaldos';
+    $dateTime = fn (string $value): string => \Illuminate\Support\Carbon::parse($value)->format('d/m/Y H:i');
     $shortDate = fn (?string $date): string => $date ? \Illuminate\Support\Carbon::parse($date)->format('d/m/Y') : '—';
     $ago = function (?int $days): string {
         if ($days === null) return 'Sin respaldos';
@@ -333,7 +334,7 @@
                                                                 </span>
                                                             </td>
                                                             <td>{{ $digits($bytes($backup['bytes'])) }}</td>
-                                                            <td>{{ $digits($shortDate(substr($backup['modified_at'], 0, 10))) }}</td>
+                                                            <td>{{ $digits($dateTime($backup['modified_at'])) }}</td>
                                                             @php $restoreName = \Illuminate\Support\Str::of($backup['name'])->replaceMatches('/^\d{4}-\d{2}-\d{2}_F\d{3,}_/i', ''); @endphp
                                                             <td>
                                                                 <span class="sua-actions">
@@ -364,7 +365,7 @@
                             <p class="dash-h2">{{ count($loose) === 1 ? 'Respaldo suelto en la raíz' : count($loose).' respaldos sueltos en la raíz' }}</p>
                             <p class="sua-muted">Está fuera de las carpetas de las personas: muévelo a la carpeta de quien lo hizo para verlo aquí.</p>
                             @foreach ($loose as $file)
-                                <p>{{ $file['name'] }} · {{ $digits($bytes($file['bytes'])) }} · {{ $digits($shortDate(substr($file['modified_at'], 0, 10))) }}</p>
+                                <p>{{ $file['name'] }} · {{ $digits($bytes($file['bytes'])) }} · {{ $digits($dateTime($file['modified_at'])) }}</p>
                             @endforeach
                         </section>
                     @endif

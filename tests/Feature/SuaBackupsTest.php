@@ -158,10 +158,10 @@ class SuaBackupsTest extends TestCase
             ->assertSee(['Usuarios', 'Último respaldo', 'Peso', 'Acceso', 'Correcto', 'Se actualiza sola cada 2 minutos', 'Descargar guía PDF'])
             ->assertSee(['CARLOS JESUS CAMPOS YAH', 'MARTIN GEOVANY POLANCO PINEDA', 'Al día', 'Atrasado', 'Sin respaldos'])
             // Acceso y estado en una columna: dos iconos, verde bien y rojo mal, con el detalle al pasar el cursor
-            // «Hace 1 día» (no «Ayer») y, en Respaldos, fechas sin hora (la hora está en el Historial)
+            // «Hace 1 día» (no «Ayer») y la fecha de modificación con su hora
             ->assertSeeHtml('Hace <span class="sua-dg">1</span> día')
             ->assertDontSee('Ayer')
-            ->assertDontSee('21/12/2026 18:00')
+            ->assertSeeHtml('<span class="sua-dg">1</span><span class="sua-dg">8</span>:<span class="sua-dg">0</span><span class="sua-dg">0</span>')
             ->assertSee(['Acceso/Estado', 'Acceso: Correcto', 'Estado: Al día', 'Estado: Atrasado', 'sua-light is-good', 'sua-light is-bad'], false)
             ->assertSee('wire:poll.120s="poll"', false)
             ->assertSee(['Copiar a USB', 'En preparación', 'Buscando memorias USB'])
