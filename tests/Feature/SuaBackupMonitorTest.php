@@ -15,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -305,4 +306,91 @@ class SuaBackupMonitorTest extends TestCase
         $this->assertSame('MARTIN GEOVANY POLANCO PINEDA', $download->machine);
         $this->assertSame(['2026-12-22_F00003_RESPSUA.TBK', 'AXEL BLADIMIR DZUL PAT/2026-12-22_F00004_RESPSUA.TBK'], array_slice($this->files(), 0, 2));
     }
+
+    public function test_a_user_is_up_to_date_until_a_whole_month_passes_without_a_backup(): void
+    {
+        File::deleteDirectory($this->root);
+        // Hoy es 22 de diciembre: el de noviembre sigue al día (el de diciembre puede hacerse hasta el 31); el de octubre no
+        $this->file('AXEL BLADIMIR DZUL PAT/RESPSUA.TBK', 'nov', '2026-11-01 12:00');
+        $this->file('CARLOS JESUS CAMPOS YAH/RESPSUA.TBK', 'oct', '2026-10-31 12:00');
+        $this->file('MARTIN GEOVANY POLANCO PINEDA/RESPSUA.TBK', 'dic', '2026-12-02 12:00');
+
+        $status = fn () => collect(app(SuaBackupCatalog::class)->catalog(true)['machines'])->pluck('status', 'name')->all();
+        $this->assertSame(['AXEL BLADIMIR DZUL PAT' => 'ok', 'CARLOS JESUS CAMPOS YAH' => 'stale', 'MARTIN GEOVANY POLANCO PINEDA' => 'ok'], $status());
+
+        // El 1 de enero, noviembre ya quedó un mes completo atrás
+        $this->travelTo(now()->setDate(2027, 1, 1)->setTime(12, 0));
+        $this->assertSame('stale', $status()['AXEL BLADIMIR DZUL PAT']);
+        $this->assertSame('ok', $status()['MARTIN GEOVANY POLANCO PINEDA']);
+    }
+
+    public function test_each_user_shows_the_photo_of_their_crm_account_or_a_default_one(): void
+    {
+        $admin = $this->admin();
+        $carlos = User::query()->create([
+            'name' => 'CARLOS JESUS', 'last_name' => 'CAMPOS YAH', 'email' => 'carlos-sua@example.test', 'email_verified_at' => now(),
+            'password' => Hash::make('secret'), 'role_id' => $admin->role_id,
+        ]);
+        File::ensureDirectoryExists($this->root.'/CARLOS JESUS CAMPOS YAH');
+
+        $html = $this->actingAs($admin)->get(route('sua-backups.index'))->assertOk()->getContent();
+        $this->assertStringContainsString('src="'.$carlos->avatarUrl().'"', $html);
+        // Sin cuenta en el CRM: la ilustración por defecto, nunca las iniciales
+        $this->assertSame(3, substr_count($html, 'class="sua-photo"'));
+        $this->assertStringNotContainsString('sua-avatar', $html);
+    }
+
+    public function test_deleting_asks_for_password_and_authenticator_and_moves_the_file_to_the_trash(): void
+    {
+        $admin = $this->admin();
+        $catalog = app(SuaBackupCatalog::class);
+        $axel = collect($catalog->catalog(true)['machines'])->firstWhere('name', 'AXEL BLADIMIR DZUL PAT');
+        $token = $axel['backups'][0]['token'];
+
+        // Sin autenticación en dos pasos no se puede eliminar
+        Livewire::actingAs($admin)->test(SuaBackups::class, ['machine' => $axel['key']])
+            ->call('openDelete', $token)
+            ->assertSet('deleteToken', null)
+            ->assertSee('activa y confirma la autenticación en dos pasos');
+
+        $admin->forceFill(['two_factor_secret' => encrypt('SECRETO'), 'two_factor_confirmed_at' => now()])->save();
+        $this->app->instance(TwoFactorAuthenticationProvider::class, new class implements TwoFactorAuthenticationProvider
+        {
+            public function generateSecretKey() { return 'SECRETO'; }
+
+            public function qrCodeUrl($companyName, $companyEmail, $secret) { return ''; }
+
+            public function verify($secret, $code) { return $secret === 'SECRETO' && $code === '123456'; }
+        });
+
+        $page = Livewire::actingAs($admin)->test(SuaBackups::class, ['machine' => $axel['key']])
+            ->call('openDelete', $token)
+            ->assertSet('deleteToken', $token)
+            ->assertSee(['Eliminar respaldo', 'Código del autenticador'])
+            ->set('deletePassword', 'equivocada')->set('deleteTwoFactorCode', '123456')
+            ->call('deleteBackup')
+            ->assertHasErrors('deletePassword')
+            ->set('deletePassword', 'secret')->set('deleteTwoFactorCode', '000000')
+            ->call('deleteBackup')
+            ->assertHasErrors('deleteTwoFactorCode');
+        $this->assertFileExists($this->root.'/AXEL BLADIMIR DZUL PAT/RESPSUA.TBK');
+
+        $page->set('deleteTwoFactorCode', '123456')
+            ->call('deleteBackup')
+            ->assertHasNoErrors()
+            ->assertSet('deleteToken', null)
+            ->assertSee('a la papelera');
+
+        // No se borra: queda en la papelera con su carpeta, y en el historial con quién lo eliminó
+        $this->assertFileDoesNotExist($this->root.'/AXEL BLADIMIR DZUL PAT/RESPSUA.TBK');
+        $this->assertSame('axel', File::get($this->root.'/.papelera/AXEL BLADIMIR DZUL PAT/RESPSUA.TBK'));
+        $event = SuaBackupEvent::query()->where('type', SuaBackupEvent::DELETED)->firstOrFail();
+        $this->assertSame($admin->id, $event->user_id);
+        $this->assertSame('AXEL BLADIMIR DZUL PAT', $event->machine);
+        // La papelera no es un usuario y la revisión automática no lo anota como «Ya no está»
+        $this->assertNotContains('.papelera', array_column($catalog->catalog(true)['machines'], 'name'));
+        $this->monitor()->run();
+        $this->assertSame(0, SuaBackupEvent::query()->where('type', SuaBackupEvent::MISSING)->count());
+    }
 }
+

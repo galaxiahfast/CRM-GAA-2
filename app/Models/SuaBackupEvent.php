@@ -24,6 +24,7 @@ class SuaBackupEvent extends Model
     public const RENAMED = 'renamed';
     public const RENAME_FAILED = 'rename_failed';
     public const DOWNLOADED = 'downloaded';
+    public const DELETED = 'deleted';
     public const USB_COPY = 'usb_copy';
 
     // Acceso a la carpeta compartida
@@ -45,6 +46,7 @@ class SuaBackupEvent extends Model
         self::RENAMED => 'Renombrado con folio',
         self::RENAME_FAILED => 'No se pudo renombrar',
         self::DOWNLOADED => 'Descargado',
+        self::DELETED => 'A la papelera',
         self::USB_COPY => 'Copiado a USB',
         self::DENIED => 'Sin acceso',
         self::READABLE => 'Acceso recuperado',

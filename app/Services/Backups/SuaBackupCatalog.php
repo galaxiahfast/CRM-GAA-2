@@ -203,7 +203,10 @@ class SuaBackupCatalog
         // Del más reciente al más antiguo
         usort($backups, fn (array $a, array $b): int => [$b['date'], $b['modified_at']] <=> [$a['date'], $a['modified_at']]);
         $last = $backups[0] ?? null;
-        $staleDays = max(1, (int) config('sua-backups.stale_days', 7));
+        // Se respalda una vez al mes: está al día si su último respaldo es de este mes o del anterior (el de este mes
+        // puede hacerse hasta el último día). Atrasado cuando pasó un mes completo sin respaldo.
+        $months = max(1, (int) config('sua-backups.stale_months', 1));
+        $stale = $last !== null && Carbon::parse($last['date'])->startOfMonth()->lt(today()->startOfMonth()->subMonthsNoOverflow($months));
         $age = $last ? (int) Carbon::parse($last['date'])->startOfDay()->diffInDays(today(), false) : null;
         $rootDenied = in_array($this->relative($folder->getPathname()), $denied, true);
 
@@ -223,8 +226,8 @@ class SuaBackupCatalog
             'last_name' => $last['name'] ?? null,
             'last_bytes' => $last['bytes'] ?? 0,
             'age_days' => $age,
-            // ok: respaldo reciente · stale: más de «stale_days» días · empty: sin respaldos
-            'status' => $last === null ? 'empty' : ($age > $staleDays ? 'stale' : 'ok'),
+            // ok: respaldo de este mes o del anterior · stale: pasó un mes completo sin respaldo · empty: sin respaldos
+            'status' => $last === null ? 'empty' : ($stale ? 'stale' : 'ok'),
             'backups' => $backups,
         ];
     }

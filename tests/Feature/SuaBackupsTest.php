@@ -27,14 +27,14 @@ class SuaBackupsTest extends TestCase
         $this->root = storage_path('framework/testing/sua-'.uniqid());
         config()->set('sua-backups.root', $this->root);
         config()->set('sua-backups.cache_seconds', 0);
-        config()->set('sua-backups.stale_days', 7);
+        config()->set('sua-backups.stale_months', 1);
 
         // Carlos: respaldos recientes (uno con la fecha en el nombre y otro dentro de una carpeta con fecha)
         $this->file('CARLOS JESUS CAMPOS YAH/RESPALDO SUA 21-12-2026.zip', 'zip reciente', '2026-12-21 18:00');
         $this->file('CARLOS JESUS CAMPOS YAH/2026-12-15/SUA.MDB', 'mdb', '2026-12-16 09:00');
         $this->file('CARLOS JESUS CAMPOS YAH/desktop.ini', 'oculto', '2026-12-20 09:00');
-        // Martín: su último respaldo es de hace más de 7 días; la fecha sale de la de modificación
-        $this->file('MARTIN GEOVANY POLANCO PINEDA/respaldo.sua', 'viejo', '2026-12-01 10:00');
+        // Martín: pasó un mes completo (noviembre) sin respaldo; la fecha sale de la de modificación
+        $this->file('MARTIN GEOVANY POLANCO PINEDA/respaldo.sua', 'viejo', '2026-10-15 10:00');
         // Un equipo sin respaldos y un archivo suelto en la raíz (no es un equipo)
         File::ensureDirectoryExists($this->root.'/EQUIPO NUEVO');
         $this->file('suelto.txt', 'no es un equipo', '2026-12-20 10:00');
@@ -97,7 +97,7 @@ class SuaBackupsTest extends TestCase
         $this->assertSame('empty', $empty['status']);
         $this->assertSame(0, $empty['count']);
 
-        $this->assertSame('2026-12-01', $martin['last_date']);
+        $this->assertSame('2026-10-15', $martin['last_date']);
         $this->assertSame('modified', $martin['backups'][0]['date_source']);
         $this->assertSame('stale', $martin['status']);
 

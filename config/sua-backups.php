@@ -6,8 +6,9 @@ return [
     // pueda leer y, para renombrar los respaldos (ver «watch»), cambiar de nombre. El CRM nunca borra, mueve a otra
     // carpeta ni sustituye archivos.
     'root' => env('SUA_BACKUP_ROOT', '\\\\Win-8i52fe1nc9l\\SUA'),
-    // Un equipo cuyo último respaldo tiene más de estos días se marca como «Atrasado».
-    'stale_days' => (int) env('SUA_BACKUP_STALE_DAYS', 7),
+    // Se respalda una vez al mes. Un equipo está «Al día» si su último respaldo es de este mes o de los «stale_months»
+    // anteriores; «Atrasado» cuando pasó un mes completo sin respaldo (con 1: el 1 de enero, si el último fue de noviembre).
+    'stale_months' => (int) env('SUA_BACKUP_STALE_MONTHS', 1),
     // Profundidad máxima de subcarpetas dentro de cada equipo y tope de archivos por equipo (para no colgar la página).
     'max_depth' => (int) env('SUA_BACKUP_MAX_DEPTH', 4),
     'max_files' => (int) env('SUA_BACKUP_MAX_FILES', 2000),
@@ -34,6 +35,9 @@ return [
         'max_depth' => (int) env('SUA_BACKUP_WATCH_MAX_DEPTH', 6),
         'max_entries' => (int) env('SUA_BACKUP_WATCH_MAX_ENTRIES', 20000),
     ],
+    // «Eliminar» desde el CRM mueve el respaldo a esta carpeta dentro de la carpeta compartida (se puede recuperar). Pide
+    // la contraseña y el código del autenticador (autenticación en dos pasos) de quien elimina.
+    'trash_folder' => env('SUA_BACKUP_TRASH_FOLDER', '.papelera'),
     // Copia a memoria USB (en preparación): se detectan las USB conectadas al equipo donde corre el CRM.
     'usb' => [
         'enabled' => (bool) env('SUA_BACKUP_USB_ENABLED', true),

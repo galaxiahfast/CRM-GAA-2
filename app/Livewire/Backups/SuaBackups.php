@@ -4,13 +4,19 @@ namespace App\Livewire\Backups;
 
 use App\Models\SuaBackupEvent;
 use App\Models\SuaBackupFolio;
+use App\Models\User;
 use App\Services\Backups\SuaBackupCatalog;
+use App\Services\Backups\SuaBackupTrash;
 use App\Services\Backups\SuaUsbDrives;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -53,6 +59,20 @@ class SuaBackups extends Component
 
     /** Memorias USB detectadas; null mientras se buscan (se buscan después de mostrar la página). */
     public ?array $usbDrives = null;
+
+    /** Respaldo que se va a eliminar (su token) y lo que pide la confirmación: contraseña y código del autenticador */
+    public ?string $deleteToken = null;
+
+    public string $deletePassword = '';
+
+    public string $deleteTwoFactorCode = '';
+
+    /** Aviso de error (se muestra como en las demás pantallas) y aviso de lo que se hizo */
+    public ?string $errorMessage = null;
+
+    public int $errorSeq = 0;
+
+    public ?string $notice = null;
 
     public function mount(): void
     {
@@ -105,6 +125,100 @@ class SuaBackups extends Component
         }
     }
 
+    /** Icono de eliminar: pide contraseña y código del autenticador, como «Eliminar» en Gestión de Respaldos. */
+    public function openDelete(string $token, SuaBackupCatalog $catalog): void
+    {
+        Gate::authorize('access-system-backups');
+        $this->notice = null;
+        $user = auth()->user();
+        if ($user === null || blank($user->two_factor_secret) || blank($user->two_factor_confirmed_at)) {
+            $this->reportFailure('Para eliminar respaldos, activa y confirma la autenticación en dos pasos en tu perfil.');
+
+            return;
+        }
+        try {
+            $catalog->resolveDownload($token);
+        } catch (RuntimeException $exception) {
+            $this->reportFailure($exception->getMessage());
+
+            return;
+        }
+        $this->deleteToken = $token;
+        $this->deletePassword = '';
+        $this->deleteTwoFactorCode = '';
+        $this->resetErrorBag(['deletePassword', 'deleteTwoFactorCode']);
+    }
+
+    public function closeDelete(): void
+    {
+        $this->deleteToken = null;
+        $this->deletePassword = '';
+        $this->deleteTwoFactorCode = '';
+        $this->resetErrorBag(['deletePassword', 'deleteTwoFactorCode']);
+    }
+
+    public function deleteBackup(TwoFactorAuthenticationProvider $twoFactor, SuaBackupTrash $trash): void
+    {
+        Gate::authorize('access-system-backups');
+        if ($this->deleteToken === null) {
+            return;
+        }
+        $this->resetErrorBag(['deletePassword', 'deleteTwoFactorCode']);
+        $this->validate([
+            'deletePassword' => ['required', 'string'],
+            'deleteTwoFactorCode' => ['required', 'digits:6'],
+        ], [
+            'deletePassword.required' => 'Escribe tu contraseña.',
+            'deleteTwoFactorCode.required' => 'Escribe el código de tu autenticador.',
+            'deleteTwoFactorCode.digits' => 'El código debe tener 6 dígitos.',
+        ]);
+
+        $user = auth()->user();
+        $rateKey = 'sua-backup-delete:'.($user?->getAuthIdentifier() ?? request()->ip());
+        if (RateLimiter::tooManyAttempts($rateKey, 5)) {
+            $this->addError('deleteTwoFactorCode', 'Demasiados intentos. Espera '.RateLimiter::availableIn($rateKey).' segundos.');
+
+            return;
+        }
+        RateLimiter::hit($rateKey, 60);
+
+        if ($user === null || ! Hash::check($this->deletePassword, (string) $user->password)) {
+            $this->addError('deletePassword', 'La contraseña no es correcta.');
+
+            return;
+        }
+        try {
+            $validCode = filled($user->two_factor_secret) && filled($user->two_factor_confirmed_at)
+                && $twoFactor->verify(decrypt($user->two_factor_secret), $this->deleteTwoFactorCode);
+        } catch (Throwable) {
+            $validCode = false;
+        }
+        if (! $validCode) {
+            $this->addError('deleteTwoFactorCode', 'El código del autenticador no es correcto.');
+
+            return;
+        }
+
+        try {
+            $moved = $trash->moveToTrash($this->deleteToken, $user);
+        } catch (RuntimeException $exception) {
+            $this->closeDelete();
+            $this->reportFailure($exception->getMessage());
+
+            return;
+        }
+        RateLimiter::clear($rateKey);
+        $this->closeDelete();
+        $this->fresh = true;
+        $this->notice = 'Se movió '.$moved['name'].' a la papelera de la carpeta de SUA ('.$moved['to'].'). Se puede recuperar desde ahí.';
+    }
+
+    private function reportFailure(string $message): void
+    {
+        $this->errorMessage = $message;
+        $this->errorSeq++;
+    }
+
     public function loadUsb(SuaUsbDrives $drives): void
     {
         $this->usbDrives = $drives->detect(true);
@@ -139,7 +253,9 @@ class SuaBackups extends Component
             'current' => $current,
             'months' => $months->all(),
             'monthBackups' => $monthBackups,
-            'staleDays' => max(1, (int) config('sua-backups.stale_days', 7)),
+            'avatars' => $this->avatars($machines),
+            'pendingDelete' => $this->deleteToken !== null ? collect($current['backups'] ?? [])->firstWhere('token', $this->deleteToken) : null,
+            'staleMonths' => max(1, (int) config('sua-backups.stale_months', 1)),
             'readEvery' => max(30, (int) config('sua-backups.refresh_seconds', 120)),
             'usbEnabled' => (bool) config('sua-backups.usb.enabled', true),
             'usbFolder' => (string) config('sua-backups.usb.folder', 'RESPALDOS SUA'),
@@ -194,6 +310,42 @@ class SuaBackups extends Component
             'historyPeople' => $peopleOptions,
             'historyCap' => self::HISTORY_CAP,
         ];
+    }
+
+    /**
+     * Foto de cada usuario: la de su cuenta del CRM (la que subió o su ilustración por defecto) buscándolo por su nombre
+     * completo, que es el de su carpeta. Si no tiene cuenta, la ilustración por defecto según su nombre, como en el CRM.
+     *
+     * @return array<string, string>
+     */
+    private function avatars(array $machines): array
+    {
+        if ($machines === []) {
+            return [];
+        }
+        $norm = fn (string $text): string => trim(preg_replace('/\s+/', ' ', Str::lower(Str::ascii($text))));
+        $users = User::query()->get();
+        $byName = $users->keyBy(fn (User $user): string => $norm($user->name.' '.$user->last_name));
+        $avatars = [];
+        foreach ($machines as $machine) {
+            $folder = $norm($machine['name']);
+            $user = $byName->get($folder);
+            if ($user === null) {
+                // Por palabras: todas las del nombre de la cuenta (al menos tres) están en el de la carpeta, y es una sola
+                $words = explode(' ', $folder);
+                $matches = $users->filter(function (User $candidate) use ($norm, $words): bool {
+                    $own = array_filter(explode(' ', $norm($candidate->name.' '.$candidate->last_name)));
+
+                    return count($own) >= 3 && array_diff($own, $words) === [];
+                });
+                $user = $matches->count() === 1 ? $matches->first() : null;
+            }
+            $avatars[$machine['name']] = $user !== null
+                ? $user->avatarUrl()
+                : (new User)->forceFill(['id' => crc32($machine['name']) % 1000, 'name' => $machine['name']])->defaultAvatarUrl();
+        }
+
+        return $avatars;
     }
 
     private function validDate(string $value, string $fallback): string

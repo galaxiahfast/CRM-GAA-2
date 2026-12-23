@@ -40,7 +40,7 @@
     $folioCode = fn (?int $folio): string => $folio ? \App\Models\SuaBackupFolio::code($folio) : '—';
     // Color de cada movimiento del historial: rojo lo que hay que revisar, ámbar lo sustituido, verde lo que salió bien
     $eventTone = fn (string $type): string => match ($type) {
-        'missing', 'folder_missing', 'rename_failed', 'denied', 'offline' => 'is-none',
+        'missing', 'folder_missing', 'rename_failed', 'denied', 'offline', 'deleted' => 'is-none',
         'changed' => 'is-partial',
         'renamed', 'added', 'restored', 'readable', 'online', 'usb_copy' => 'is-full',
         default => '',
@@ -66,7 +66,8 @@
     <style>
         [data-sua-backups] .sua-num { white-space: nowrap; }
         [data-sua-backups] .sua-dg { display: inline-block; width: 0.64em; text-align: center; }
-        [data-sua-backups] .sua-avatar { display: grid; height: 40px; width: 40px; flex: none; place-items: center; border-radius: 9999px; background: var(--panel-text); color: var(--panel-surface); font-size: 13px !important; font-weight: 600; }
+        /* Foto de perfil (la de su cuenta del CRM o la ilustración por defecto), con el borde gris de las demás fotos */
+        [data-sua-backups] .sua-photo { height: 40px; width: 40px; flex: none; border-radius: 9999px; border: 1px solid var(--panel-border); object-fit: cover; }
         [data-sua-backups] :is(.sua-muted, .sua-folder) { color: var(--dash-muted); }
         /* Estado y acceso, solo con el color del texto (sin punto): verde correcto, rojo atrasado o sin acceso, ámbar incompleto y gris sin respaldos */
         [data-sua-backups] .sua-state { display: inline-flex; flex: none; align-items: center; white-space: nowrap; }
@@ -92,10 +93,7 @@
         [data-sua-backups] .sua-users tbody tr { cursor: pointer; }
         [data-sua-backups] .sua-users tbody tr:focus { outline: none; }
         [data-sua-backups] .sua-users .sua-strong { transition: color 150ms ease; }
-        [data-sua-backups] .sua-users .sua-avatar { transition: background-color 150ms ease; }
         [data-sua-backups] .sua-users tbody tr:is(:hover, :focus-visible, .is-on) .sua-strong { color: var(--panel-accent); }
-        [data-sua-backups] .sua-users tbody tr.is-on .sua-avatar { background: var(--panel-accent); color: #fff; }
-        html.module-dark-theme [data-sua-backups] .sua-users tbody tr.is-on .sua-avatar { color: #09090b; }
         [data-sua-backups] .sua-files { min-width: 1000px; }
         [data-sua-backups] .sua-history { min-width: 700px; }
         [data-sua-backups] .sua-history.is-all { min-width: 860px; }
@@ -105,10 +103,15 @@
         [data-sua-backups] .sua-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-copy { flex: none; white-space: nowrap; }
         [data-sua-backups] .sua-stack { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
-        [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-avatar):not(.sua-state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        [data-sua-backups] :is(.sua-person, .sua-stack) > span:not(.sua-state) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         [data-sua-backups] .sua-strong { font-weight: 600; }
-        [data-sua-backups] .sua-download { font-weight: 600; color: var(--dash-green); }
-        [data-sua-backups] .sua-download:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 4px; }
+        /* Acciones de cada respaldo: iconos de 40px con borde gris; al pasar el cursor cambia el fondo (descargar) o se pone en rojo (eliminar) */
+        [data-sua-backups] .sua-actions { display: flex; align-items: center; gap: 20px; }
+        [data-sua-backups] .sua-icon { display: inline-flex; height: 40px; width: 40px; flex: none; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid var(--panel-border); color: var(--panel-text); transition: background-color 150ms ease, color 150ms ease; }
+        [data-sua-backups] .sua-icon > svg { height: 18px; width: 18px; }
+        [data-sua-backups] .sua-icon:is(:hover, :focus-visible) { background: var(--panel-hover); }
+        [data-sua-backups] .sua-icon.is-danger:is(:hover, :focus-visible) { color: #dc2626; }
+        html.module-dark-theme [data-sua-backups] .sua-icon.is-danger:is(:hover, :focus-visible) { color: #f87171; }
         [data-sua-backups] .sua-stat { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px; line-height: 15px; }
         [data-sua-backups] .sua-stat + .sua-stat { border-top: 1px solid var(--panel-border); }
         [data-sua-backups] .sua-message { display: flex; flex-direction: column; gap: 20px; line-height: calc(.7em + 20px); }
@@ -122,6 +125,38 @@
         /* Menús de mes (respaldos) y de usuario (historial): mismo ancho, sin salirse en pantallas angostas */
         [data-sua-backups] .sua-picker { width: 300px; max-width: 100%; }
     </style>
+
+    @if ($errorMessage)
+        <x-error-toast wire:key="sua-error-{{ $errorSeq }}" title="No se pudo eliminar" :message="$errorMessage" />
+    @endif
+
+    @if ($pendingDelete)
+        @teleport('body')
+            <div class="fixed inset-0 z-[200001] flex items-center justify-center bg-black/45 p-[20px] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="sua-delete-title" data-testid="sua-delete" wire:key="sua-delete-{{ $pendingDelete['token'] }}">
+                <div data-panel class="panel-border w-full max-w-lg rounded-xl border p-[20px] shadow-2xl">
+                    <h2 id="sua-delete-title">Eliminar respaldo</h2>
+                    <p class="mt-[20px]">{{ $pendingDelete['name'] }}{{ $pendingDelete['folder'] !== '' ? ' · '.$pendingDelete['folder'] : '' }}</p>
+                    <p class="mt-[20px]" style="color: var(--panel-muted);">Se mueve a la papelera de la carpeta de SUA ({{ $root }}\.papelera): deja de verse aquí, pero se puede recuperar. Para confirmar, escribe tu contraseña y el código de tu autenticador.</p>
+                    <div class="mt-[20px] space-y-[20px]">
+                        <div>
+                            <label for="sua-delete-password" class="mb-[10px] block leading-none">Contraseña</label>
+                            <input id="sua-delete-password" type="password" wire:model="deletePassword" autocomplete="current-password" class="panel-field h-[50px] w-full rounded-xl border px-[15px]">
+                            @error('deletePassword')<p class="mt-[5px] text-[color:var(--panel-danger)]">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="sua-delete-code" class="mb-[10px] block leading-none">Código del autenticador</label>
+                            <input id="sua-delete-code" type="text" inputmode="numeric" maxlength="6" wire:model="deleteTwoFactorCode" autocomplete="one-time-code" class="panel-field h-[50px] w-full rounded-xl border px-[15px] tracking-[0.2em]">
+                            @error('deleteTwoFactorCode')<p class="mt-[5px] text-[color:var(--panel-danger)]">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+                    <div class="mt-[20px] grid grid-cols-2 gap-[10px]">
+                        <button type="button" wire:click="closeDelete" wire:loading.attr="disabled" wire:target="deleteBackup" class="panel-button-secondary h-[50px] w-full rounded-xl px-[15px] leading-none">Cancelar</button>
+                        <button type="button" wire:click="deleteBackup" wire:loading.attr="disabled" wire:target="deleteBackup" class="h-[50px] w-full rounded-xl bg-red-700 px-[15px] text-white hover:bg-red-800 disabled:cursor-wait disabled:opacity-60"><span wire:loading.remove wire:target="deleteBackup">Eliminar</span><span wire:loading wire:target="deleteBackup">Verificando…</span></button>
+                    </div>
+                </div>
+            </div>
+        @endteleport
+    @endif
 
     <div class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
         <section class="dash-hero">
@@ -188,7 +223,7 @@
                                                     class="{{ $on ? 'is-on' : '' }}">
                                                     <td>
                                                         <span class="sua-person" title="{{ $item['path'] }}">
-                                                            <span class="sua-avatar" aria-hidden="true">{{ $initials($item['name']) }}</span>
+                                                            <img src="{{ $avatars[$item['name']] ?? '' }}" alt="" class="sua-photo" loading="lazy">
                                                             <span class="sua-strong" title="{{ $item['name'] }} · {{ $item['path'] }}">{{ $item['name'] }}</span>
                                                         </span>
                                                     </td>
@@ -241,6 +276,9 @@
                                 @endif
                             </div>
                             <div class="flex flex-col gap-[20px]">
+                                @if ($notice)
+                                    <p class="dash-card sua-muted" role="status" data-testid="sua-notice">{{ $notice }}</p>
+                                @endif
                                 @if ($current['access'] === 'none')
                                     <p class="dash-card sua-muted" role="status">No se pudo abrir la carpeta de este usuario: revisa sus permisos en el servidor.</p>
                                 @elseif ($current['access'] === 'partial')
@@ -252,9 +290,9 @@
                                     <div class="dash-card sua-table-card min-w-0 !p-0">
                                         <div class="attendance-scrollbar overflow-x-auto">
                                             <table class="sua-table sua-files">
-                                                <colgroup><col style="width: 13%;"><col style="width: 11%;"><col style="width: 16%;"><col><col style="width: 11%;"><col style="width: 17%;"><col style="width: 12%;"></colgroup>
+                                                <colgroup><col style="width: 13%;"><col style="width: 11%;"><col style="width: 16%;"><col><col style="width: 11%;"><col style="width: 16%;"><col style="width: 14%;"></colgroup>
                                                 <thead>
-                                                    <tr><th scope="col">Fecha</th><th scope="col">Folio</th><th scope="col">Empresa</th><th scope="col">Archivo</th><th scope="col">Peso</th><th scope="col">Modificado</th><th scope="col"><span class="sr-only">Descargar</span></th></tr>
+                                                    <tr><th scope="col">Fecha</th><th scope="col">Folio</th><th scope="col">Empresa</th><th scope="col">Archivo</th><th scope="col">Peso</th><th scope="col">Modificado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr>
                                                 </thead>
                                                 <tbody>
                                                     @foreach ($monthBackups as $backup)
@@ -272,7 +310,17 @@
                                                             </td>
                                                             <td>{{ $digits($bytes($backup['bytes'])) }}</td>
                                                             <td>{{ $digits($dateTime($backup['modified_at'])) }}</td>
-                                                            <td><a href="{{ route('sua-backups.download', $backup['token']) }}" class="sua-download focus:outline-none focus:ring-0" title="Descargar {{ $backup['name'] }} (se descarga como {{ \Illuminate\Support\Str::of($backup['name'])->replaceMatches('/^\d{4}-\d{2}-\d{2}_F\d{3,}_/i', '') }})">Descargar</a></td>
+                                                            @php $restoreName = \Illuminate\Support\Str::of($backup['name'])->replaceMatches('/^\d{4}-\d{2}-\d{2}_F\d{3,}_/i', ''); @endphp
+                                                            <td>
+                                                                <span class="sua-actions">
+                                                                    <a href="{{ route('sua-backups.download', $backup['token']) }}" class="sua-icon focus:outline-none focus:ring-0" title="Descargar (se descarga como {{ $restoreName }})" aria-label="Descargar {{ $backup['name'] }}">
+                                                                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+                                                                    </a>
+                                                                    <button type="button" wire:click="openDelete('{{ $backup['token'] }}')" class="sua-icon is-danger focus:outline-none focus:ring-0" title="Eliminar (pide contraseña y código del autenticador)" aria-label="Eliminar {{ $backup['name'] }}">
+                                                                        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
+                                                                    </button>
+                                                                </span>
+                                                            </td>
                                                         </tr>
                                                     @endforeach
                                                 </tbody>
@@ -304,7 +352,7 @@
                     <div class="dash-head">
                         <div class="min-w-0">
                             <h2 class="dash-h2">Resumen</h2>
-                            <p class="dash-muted">Atrasado: sin respaldo en más de {{ $staleDays }} días.</p>
+                            <p class="dash-muted">Se respalda cada mes. Atrasado: pasó {{ $staleMonths === 1 ? 'un mes completo' : $staleMonths.' meses completos' }} sin respaldo.</p>
                         </div>
                     </div>
                     <div class="dash-feed" data-testid="sua-summary">
