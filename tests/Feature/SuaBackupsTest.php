@@ -185,8 +185,10 @@ class SuaBackupsTest extends TestCase
             // Sin la línea de la ruta de la carpeta: la ruta de cada archivo está en el globo de su fila
             ->assertDontSee('Copiar ruta')
             ->assertDontSee('desktop.ini')
-            // El archivo suelto en la raíz no es de nadie: se avisa aparte, sin descarga
-            ->assertSee(['Respaldo suelto en la raíz', 'suelto.txt']);
+            // El archivo suelto en la raíz no es de nadie: va en su propia tabla (con pie y globo), sin descarga
+            ->assertSee(['Respaldo suelto en la raíz', 'suelto.txt'])
+            ->assertSeeHtml('sua-files sua-loose')
+            ->assertSeeInOrder(['data-testid="sua-loose"', '<th scope="col">Fecha</th>', '<th scope="col">Archivo</th>', '<th scope="col">Peso</th>', 'suelto.txt', 'Total', '<span class="sua-dg">1</span> archivo<'], false);
 
         $catalog = app(SuaBackupCatalog::class)->catalog();
         $martin = $catalog['machines'][2];

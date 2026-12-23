@@ -56,6 +56,31 @@
         ->sortBy(fn (array $row): string => \Illuminate\Support\Str::lower(\Illuminate\Support\Str::ascii($row[0])))
         ->values()
         ->all();
+    // Globo de las tablas de respaldos: sigue al puntero y, con un clic en la fila (fuera de los iconos), copia la ruta completa
+    $balloonData = <<<'JS'
+        {
+            tip: null, x: 0, y: 0, copied: false,
+            show(event, tip) { this.tip = tip; this.copied = false; this.move(event); },
+            move(event) { this.x = event.clientX; this.y = event.clientY; },
+            async copy(event, text) {
+                if (event.target.closest('a, button')) return;
+                try { await navigator.clipboard.writeText(text) } catch (e) {
+                    const area = Object.assign(document.createElement('textarea'), { value: text });
+                    area.style.position = 'fixed'; area.style.opacity = '0';
+                    document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
+                }
+                this.copied = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.copied = false, 2000);
+            },
+        }
+        JS;
+    $balloon = <<<'HTML'
+        <template x-teleport="body">
+            <div x-show="tip" x-cloak class="sua-balloon" role="tooltip" :style="`left: clamp(300px, ${x}px, calc(100vw - 300px)); top: ${y}px;`">
+                <span class="sua-balloon-path" x-text="tip?.path"></span>
+                <span class="sua-balloon-note"><span x-text="tip?.note"></span> · <span :class="copied && 'is-copied'" x-text="copied ? 'Ruta copiada' : 'Clic para copiar la ruta'"></span></span>
+            </div>
+        </template>
+        HTML;
 @endphp
 
 {{-- Documentos › Respaldos de SUA, con el diseño de Inicio, Reloj Checador y Gráficos Generales: título de 30px, tarjetas
@@ -137,6 +162,7 @@
         [data-sua-backups] .sua-users tbody tr.is-on td,
         html.module-dark-theme #main-content [data-sua-backups] .sua-users tbody tr.is-on td { background: var(--panel-hover) !important; }
         [data-sua-backups] .sua-files { min-width: 620px; }
+        [data-sua-backups] .sua-files.sua-loose { min-width: 480px; }
         /* Las tablas no retienen la rueda del mouse: con el puntero encima, la página sigue bajando y subiendo */
         [data-sua-backups] .sua-scroll.attendance-scrollbar { overscroll-behavior: auto; }
         /* Encabezado y pie con 40px arriba y abajo */
@@ -364,27 +390,9 @@
                                     {{-- Al pasar el puntero por una fila aparece un globo con la ruta completa del archivo (va en el body para que la tarjeta
                                          no lo recorte); con un clic en la fila (fuera de los iconos) se copia esa ruta --}}
                                     <div class="dash-card sua-table-card min-w-0 !p-0"
-                                         x-data="{
-                                             tip: null, x: 0, y: 0, copied: false,
-                                             show(event, tip) { this.tip = tip; this.copied = false; this.move(event); },
-                                             move(event) { this.x = event.clientX; this.y = event.clientY; },
-                                             async copy(event, text) {
-                                                 if (event.target.closest('a, button')) return;
-                                                 try { await navigator.clipboard.writeText(text) } catch (e) {
-                                                     const area = Object.assign(document.createElement('textarea'), { value: text });
-                                                     area.style.position = 'fixed'; area.style.opacity = '0';
-                                                     document.body.appendChild(area); area.select(); document.execCommand('copy'); area.remove();
-                                                 }
-                                                 this.copied = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.copied = false, 2000);
-                                             },
-                                         }"
+                                         x-data="{{ $balloonData }}"
                                          @scroll.window.passive="tip = null">
-                                        <template x-teleport="body">
-                                            <div x-show="tip" x-cloak class="sua-balloon" role="tooltip" :style="`left: clamp(300px, ${x}px, calc(100vw - 300px)); top: ${y}px;`">
-                                                <span class="sua-balloon-path" x-text="tip?.path"></span>
-                                                <span class="sua-balloon-note"><span x-text="tip?.note"></span> · <span :class="copied && 'is-copied'" x-text="copied ? 'Ruta copiada' : 'Clic para copiar la ruta'"></span></span>
-                                            </div>
-                                        </template>
+                                        {!! $balloon !!}
                                         <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                             <table class="sua-table sua-files">
                                                 <colgroup><col style="width: 22%;"><col><col style="width: 16%;"><col style="width: 19%;"></colgroup>
@@ -444,12 +452,50 @@
                     @endif
 
                     @if ($loose !== [])
-                        <section class="dash-card sua-message" role="status" data-testid="sua-loose">
-                            <p class="dash-h2">{{ count($loose) === 1 ? 'Respaldo suelto en la raíz' : count($loose).' respaldos sueltos en la raíz' }}</p>
-                            <p class="sua-muted">Está fuera de las carpetas de las personas: muévelo a la carpeta de quien lo hizo para verlo aquí.</p>
-                            @foreach ($loose as $file)
-                                <p>{{ $file['name'] }} · {{ $digits($bytes($file['bytes'])) }} · {{ $digits($dateTime($file['modified_at'])) }}</p>
-                            @endforeach
+                        @php
+                            $looseFiles = collect($loose)->sortByDesc('modified_at')->values()->all();
+                            $looseOne = count($looseFiles) === 1;
+                        @endphp
+                        {{-- Respaldos sueltos en la raíz: misma tabla que la de arriba (con globo y clic para copiar), sin descarga ni
+                             eliminar porque no son de nadie hasta que se muevan a una carpeta --}}
+                        <section aria-label="Respaldos sueltos en la raíz" class="min-w-0" data-testid="sua-loose">
+                            <div class="dash-head">
+                                <div class="min-w-0">
+                                    <h2 class="dash-h2">{{ $looseOne ? 'Respaldo suelto en la raíz' : count($looseFiles).' respaldos sueltos en la raíz' }}</h2>
+                                    <p class="dash-muted">{{ $looseOne ? 'Está fuera de las carpetas de las personas: muévelo a la carpeta de quien lo hizo para verlo aquí.' : 'Están fuera de las carpetas de las personas: muévelos a la carpeta de quien los hizo para verlos aquí.' }}</p>
+                                </div>
+                            </div>
+                            <div class="dash-card sua-table-card min-w-0 !p-0" x-data="{{ $balloonData }}" @scroll.window.passive="tip = null">
+                                {!! $balloon !!}
+                                <div class="attendance-scrollbar sua-scroll overflow-x-auto">
+                                    <table class="sua-table sua-files sua-loose">
+                                        <colgroup><col style="width: 22%;"><col><col style="width: 16%;"></colgroup>
+                                        <thead>
+                                            <tr><th scope="col">Fecha</th><th scope="col">Archivo</th><th scope="col">Peso</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($looseFiles as $file)
+                                                @php
+                                                    $fullPath = $root.DIRECTORY_SEPARATOR.$file['name'];
+                                                    $tip = ['path' => $fullPath, 'note' => 'Se guardó el '.$dateTime($file['modified_at']).' · '.$bytes($file['bytes'])];
+                                                @endphp
+                                                <tr wire:key="sua-loose-{{ md5($file['name']) }}" @mouseenter="show($event, @js($tip))" @mousemove="move($event)" @mouseleave="tip = null" @click="copy($event, @js($fullPath))">
+                                                    <td>{{ $digits($dateTime($file['modified_at'])) }}</td>
+                                                    <td>{{ $file['name'] }}</td>
+                                                    <td>{{ $digits($bytes($file['bytes'])) }}</td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                        <tfoot>
+                                            <tr>
+                                                <td>Total</td>
+                                                <td>{{ $digits($plural(count($looseFiles), 'archivo', 'archivos')) }}</td>
+                                                <td>{{ $digits($bytes((int) collect($looseFiles)->sum('bytes'))) }}</td>
+                                            </tr>
+                                        </tfoot>
+                                    </table>
+                                </div>
+                            </div>
                         </section>
                     @endif
                 @endif
