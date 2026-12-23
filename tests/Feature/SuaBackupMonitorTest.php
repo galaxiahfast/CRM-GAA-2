@@ -12,6 +12,7 @@ use App\Services\Backups\SuaBackupCatalog;
 use App\Services\Backups\SuaBackupMonitor;
 use App\Services\Backups\SuaUsbDrives;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
@@ -347,11 +348,17 @@ class SuaBackupMonitorTest extends TestCase
         $axel = collect($catalog->catalog(true)['machines'])->firstWhere('name', 'AXEL BLADIMIR DZUL PAT');
         $token = $axel['backups'][0]['token'];
 
-        // Sin autenticación en dos pasos no se puede eliminar
+        // Sin autenticación en dos pasos el diálogo se ve (con el aviso y el enlace al perfil), pero no se puede eliminar
         Livewire::actingAs($admin)->test(SuaBackups::class, ['machine' => $axel['key']])
             ->call('openDelete', $token)
-            ->assertSet('deleteToken', null)
-            ->assertSee('activa y confirma la autenticación en dos pasos');
+            ->assertSet('deleteToken', $token)
+            ->assertSee(['Eliminar respaldo', 'necesitas la autenticación en dos pasos', 'Activarla en mi perfil'])
+            ->assertSeeHtml(route('profile.show'))
+            ->set('deletePassword', 'secret')->set('deleteTwoFactorCode', '123456')
+            ->call('deleteBackup')
+            ->assertHasErrors('deleteTwoFactorCode')
+            ->assertSet('deleteToken', $token);
+        $this->assertFileExists($this->root.'/AXEL BLADIMIR DZUL PAT/RESPSUA.TBK');
 
         $admin->forceFill(['two_factor_secret' => encrypt('SECRETO'), 'two_factor_confirmed_at' => now()])->save();
         $this->app->instance(TwoFactorAuthenticationProvider::class, new class implements TwoFactorAuthenticationProvider
@@ -405,6 +412,59 @@ class SuaBackupMonitorTest extends TestCase
         $this->assertFileDoesNotExist($this->root.'/'.$loose['name']);
         $this->assertSame('suelto', File::get($this->root.'/.papelera/'.$loose['name']));
         $this->assertSame('', SuaBackupEvent::query()->where('type', SuaBackupEvent::DELETED)->where('relative_path', $loose['name'])->value('machine'));
+    }
+
+    public function test_editing_replaces_the_file_and_keeps_the_old_one_in_the_trash(): void
+    {
+        $admin = $this->admin();
+        // Primero la revisión automática (renombra con folio); se reemplaza el respaldo ya renombrado
+        $this->monitor()->run();
+        $catalog = app(SuaBackupCatalog::class);
+        $axel = collect($catalog->catalog(true)['machines'])->firstWhere('name', 'AXEL BLADIMIR DZUL PAT');
+        $backup = $axel['backups'][0];
+        $path = $this->root.'/AXEL BLADIMIR DZUL PAT/'.$backup['name'];
+        $this->twoFactor($admin);
+
+        $page = Livewire::actingAs($admin)->test(SuaBackups::class, ['machine' => $axel['key']])
+            ->assertSeeHtml("openReplace('".$backup['token']."')")
+            ->call('openReplace', $backup['token'])
+            ->assertSet('replaceToken', $backup['token'])
+            ->assertSee(['Reemplazar respaldo', 'Archivo nuevo', 'conserva su fecha y folio'])
+            // Debe ser del mismo tipo que el que reemplaza
+            ->set('replaceFile', UploadedFile::fake()->createWithContent('otro.zip', 'zip'))
+            ->set('deletePassword', 'secret')->set('deleteTwoFactorCode', '123456')
+            ->call('replaceBackup')
+            ->assertHasErrors('replaceFile');
+        $this->assertSame('axel', File::get($path));
+
+        $page->set('replaceFile', UploadedFile::fake()->createWithContent('RESPSUA.TBK', 'axel nuevo'))
+            ->call('replaceBackup')
+            ->assertHasNoErrors()
+            ->assertSet('replaceToken', null)
+            ->assertSee('Se reemplazó');
+
+        // El nuevo queda con el mismo nombre y el anterior en la papelera; el historial dice quién lo reemplazó
+        $this->assertSame('axel nuevo', File::get($path));
+        $this->assertSame('axel', File::get($this->root.'/.papelera/AXEL BLADIMIR DZUL PAT/'.$backup['name']));
+        $event = SuaBackupEvent::query()->where('type', SuaBackupEvent::REPLACED)->firstOrFail();
+        $this->assertSame($admin->id, $event->user_id);
+        $this->assertSame('AXEL BLADIMIR DZUL PAT', $event->machine);
+        // La revisión automática no lo cuenta como «Archivo sustituido»
+        $this->monitor()->run();
+        $this->assertSame(0, SuaBackupEvent::query()->where('type', SuaBackupEvent::CHANGED)->count());
+    }
+
+    private function twoFactor(User $user): void
+    {
+        $user->forceFill(['two_factor_secret' => encrypt('SECRETO'), 'two_factor_confirmed_at' => now()])->save();
+        $this->app->instance(TwoFactorAuthenticationProvider::class, new class implements TwoFactorAuthenticationProvider
+        {
+            public function generateSecretKey() { return 'SECRETO'; }
+
+            public function qrCodeUrl($companyName, $companyEmail, $secret) { return ''; }
+
+            public function verify($secret, $code) { return $secret === 'SECRETO' && $code === '123456'; }
+        });
     }
 
     public function test_backup_dates_use_mexico_time_not_utc(): void

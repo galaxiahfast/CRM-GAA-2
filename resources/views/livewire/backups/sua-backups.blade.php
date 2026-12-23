@@ -44,7 +44,7 @@
     // Color de cada movimiento del historial: rojo lo que hay que revisar, ámbar lo sustituido, verde lo que salió bien
     $eventTone = fn (string $type): string => match ($type) {
         'missing', 'folder_missing', 'rename_failed', 'denied', 'offline', 'deleted' => 'is-none',
-        'changed' => 'is-partial',
+        'changed', 'replaced' => 'is-partial',
         'renamed', 'added', 'restored', 'readable', 'online', 'usb_copy' => 'is-full',
         default => '',
     };
@@ -58,6 +58,7 @@
         ->all();
     // Iconos de Acción y nombre con el que se descarga (el renombrado «…_F00015_RESPSUA.TBK» vuelve a «RESPSUA.TBK»)
     $downloadIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>';
+    $editIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/></svg>';
     $trashIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>';
     $downloadAs = fn (string $name): string => (string) \Illuminate\Support\Str::of($name)->replaceMatches('/^\d{4}-\d{2}-\d{2}_F\d{3,}_/i', '');
 @endphp
@@ -140,8 +141,8 @@
         [data-sua-backups] .sua-users tbody td { transition: background-color 150ms ease; }
         [data-sua-backups] .sua-users tbody tr.is-on td,
         html.module-dark-theme #main-content [data-sua-backups] .sua-users tbody tr.is-on td { background: var(--panel-hover) !important; }
-        [data-sua-backups] .sua-files { min-width: 620px; }
-        [data-sua-backups] .sua-files.sua-loose { min-width: 480px; }
+        [data-sua-backups] .sua-files { min-width: 720px; }
+        [data-sua-backups] .sua-files.sua-loose { min-width: 600px; }
         /* Las tablas no retienen la rueda del mouse: con el puntero encima, la página sigue bajando y subiendo */
         [data-sua-backups] .sua-scroll.attendance-scrollbar { overscroll-behavior: auto; }
         /* Encabezado y pie con 40px arriba y abajo */
@@ -159,6 +160,11 @@
         .sua-balloon::after { content: ""; position: absolute; left: 50%; bottom: -6px; height: 12px; width: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); }
         /* Si la ruta se parte en varios renglones, también van 20px entre ellos (el recorte deja el margen de 20px exacto) */
         .sua-balloon-path { overflow-wrap: anywhere; }
+        /* Textos de los diálogos de eliminar y reemplazar: las rutas largas se parten y van 20px entre renglones */
+        .sua-dialog-text { overflow-wrap: anywhere; line-height: calc(.7em + 20px); }
+        @@supports (text-box: trim-both cap alphabetic) {
+            .sua-dialog-text { text-box: trim-both cap alphabetic; }
+        }
         .sua-balloon :is(.sua-balloon-path, .sua-balloon-note) { line-height: calc(.7em + 20px); }
         @@supports (text-box: trim-both cap alphabetic) {
             .sua-balloon :is(.sua-balloon-path, .sua-balloon-note) { text-box: trim-both cap alphabetic; }
@@ -202,31 +208,70 @@
     </style>
 
     @if ($errorMessage)
-        <x-error-toast wire:key="sua-error-{{ $errorSeq }}" title="No se pudo eliminar" :message="$errorMessage" />
+        <x-error-toast wire:key="sua-error-{{ $errorSeq }}" :title="$errorTitle" :message="$errorMessage" />
     @endif
 
-    @if ($pendingDelete)
+    {{-- Diálogos de eliminar y de editar (reemplazar). Se abren aunque la persona no tenga la autenticación en dos pasos: en ese
+         caso los campos quedan apagados y un aviso lleva a su perfil para activarla. --}}
+    @php
+        $dialog = $pendingDelete ?? $pendingReplace;
+        $replacing = $pendingDelete === null && $pendingReplace !== null;
+        $dialogAction = $replacing ? 'replaceBackup' : 'deleteBackup';
+        $dialogExtension = $dialog ? \Illuminate\Support\Str::lower(pathinfo($dialog['name'], PATHINFO_EXTENSION)) : '';
+    @endphp
+    @if ($dialog)
         @teleport('body')
-            <div class="fixed inset-0 z-[200001] flex items-center justify-center bg-black/45 p-[20px] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="sua-delete-title" data-testid="sua-delete" wire:key="sua-delete-{{ $pendingDelete['token'] }}">
+            <div class="fixed inset-0 z-[200001] flex items-center justify-center bg-black/45 p-[20px] backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="sua-dialog-title"
+                 data-testid="{{ $replacing ? 'sua-replace' : 'sua-delete' }}" wire:key="sua-dialog-{{ $replacing ? 'replace' : 'delete' }}-{{ $dialog['token'] }}">
                 <div data-panel class="panel-border w-full max-w-lg rounded-xl border p-[20px] shadow-2xl">
-                    <h2 id="sua-delete-title">Eliminar respaldo</h2>
-                    <p class="mt-[20px]">{{ $pendingDelete['name'] }}{{ $pendingDelete['folder'] !== '' ? ' · '.$pendingDelete['folder'] : '' }}</p>
-                    <p class="mt-[20px]" style="color: var(--panel-muted);">Se mueve a la papelera de la carpeta de SUA ({{ $root }}\.papelera): deja de verse aquí, pero se puede recuperar. Para confirmar, escribe tu contraseña y el código de tu autenticador.</p>
+                    <h2 id="sua-dialog-title">{{ $replacing ? 'Reemplazar respaldo' : 'Eliminar respaldo' }}</h2>
+                    <p class="sua-dialog-text mt-[20px]">{{ $dialog['name'] }}{{ $dialog['folder'] !== '' ? ' · '.$dialog['folder'] : ' · Raíz' }}</p>
+                    <p class="sua-dialog-text mt-[20px]" style="color: var(--panel-muted);">
+                        @if ($replacing)
+                            El archivo nuevo toma el lugar de este con el mismo nombre (conserva su fecha y folio). El actual se mueve a la papelera de la carpeta de SUA ({{ $root }}\.papelera) y se puede recuperar.
+                        @else
+                            Se mueve a la papelera de la carpeta de SUA ({{ $root }}\.papelera): deja de verse aquí, pero se puede recuperar.
+                        @endif
+                        Para confirmar, escribe tu contraseña y el código de tu autenticador.
+                    </p>
+                    @unless ($twoFactorReady)
+                        <div class="mt-[20px] flex flex-col gap-[20px] rounded-xl border border-red-200 bg-red-50 p-[20px] text-red-800" role="alert" data-testid="sua-needs-2fa">
+                            <p class="sua-dialog-text">Para {{ $replacing ? 'reemplazar' : 'eliminar' }} respaldos necesitas la autenticación en dos pasos activa y confirmada.</p>
+                            <a href="{{ route('profile.show') }}" class="font-semibold underline focus:outline-none focus:ring-0">Activarla en mi perfil</a>
+                        </div>
+                    @endunless
                     <div class="mt-[20px] space-y-[20px]">
+                        @if ($replacing)
+                            <div x-data="{ uploading: false, progress: 0, failed: '' }"
+                                 x-on:livewire-upload-start="uploading = true; progress = 0; failed = ''"
+                                 x-on:livewire-upload-finish="uploading = false"
+                                 x-on:livewire-upload-cancel="uploading = false"
+                                 x-on:livewire-upload-error="uploading = false; failed = @js('No se pudo subir el archivo. Revisa que no pese más de '.$uploadLimitText.' y vuelve a intentarlo.')"
+                                 x-on:livewire-upload-progress="progress = $event.detail.progress">
+                                <label for="sua-replace-file" class="mb-[10px] block leading-none">Archivo nuevo</label>
+                                <input id="sua-replace-file" type="file" wire:model="replaceFile" @if ($dialogExtension !== '') accept=".{{ $dialogExtension }}" @endif @disabled(! $twoFactorReady)
+                                       class="panel-field block w-full rounded-xl border p-[15px] file:mr-[15px] file:rounded-lg file:border-0 file:px-[15px] file:py-[10px] disabled:cursor-not-allowed disabled:opacity-60">
+                                <p class="sua-dialog-text mt-[10px]" style="color: var(--panel-muted);">{{ $dialogExtension !== '' ? 'Un archivo .'.\Illuminate\Support\Str::upper($dialogExtension).', como el que reemplaza' : 'Un archivo como el que reemplaza' }}, de hasta {{ $uploadLimitText }}.</p>
+                                <p x-show="uploading" x-cloak class="mt-[10px]" style="color: var(--panel-muted);">Subiendo… <span x-text="progress + '%'"></span></p>
+                                <p x-show="failed" x-cloak x-text="failed" class="mt-[5px] text-[color:var(--panel-danger)]"></p>
+                                @error('replaceFile')<p class="mt-[5px] text-[color:var(--panel-danger)]">{{ $message }}</p>@enderror
+                            </div>
+                        @endif
                         <div>
-                            <label for="sua-delete-password" class="mb-[10px] block leading-none">Contraseña</label>
-                            <input id="sua-delete-password" type="password" wire:model="deletePassword" autocomplete="current-password" class="panel-field h-[50px] w-full rounded-xl border px-[15px]">
+                            <label for="sua-confirm-password" class="mb-[10px] block leading-none">Contraseña</label>
+                            <input id="sua-confirm-password" type="password" wire:model="deletePassword" autocomplete="current-password" @disabled(! $twoFactorReady) class="panel-field h-[50px] w-full rounded-xl border px-[15px] disabled:cursor-not-allowed disabled:opacity-60">
                             @error('deletePassword')<p class="mt-[5px] text-[color:var(--panel-danger)]">{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <label for="sua-delete-code" class="mb-[10px] block leading-none">Código del autenticador</label>
-                            <input id="sua-delete-code" type="text" inputmode="numeric" maxlength="6" wire:model="deleteTwoFactorCode" autocomplete="one-time-code" class="panel-field h-[50px] w-full rounded-xl border px-[15px] tracking-[0.2em]">
+                            <label for="sua-confirm-code" class="mb-[10px] block leading-none">Código del autenticador</label>
+                            <input id="sua-confirm-code" type="text" inputmode="numeric" maxlength="6" wire:model="deleteTwoFactorCode" autocomplete="one-time-code" @disabled(! $twoFactorReady) class="panel-field h-[50px] w-full rounded-xl border px-[15px] tracking-[0.2em] disabled:cursor-not-allowed disabled:opacity-60">
                             @error('deleteTwoFactorCode')<p class="mt-[5px] text-[color:var(--panel-danger)]">{{ $message }}</p>@enderror
                         </div>
                     </div>
                     <div class="mt-[20px] grid grid-cols-2 gap-[10px]">
-                        <button type="button" wire:click="closeDelete" wire:loading.attr="disabled" wire:target="deleteBackup" class="panel-button-secondary h-[50px] w-full rounded-xl px-[15px] leading-none">Cancelar</button>
-                        <button type="button" wire:click="deleteBackup" wire:loading.attr="disabled" wire:target="deleteBackup" class="h-[50px] w-full rounded-xl bg-red-700 px-[15px] text-white hover:bg-red-800 disabled:cursor-wait disabled:opacity-60"><span wire:loading.remove wire:target="deleteBackup">Eliminar</span><span wire:loading wire:target="deleteBackup">Verificando…</span></button>
+                        <button type="button" wire:click="{{ $replacing ? 'closeReplace' : 'closeDelete' }}" wire:loading.attr="disabled" wire:target="{{ $dialogAction }}" class="panel-button-secondary h-[50px] w-full rounded-xl px-[15px] leading-none">Cancelar</button>
+                        <button type="button" wire:click="{{ $dialogAction }}" wire:loading.attr="disabled" wire:target="{{ $dialogAction }}, replaceFile" @disabled(! $twoFactorReady)
+                                class="h-[50px] w-full rounded-xl bg-red-700 px-[15px] text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"><span wire:loading.remove wire:target="{{ $dialogAction }}">{{ $replacing ? 'Reemplazar' : 'Eliminar' }}</span><span wire:loading wire:target="{{ $dialogAction }}">Verificando…</span></button>
                     </div>
                 </div>
             </div>
@@ -371,7 +416,7 @@
                                     <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
                                         <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                             <table class="sua-table sua-files">
-                                                <colgroup><col style="width: 22%;"><col><col style="width: 16%;"><col style="width: 19%;"></colgroup>
+                                                <colgroup><col style="width: 20%;"><col><col style="width: 14%;"><col style="width: 25%;"></colgroup>
                                                 <thead>
                                                     <tr><th scope="col">Fecha</th><th scope="col">Archivo/Empresa</th><th scope="col">Peso</th><th scope="col">Acción</th></tr>
                                                 </thead>
@@ -398,6 +443,9 @@
                                                                     <a href="{{ route('sua-backups.download', $backup['token']) }}" class="sua-icon focus:outline-none focus:ring-0" title="Descargar (se descarga como {{ $downloadAs($backup['name']) }})" aria-label="Descargar {{ $backup['name'] }}">
                                                                         {!! $downloadIcon !!}
                                                                     </a>
+                                                                    <button type="button" wire:click="openReplace('{{ $backup['token'] }}')" class="sua-icon focus:outline-none focus:ring-0" title="Editar: reemplazar por otro archivo (el actual va a la papelera)" aria-label="Reemplazar {{ $backup['name'] }}">
+                                                                        {!! $editIcon !!}
+                                                                    </button>
                                                                     <button type="button" wire:click="openDelete('{{ $backup['token'] }}')" class="sua-icon is-danger focus:outline-none focus:ring-0" title="Eliminar (pide contraseña y código del autenticador)" aria-label="Eliminar {{ $backup['name'] }}">
                                                                         {!! $trashIcon !!}
                                                                     </button>
@@ -443,7 +491,7 @@
                             <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
                                 <div class="attendance-scrollbar sua-scroll overflow-x-auto">
                                     <table class="sua-table sua-files sua-loose">
-                                        <colgroup><col style="width: 22%;"><col><col style="width: 19%;"></colgroup>
+                                        <colgroup><col style="width: 22%;"><col><col style="width: 28%;"></colgroup>
                                         <thead>
                                             <tr><th scope="col">Fecha</th><th scope="col">Archivo/Peso</th><th scope="col">Acción</th></tr>
                                         </thead>
@@ -465,6 +513,7 @@
                                                     <td>
                                                         <span class="sua-actions">
                                                             <a href="{{ route('sua-backups.download', $file['token']) }}" class="sua-icon focus:outline-none focus:ring-0" title="Descargar (se descarga como {{ $downloadAs($file['name']) }})" aria-label="Descargar {{ $file['name'] }}">{!! $downloadIcon !!}</a>
+                                                            <button type="button" wire:click="openReplace('{{ $file['token'] }}')" class="sua-icon focus:outline-none focus:ring-0" title="Editar: reemplazar por otro archivo (el actual va a la papelera)" aria-label="Reemplazar {{ $file['name'] }}">{!! $editIcon !!}</button>
                                                             <button type="button" wire:click="openDelete('{{ $file['token'] }}')" class="sua-icon is-danger focus:outline-none focus:ring-0" title="Eliminar (pide contraseña y código del autenticador)" aria-label="Eliminar {{ $file['name'] }}">{!! $trashIcon !!}</button>
                                                         </span>
                                                     </td>

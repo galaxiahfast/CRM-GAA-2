@@ -16,6 +16,8 @@ use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 use RuntimeException;
 use Throwable;
 
@@ -31,6 +33,8 @@ use Throwable;
  */
 class SuaBackups extends Component
 {
+    use WithFileUploads;
+
     public const SECTIONS = ['respaldos', 'historial'];
 
     /** Tope de movimientos del historial en una consulta (con un periodo más corto se ven todos). */
@@ -64,15 +68,23 @@ class SuaBackups extends Component
     /** Memorias USB detectadas; null mientras se buscan (se buscan después de mostrar la página). */
     public ?array $usbDrives = null;
 
-    /** Respaldo que se va a eliminar (su token) y lo que pide la confirmación: contraseña y código del autenticador */
+    /** Respaldo que se va a eliminar (su token) y lo que piden eliminar y reemplazar para confirmar: contraseña y código del autenticador */
     public ?string $deleteToken = null;
 
     public string $deletePassword = '';
 
     public string $deleteTwoFactorCode = '';
 
+    /** Respaldo que se va a reemplazar (icono de editar) y el archivo nuevo */
+    public ?string $replaceToken = null;
+
+    /** @var TemporaryUploadedFile|null */
+    public $replaceFile = null;
+
     /** Aviso de error (se muestra como en las demás pantallas) y aviso de lo que se hizo */
     public ?string $errorMessage = null;
+
+    public string $errorTitle = 'No se pudo completar la acción';
 
     public int $errorSeq = 0;
 
@@ -136,36 +148,23 @@ class SuaBackups extends Component
         }
     }
 
-    /** Icono de eliminar: pide contraseña y código del autenticador, como «Eliminar» en Gestión de Respaldos. */
+    /**
+     * Icono de eliminar: pide contraseña y código del autenticador, como «Eliminar» en Gestión de Respaldos. El diálogo se abre
+     * aunque la persona no tenga la autenticación en dos pasos: así ve cómo es y, dentro, el aviso con el enlace a su perfil.
+     */
     public function openDelete(string $token, SuaBackupCatalog $catalog): void
     {
-        Gate::authorize('access-system-backups');
-        $this->notice = null;
-        $user = auth()->user();
-        if ($user === null || blank($user->two_factor_secret) || blank($user->two_factor_confirmed_at)) {
-            $this->reportFailure('Para eliminar respaldos, activa y confirma la autenticación en dos pasos en tu perfil.');
-
+        if (! $this->openDialog($token, $catalog, 'No se pudo eliminar')) {
             return;
         }
-        try {
-            $catalog->resolveDownload($token);
-        } catch (RuntimeException $exception) {
-            $this->reportFailure($exception->getMessage());
-
-            return;
-        }
+        $this->replaceToken = null;
         $this->deleteToken = $token;
-        $this->deletePassword = '';
-        $this->deleteTwoFactorCode = '';
-        $this->resetErrorBag(['deletePassword', 'deleteTwoFactorCode']);
     }
 
     public function closeDelete(): void
     {
         $this->deleteToken = null;
-        $this->deletePassword = '';
-        $this->deleteTwoFactorCode = '';
-        $this->resetErrorBag(['deletePassword', 'deleteTwoFactorCode']);
+        $this->resetConfirmation();
     }
 
     public function deleteBackup(TwoFactorAuthenticationProvider $twoFactor, SuaBackupTrash $trash): void
@@ -175,6 +174,154 @@ class SuaBackups extends Component
             return;
         }
         $this->resetErrorBag(['deletePassword', 'deleteTwoFactorCode']);
+        if (! $this->confirmIdentity($twoFactor, 'sua-backup-delete')) {
+            return;
+        }
+
+        try {
+            $moved = $trash->moveToTrash($this->deleteToken, auth()->user());
+        } catch (RuntimeException $exception) {
+            $this->closeDelete();
+            $this->reportFailure($exception->getMessage(), 'No se pudo eliminar');
+
+            return;
+        }
+        $this->closeDelete();
+        $this->fresh = true;
+        $this->notice = 'Se movió '.$moved['name'].' a la papelera de la carpeta de SUA ('.$moved['to'].'). Se puede recuperar desde ahí.';
+    }
+
+    /** Icono de editar: reemplaza el archivo de la fila por otro que se sube; el anterior va a la papelera. */
+    public function openReplace(string $token, SuaBackupCatalog $catalog): void
+    {
+        if (! $this->openDialog($token, $catalog, 'No se pudo reemplazar')) {
+            return;
+        }
+        $this->deleteToken = null;
+        $this->replaceToken = $token;
+    }
+
+    public function closeReplace(): void
+    {
+        $this->replaceToken = null;
+        $this->resetConfirmation();
+    }
+
+    public function replaceBackup(TwoFactorAuthenticationProvider $twoFactor, SuaBackupTrash $trash, SuaBackupCatalog $catalog): void
+    {
+        Gate::authorize('access-system-backups');
+        if ($this->replaceToken === null) {
+            return;
+        }
+        $this->resetErrorBag(['replaceFile', 'deletePassword', 'deleteTwoFactorCode']);
+        try {
+            $current = basename($catalog->resolveDownload($this->replaceToken));
+        } catch (RuntimeException $exception) {
+            $this->closeReplace();
+            $this->reportFailure($exception->getMessage(), 'No se pudo reemplazar');
+
+            return;
+        }
+
+        // El nuevo debe ser del mismo tipo que el que reemplaza (un .TBK por otro .TBK) y caber en el límite del servidor
+        $extension = Str::lower(pathinfo($current, PATHINFO_EXTENSION));
+        $this->validate([
+            'replaceFile' => ['required', 'file', 'max:'.max(1, intdiv($this->uploadLimit(), 1024))],
+        ], [
+            'replaceFile.required' => 'Elige el archivo nuevo.',
+            'replaceFile.file' => 'No se pudo subir el archivo. Vuelve a elegirlo.',
+            'replaceFile.max' => 'El archivo pesa más de lo que permite el servidor ('.$this->bytesText($this->uploadLimit()).').',
+        ]);
+        $uploadedName = (string) $this->replaceFile->getClientOriginalName();
+        if (Str::lower(pathinfo($uploadedName, PATHINFO_EXTENSION)) !== $extension) {
+            $this->addError('replaceFile', $extension !== '' ? 'Debe ser un archivo .'.Str::upper($extension).', como el que reemplaza.' : 'Debe ser un archivo sin extensión, como el que reemplaza.');
+
+            return;
+        }
+        if (! $this->confirmIdentity($twoFactor, 'sua-backup-replace')) {
+            return;
+        }
+
+        try {
+            $replaced = $trash->replace($this->replaceToken, (string) $this->replaceFile->getRealPath(), $uploadedName, auth()->user());
+        } catch (RuntimeException $exception) {
+            $this->closeReplace();
+            $this->reportFailure($exception->getMessage(), 'No se pudo reemplazar');
+
+            return;
+        }
+        $this->closeReplace();
+        $this->fresh = true;
+        $this->notice = 'Se reemplazó '.$replaced['name'].'. El anterior está en la papelera de la carpeta de SUA ('.$replaced['to'].'). Se puede recuperar desde ahí.';
+    }
+
+    /** Lo más que se puede subir: lo que permita el servidor PHP (el menor entre upload_max_filesize y post_max_size). */
+    private function uploadLimit(): int
+    {
+        $limits = collect([ini_get('upload_max_filesize'), ini_get('post_max_size')])
+            ->map(fn ($value): int => $this->iniBytes((string) $value))
+            ->filter(fn (int $bytes): bool => $bytes > 0);
+
+        return (int) ($limits->min() ?? 0) ?: 2 * 1024 * 1024 * 1024;
+    }
+
+    private function iniBytes(string $value): int
+    {
+        $value = trim($value);
+        $number = (int) $value;
+
+        return match (Str::lower(substr($value, -1))) {
+            'g' => $number * 1024 ** 3,
+            'm' => $number * 1024 ** 2,
+            'k' => $number * 1024,
+            default => $number,
+        };
+    }
+
+    private function bytesText(int $bytes): string
+    {
+        return $bytes >= 1024 ** 3 ? round($bytes / 1024 ** 3, 1).' GB' : round($bytes / 1024 ** 2).' MB';
+    }
+
+    private function hasTwoFactor(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null && filled($user->two_factor_secret) && filled($user->two_factor_confirmed_at);
+    }
+
+    private function openDialog(string $token, SuaBackupCatalog $catalog, string $failureTitle): bool
+    {
+        Gate::authorize('access-system-backups');
+        $this->notice = null;
+        try {
+            $catalog->resolveDownload($token);
+        } catch (RuntimeException $exception) {
+            $this->reportFailure($exception->getMessage(), $failureTitle);
+
+            return false;
+        }
+        $this->resetConfirmation();
+
+        return true;
+    }
+
+    private function resetConfirmation(): void
+    {
+        $this->deletePassword = '';
+        $this->deleteTwoFactorCode = '';
+        $this->replaceFile = null;
+        $this->resetErrorBag(['replaceFile', 'deletePassword', 'deleteTwoFactorCode']);
+    }
+
+    /** Contraseña y código del autenticador (con límite de intentos). Sin dos pasos activos no se confirma nada. */
+    private function confirmIdentity(TwoFactorAuthenticationProvider $twoFactor, string $action): bool
+    {
+        if (! $this->hasTwoFactor()) {
+            $this->addError('deleteTwoFactorCode', 'Primero activa y confirma la autenticación en dos pasos en tu perfil.');
+
+            return false;
+        }
         $this->validate([
             'deletePassword' => ['required', 'string'],
             'deleteTwoFactorCode' => ['required', 'digits:6'],
@@ -185,47 +332,37 @@ class SuaBackups extends Component
         ]);
 
         $user = auth()->user();
-        $rateKey = 'sua-backup-delete:'.($user?->getAuthIdentifier() ?? request()->ip());
+        $rateKey = $action.':'.($user?->getAuthIdentifier() ?? request()->ip());
         if (RateLimiter::tooManyAttempts($rateKey, 5)) {
             $this->addError('deleteTwoFactorCode', 'Demasiados intentos. Espera '.RateLimiter::availableIn($rateKey).' segundos.');
 
-            return;
+            return false;
         }
         RateLimiter::hit($rateKey, 60);
 
         if ($user === null || ! Hash::check($this->deletePassword, (string) $user->password)) {
             $this->addError('deletePassword', 'La contraseña no es correcta.');
 
-            return;
+            return false;
         }
         try {
-            $validCode = filled($user->two_factor_secret) && filled($user->two_factor_confirmed_at)
-                && $twoFactor->verify(decrypt($user->two_factor_secret), $this->deleteTwoFactorCode);
+            $validCode = $twoFactor->verify(decrypt($user->two_factor_secret), $this->deleteTwoFactorCode);
         } catch (Throwable) {
             $validCode = false;
         }
         if (! $validCode) {
             $this->addError('deleteTwoFactorCode', 'El código del autenticador no es correcto.');
 
-            return;
-        }
-
-        try {
-            $moved = $trash->moveToTrash($this->deleteToken, $user);
-        } catch (RuntimeException $exception) {
-            $this->closeDelete();
-            $this->reportFailure($exception->getMessage());
-
-            return;
+            return false;
         }
         RateLimiter::clear($rateKey);
-        $this->closeDelete();
-        $this->fresh = true;
-        $this->notice = 'Se movió '.$moved['name'].' a la papelera de la carpeta de SUA ('.$moved['to'].'). Se puede recuperar desde ahí.';
+
+        return true;
     }
 
-    private function reportFailure(string $message): void
+    private function reportFailure(string $message, string $title = 'No se pudo completar la acción'): void
     {
+        $this->errorTitle = $title;
         $this->errorMessage = $message;
         $this->errorSeq++;
     }
@@ -285,6 +422,9 @@ class SuaBackups extends Component
             'avatars' => $this->avatars($machines),
             // El respaldo a eliminar puede ser del usuario elegido o uno suelto en la raíz
             'pendingDelete' => $this->deleteToken !== null ? collect($current['backups'] ?? [])->merge($data['loose'])->firstWhere('token', $this->deleteToken) : null,
+            'pendingReplace' => $this->replaceToken !== null ? collect($current['backups'] ?? [])->merge($data['loose'])->firstWhere('token', $this->replaceToken) : null,
+            'twoFactorReady' => $this->hasTwoFactor(),
+            'uploadLimitText' => $this->bytesText($this->uploadLimit()),
             'staleMonths' => max(1, (int) config('sua-backups.stale_months', 1)),
             'readEvery' => max(30, (int) config('sua-backups.refresh_seconds', 120)),
             'usbEnabled' => (bool) config('sua-backups.usb.enabled', true),
