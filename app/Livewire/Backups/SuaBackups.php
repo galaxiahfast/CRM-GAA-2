@@ -43,7 +43,11 @@ class SuaBackups extends Component
     #[Url(as: 'equipo', history: true)]
     public string $machine = '';
 
-    /** Mes de los respaldos del equipo elegido (AAAA-MM); vacío = el de su último respaldo */
+    /** Año de los respaldos del equipo elegido (AAAA); vacío = el actual */
+    #[Url(as: 'anio', history: true)]
+    public string $year = '';
+
+    /** Mes de los respaldos del equipo elegido (AAAA-MM); vacío = el actual (o, en otro año, el de su último respaldo) */
     #[Url(as: 'mes', history: true)]
     public string $month = '';
 
@@ -93,6 +97,13 @@ class SuaBackups extends Component
     public function selectMachine(string $key): void
     {
         $this->machine = $key;
+        $this->year = '';
+        $this->month = '';
+    }
+
+    /** Al cambiar de año se abre su mes más reciente (en el año actual, el mes actual) */
+    public function updatedYear(): void
+    {
         $this->month = '';
     }
 
@@ -234,14 +245,29 @@ class SuaBackups extends Component
             $this->machine = $current['key'];
         }
 
-        // Meses del equipo elegido, del más reciente al más antiguo, con cuántos respaldos tiene cada uno
-        $months = collect($current['backups'] ?? [])
+        // Año y mes: por omisión los actuales; los menús llevan los años y meses con respaldos (y el actual, aunque
+        // todavía no tenga) para navegar hacia atrás
+        $today = $this->today();
+        $currentYear = $today->format('Y');
+        $currentMonth = $today->format('Y-m');
+        $byMonth = collect($current['backups'] ?? [])
             ->groupBy(fn (array $backup): string => substr($backup['date'], 0, 7))
-            ->map(fn ($backups, string $month): array => ['value' => $month, 'count' => $backups->count(), 'bytes' => (int) $backups->sum('bytes')])
-            ->sortKeysDesc()
-            ->values();
+            ->map(fn ($backups): int => $backups->count());
+        if ($this->year === '' && preg_match('/^\d{4}-\d{2}$/', $this->month)) {
+            $this->year = substr($this->month, 0, 4);
+        }
+        $years = $byMonth->keys()->map(fn (string $month): string => substr($month, 0, 4))->push($currentYear)->unique()->sortDesc()->values()
+            ->map(fn (string $year): array => ['value' => $year, 'count' => (int) $byMonth->filter(fn (int $count, string $month): bool => str_starts_with($month, $year.'-'))->sum()]);
+        if (! $years->contains('value', $this->year)) {
+            $this->year = $currentYear;
+        }
+        $months = $byMonth->filter(fn (int $count, string $month): bool => str_starts_with($month, $this->year.'-'));
+        if ($this->year === $currentYear && ! $months->has($currentMonth)) {
+            $months->put($currentMonth, 0);
+        }
+        $months = $months->sortKeysDesc()->map(fn (int $count, string $month): array => ['value' => $month, 'count' => $count])->values();
         if (! $months->contains('value', $this->month)) {
-            $this->month = (string) ($months->first()['value'] ?? '');
+            $this->month = $this->year === $currentYear ? $currentMonth : (string) ($months->first()['value'] ?? '');
         }
         $monthBackups = collect($current['backups'] ?? [])->filter(fn (array $backup): bool => $this->month !== '' && str_starts_with($backup['date'], $this->month))->values()->all();
 
@@ -251,6 +277,7 @@ class SuaBackups extends Component
             'scannedAt' => $data['scanned_at'],
             'machines' => $machines,
             'current' => $current,
+            'years' => $years->all(),
             'months' => $months->all(),
             'monthBackups' => $monthBackups,
             'avatars' => $this->avatars($machines),

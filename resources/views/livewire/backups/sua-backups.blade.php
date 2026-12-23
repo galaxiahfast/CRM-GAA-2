@@ -38,6 +38,7 @@
         ['Último folio', $lastFolio ? \App\Models\SuaBackupFolio::code((int) $lastFolio) : '—'],
     ];
     $periodDate = fn (string $date): string => \Illuminate\Support\Carbon::parse($date)->locale('es')->isoFormat('dddd D [de] MMMM [de] YYYY');
+    $monthOnly = fn (string $month): string => \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Carbon::createFromFormat('!Y-m', $month)->locale('es')->isoFormat('MMMM'));
     $monthName = fn (string $month): string => \Illuminate\Support\Str::ucfirst(\Illuminate\Support\Carbon::createFromFormat('!Y-m', $month)->locale('es')->isoFormat('MMMM [de] YYYY'));
     $folioCode = fn (?int $folio): string => $folio ? \App\Models\SuaBackupFolio::code($folio) : '—';
     // Color de cada movimiento del historial: rojo lo que hay que revisar, ámbar lo sustituido, verde lo que salió bien
@@ -194,6 +195,9 @@
         [data-sua-backups] .dash-primary:disabled { cursor: not-allowed; }
         /* Menús de mes (respaldos) y de usuario (historial): mismo ancho, sin salirse en pantallas angostas */
         [data-sua-backups] .sua-picker { width: 300px; max-width: 100%; }
+        [data-sua-backups] .sua-pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; }
+        [data-sua-backups] .sua-picker-year { width: 140px; max-width: 100%; }
+        [data-sua-backups] .sua-picker-month { width: 200px; max-width: 100%; }
     </style>
 
     @if ($errorMessage)
@@ -331,15 +335,17 @@
                             <div class="dash-head">
                                 <div class="min-w-0">
                                     <h2 class="dash-h2">{{ $current['name'] }}</h2>
-                                    <p class="dash-muted">{{ $current['last_date'] ? 'Último respaldo el '.$periodDate($current['last_date']) : 'Sin respaldos' }} · {{ $digits($plural($current['count'], 'respaldo', 'respaldos')) }} · {{ $digits($bytes($current['bytes'])) }}</p>
+                                    <p class="dash-muted">{{ $current['last_date'] ? 'Último respaldo el '.$periodDate($current['last_date']) : 'Sin respaldos' }}</p>
                                 </div>
-                                @if (count($months) > 0)
-                                    <div class="dash-meta">
-                                        <x-panel-select id="sua-month" label="Mes de los respaldos" property="month" marked floating
-                                            :options="collect($months)->map(fn ($item) => ['value' => $item['value'], 'label' => $monthName($item['value']).' · '.$plural($item['count'], 'respaldo', 'respaldos')])->all()"
-                                            class="sua-picker" />
-                                    </div>
-                                @endif
+                                {{-- Año y mes por separado: por omisión los actuales; con los menús se navega hacia atrás --}}
+                                <div class="dash-meta sua-pickers">
+                                    <x-panel-select id="sua-year" label="Año de los respaldos" property="year" marked floating
+                                        :options="collect($years)->map(fn ($item) => ['value' => $item['value'], 'label' => $item['value']])->all()"
+                                        class="sua-picker-year" />
+                                    <x-panel-select id="sua-month" label="Mes de los respaldos" property="month" marked floating
+                                        :options="collect($months)->map(fn ($item) => ['value' => $item['value'], 'label' => $monthOnly($item['value'])])->all()"
+                                        class="sua-picker-month" />
+                                </div>
                             </div>
                             <div class="flex flex-col gap-[20px]">
                                 @if ($notice)
@@ -352,6 +358,8 @@
                                 @endif
                                 @if ($current['access'] !== 'none' && $current['backups'] === [])
                                     <p class="dash-card sua-muted" role="status">Esta carpeta todavía no tiene respaldos.</p>
+                                @elseif ($current['backups'] !== [] && $monthBackups === [])
+                                    <p class="dash-card sua-muted" role="status" data-testid="sua-month-empty">Sin respaldos en {{ \Illuminate\Support\Str::lower($monthName($month)) }}. Elige otro mes o año para ver los anteriores.</p>
                                 @elseif ($current['backups'] !== [])
                                     @php
                                         $monthCompanies = collect($monthBackups)->pluck('company')->filter()->unique()->count();

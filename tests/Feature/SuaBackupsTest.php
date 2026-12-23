@@ -192,6 +192,9 @@ class SuaBackupsTest extends TestCase
         Livewire::actingAs($admin)->test(SuaBackups::class)
             ->call('selectMachine', $martin['key'])
             ->assertSet('machine', $martin['key'])
+            // Se abre en el mes actual; su último respaldo es de octubre: se llega con el menú de meses
+            ->assertSee('Sin respaldos en diciembre de 2026')
+            ->set('month', '2026-10')
             ->assertSee('respaldo.sua')
             ->call('poll')
             ->call('loadUsb')

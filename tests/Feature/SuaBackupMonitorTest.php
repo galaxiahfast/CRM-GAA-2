@@ -266,11 +266,11 @@ class SuaBackupMonitorTest extends TestCase
         $this->assertNull(collect($martin['backups'])->firstWhere('name', 'notas.txt')['company']);
 
         $this->actingAs($admin);
-        // Respaldos: un mes a la vez (por omisión el del último respaldo), con el menú de los meses que tienen respaldos
+        // Respaldos: un mes a la vez (por omisión el año y mes actuales), con un menú de años y otro de meses
         Livewire::test(SuaBackups::class, ['machine' => $martin['key']])
+            ->assertSet('year', '2026')
             ->assertSet('month', '2026-12')
-            ->assertSee('Diciembre de 2026')
-            ->assertSee(['Noviembre de 2026', 'Marzo de 2026'])
+            ->assertSee(['Año de los respaldos', 'Mes de los respaldos', 'Diciembre', 'Noviembre', 'Marzo'])
             ->assertSee('notas.txt')
             ->assertDontSee('ALUNA')
             ->assertSee('Respaldo suelto en la raíz')
@@ -403,4 +403,26 @@ class SuaBackupMonitorTest extends TestCase
         $this->assertSame('2026-11-30', $backup['date']);
         $this->assertSame('2026-11-30 21:00', $backup['modified_at']);
     }
+
+    public function test_backups_open_on_the_current_year_and_month_and_can_go_back(): void
+    {
+        $admin = $this->admin();
+        $martin = collect(app(SuaBackupCatalog::class)->catalog(true)['machines'])->firstWhere('name', 'MARTIN GEOVANY POLANCO PINEDA');
+        $this->travelTo(now()->setDate(2027, 1, 10)->setTime(12, 0));
+
+        // En enero de 2027 todavía no hay respaldos: se abre enero vacío y el menú de años lleva 2027 y 2026
+        $page = Livewire::actingAs($admin)->test(SuaBackups::class, ['machine' => $martin['key']])
+            ->assertSet('year', '2027')
+            ->assertSet('month', '2027-01')
+            ->assertSee('Sin respaldos en enero de 2027')
+            ->assertSee(['2027', '2026']);
+
+        // Al elegir 2026 se abre su mes más reciente con respaldos
+        $page->set('year', '2026')
+            ->assertSet('month', '2026-12')
+            ->assertDontSee('Sin respaldos en')
+            ->set('month', '2026-11')
+            ->assertSee('ALUNA');
+    }
 }
+
