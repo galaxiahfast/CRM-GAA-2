@@ -120,10 +120,12 @@
         /* Si la tabla mide menos de 940px (pantallas angostas, o con el Resumen a un lado) se esconden Respaldos y Peso: ya
            aparecen arriba de la tabla de respaldos del usuario elegido. Así nada se sale de su celda */
         [data-sua-backups] .sua-users-box { container: sua-users / inline-size; }
-        /* Barra de Usuarios dentro de su tarjeta: Todas / Contabilidad / Nóminas y el buscador en la misma fila (abajo en
+        /* Barra de Usuarios dentro de su tarjeta: el filtro de área y el buscador en la misma fila (abajo en
            pantallas angostas), con 20px alrededor y una línea que la separa de la tabla */
         [data-sua-backups] .sua-users-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 20px; border-bottom: 1px solid var(--panel-border); }
-        [data-sua-backups] .sua-users-areas { display: flex; flex-wrap: wrap; gap: 15px; }
+        [data-sua-backups] .sua-users-areas { flex: 0 1 260px; min-width: 0; }
+        [data-sua-backups] .sua-users-areas .sua-picker { width: 100%; }
+        [data-sua-backups] .sua-users tfoot td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         [data-sua-backups] .sua-users-search { flex: 1 1 260px; min-width: 0; }
         @container sua-users (max-width: 939px) {
             [data-sua-backups] .sua-users .sua-wide { display: none; }
@@ -445,6 +447,13 @@
                         },
                         dg(text) { return '<span class=&quot;sua-num&quot;>' + String(text).replace(/\d/g, '<span class=&quot;sua-dg&quot;>$&</span>') + '</span>'; },
                         plural(count, one, many) { return count + ' ' + (count === 1 ? one : many); },
+                        // El menú de área avisa lo elegido con «panel-select»; su lista flota fuera de la tarjeta, así que se
+                        // escucha en la página y solo se toma si viene de este menú (o de su lista)
+                        pickArea(event, wrap) {
+                            const select = wrap.querySelector('[x-data]');
+                            const list = event.target.closest?.('[data-panel-select-list]');
+                            if (select && (select.contains(event.target) || (list && list.getAttribute('data-panel-select-list') === Alpine.$data(select).uid))) this.area = event.detail.value;
+                        },
                         norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
                         shows(index) {
                             if (this.area !== '' && this.areas[index] !== this.area) return false;
@@ -455,7 +464,7 @@
                         <div class="dash-head">
                             <div class="min-w-0">
                                 <h2 class="dash-h2">Usuarios</h2>
-                                <p class="dash-muted">{{ $userAreas !== [] ? 'Cada carpeta dentro de '.collect($userAreas)->implode(' y ').' es el equipo de una persona.' : 'Cada carpeta es el equipo de una persona.' }} Elige una fila para ver sus respaldos.</p>
+                                <p class="dash-muted">Una carpeta por persona. Elige una para ver sus respaldos.</p>
                             </div>
                         </div>
                         <div class="flex flex-col gap-[20px]">
@@ -463,14 +472,15 @@
                                 {{-- Dentro de la tarjeta, arriba de la tabla: las áreas a la izquierda y el buscador ocupa lo que queda --}}
                                 @if (count($userAreas) > 1 || count($machines) > 6)
                                     <div class="sua-users-bar">
-                                    {{-- Áreas (Nóminas, Contabilidad): con un clic se ven solo las personas de esa área --}}
+                                    {{-- Filtro de área (Nóminas, Contabilidad y las que se agreguen después): una lista desplegable --}}
                                     @if (count($userAreas) > 1)
-                                        <div class="sua-users-areas" role="group" aria-label="Área" data-testid="sua-areas">
-                                            @foreach (['' => 'Todas', ...array_combine($userAreas, $userAreas)] as $areaValue => $areaLabel)
-                                                @php $areaCount = $areaValue === '' ? count($machines) : collect($machines)->where('area', $areaValue)->count(); @endphp
-                                                <button type="button" @click="area = @js($areaValue)" :class="{ 'is-on': area === @js($areaValue) }" :aria-pressed="area === @js($areaValue) ? 'true' : 'false'"
-                                                        class="dash-chip focus:outline-none focus:ring-0"><span>{{ $areaLabel }}</span><span style="opacity: .6;">{{ $digits((string) $areaCount) }}</span></button>
-                                            @endforeach
+                                        @php
+                                            $areaOptions = collect([['value' => '', 'label' => 'Todas las áreas · '.count($machines)]])
+                                                ->merge(collect($userAreas)->map(fn (string $area): array => ['value' => $area, 'label' => $area.' · '.collect($machines)->where('area', $area)->count()]))
+                                                ->all();
+                                        @endphp
+                                        <div class="sua-users-areas" data-testid="sua-areas" @panel-select.window="pickArea($event, $el)">
+                                            <x-panel-select id="sua-user-area" label="Área" :selected="''" :options="$areaOptions" marked floating class="sua-picker" />
                                         </div>
                                     @endif
                                     @if (count($machines) > 6)
@@ -543,21 +553,13 @@
                                         {{-- Total de las filas que se ven: cambia al elegir un área o buscar --}}
                                         <tfoot data-testid="sua-users-total">
                                             <tr>
-                                                <td>
-                                                    <span class="sua-stack">
-                                                        <span>Total</span>
-                                                        <span class="sua-muted" x-html="dg(plural(totals.users, 'usuario', 'usuarios'))">{{ $digits($plural(count($machines), 'usuario', 'usuarios')) }}</span>
-                                                    </span>
-                                                </td>
+                                                {{-- Todo en un renglón, para que el pie mida lo mismo que el encabezado --}}
+                                                <td x-html="'Total de usuarios: ' + dg(totals.users)">Total de usuarios: {{ $digits((string) count($machines)) }}</td>
                                                 <td></td>
                                                 <td class="sua-wide" x-html="dg(totals.count)">{{ $digits((string) collect($machines)->sum('count')) }}</td>
                                                 <td class="sua-wide" x-html="dg(size(totals.bytes))">{{ $digits($bytes((int) collect($machines)->sum('bytes'))) }}</td>
-                                                <td>
-                                                    <span class="sua-stack">
-                                                        <span x-html="dg(totals.assigned)">{{ $digits((string) collect($machines)->filter(fn ($item) => $owners[$item['name']]['assigned'] ?? false)->count()) }}</span>
-                                                        <span class="sua-muted" x-text="totals.assigned === 1 ? 'Asignada' : 'Asignadas'">Asignadas</span>
-                                                    </span>
-                                                </td>
+                                                @php $assignedCount = collect($machines)->filter(fn ($item) => $owners[$item['name']]['assigned'] ?? false)->count(); @endphp
+                                                <td x-html="dg(plural(totals.assigned, 'asignada', 'asignadas'))">{{ $digits($plural($assignedCount, 'asignada', 'asignadas')) }}</td>
                                             </tr>
                                         </tfoot>
                                     </table>

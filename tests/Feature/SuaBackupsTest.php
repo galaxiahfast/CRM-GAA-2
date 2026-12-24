@@ -154,9 +154,11 @@ class SuaBackupsTest extends TestCase
         // En la página: el área bajo el nombre y un botón por área para ver solo a sus personas
         $admin = $this->user('Administrador', 'admin-areas@datamid.test');
         Livewire::actingAs($admin)->test(SuaBackups::class)
-            ->assertSee(['AXEL BLADIMIR DZUL PAT', 'ANASTACIO MAY KU', 'Nóminas', 'Contabilidad', 'Todas'])
-            ->assertSeeHtml('data-testid="sua-areas"')
-            ->assertSee('Cada carpeta dentro de Contabilidad y Nóminas es el equipo de una persona.')
+            ->assertSee(['AXEL BLADIMIR DZUL PAT', 'ANASTACIO MAY KU', 'Nóminas', 'Contabilidad'])
+            // El filtro de área es una lista desplegable (sus opciones van en el código de la página)
+            ->assertSeeHtml(['data-testid="sua-areas"', 'id="sua-user-area"', 'Todas las \\\\u00e1reas \\\\u00b7 4', 'Contabilidad \\\\u00b7 2', 'N\\\\u00f3minas \\\\u00b7 1'])
+            ->assertSee('Una carpeta por persona. Elige una para ver sus respaldos.')
+            ->assertSeeHtml('Total de usuarios: <span class="sua-num"><span class="sua-dg">4</span></span>')
             ->assertSee('respaldos sueltos fuera de la carpeta de una persona');
     }
 
