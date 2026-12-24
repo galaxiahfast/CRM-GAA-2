@@ -59,9 +59,7 @@
     [data-sua-backups] .sua-browser :is(th, td):not(:first-child) { text-align: center; }
     /* «Nombre» arriba de los nombres (después del icono de 40px y sus 20px), no flotando en medio de la columna */
     [data-sua-backups] .sua-browser th:first-child { padding-left: 80px; text-align: left; }
-    /* Pie de tabla: una línea lo separa de las filas; «Total» a la izquierda y la cuenta a la derecha, bajo los iconos */
-    [data-sua-backups] .sua-browser tfoot td { border-top: 1px solid var(--panel-border); }
-    [data-sua-backups] .sua-browser tfoot td:last-child { text-align: right; }
+    /* Pie (.sua-ex-foot): una línea lo separa de las filas; «Total» a la izquierda y la cuenta a la derecha, bajo los iconos */
     [data-sua-backups] .sua-browser td:not(:first-child) .sua-stack { align-items: center; }
     [data-sua-backups] .sua-browser .sua-actions { justify-content: center; }
     [data-sua-backups] .sua-browser tbody tr { cursor: pointer; }
@@ -74,8 +72,17 @@
     [data-sua-backups] .sua-kind > svg { height: 18px; width: 18px; }
     /* En las carpetas no hay descargar: su lugar queda vacío para que los demás iconos queden en la misma columna que en los archivos */
     [data-sua-backups] .sua-icon.is-blank { visibility: hidden; }
-    /* Carpeta vacía: el aviso en lugar de la tabla */
-    [data-sua-backups] .sua-folder-empty { padding: 60px 20px; line-height: calc(.7em + 20px); text-align: center; }
+    /* Siempre del mismo alto, se abra la carpeta que se abra: el encabezado (95px) y 5 filas (la primera sin su línea de arriba:
+       86px; las demás 87px). Con más de 5, las filas se desplazan dentro (y se acomodan de fila en fila) y el encabezado se
+       queda fijo; el Total va abajo, fuera del scroll, siempre en el mismo lugar */
+    [data-sua-backups] .sua-ex-list { --sua-ex-height: 529px; }
+    [data-sua-backups] .sua-ex-scroll { height: var(--sua-ex-height); overflow: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scroll-padding-top: 95px; }
+    [data-sua-backups] .sua-ex-scroll tbody tr { scroll-snap-align: start; }
+    [data-sua-backups] .sua-ex-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--panel-surface); box-shadow: inset 0 -1px 0 var(--panel-border); }
+    [data-sua-backups] .sua-ex-scroll tbody tr:first-child td { border-top: 0; }
+    [data-sua-backups] .sua-ex-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 40px 20px; line-height: 15px; }
+    /* Carpeta vacía: el aviso en lugar de la tabla, del mismo alto */
+    [data-sua-backups] .sua-folder-empty { display: flex; height: var(--sua-ex-height); align-items: center; justify-content: center; padding: 20px; line-height: calc(.7em + 20px); text-align: center; }
     /* Mientras se abre otra carpeta, la tabla se aclara y no se puede presionar (así se nota que el clic sí se tomó) */
     [data-sua-backups] .sua-ex-list { transition: opacity 150ms ease, background-color 150ms ease; }
     [data-sua-backups] .sua-ex-list.is-busy { opacity: .5; pointer-events: none; }
@@ -211,7 +218,7 @@
             @if ($folderCount + $fileCount === 0)
                 <p class="sua-folder-empty sua-muted" role="status" data-testid="sua-folder-empty">Esta carpeta está vacía. Arrastra aquí los respaldos o usa Subir archivos.</p>
             @else
-                <div class="attendance-scrollbar sua-scroll overflow-x-auto">
+                <div class="attendance-scrollbar sua-scroll sua-ex-scroll" wire:key="sua-ex-scroll-{{ md5($folder) }}">
                     <table class="sua-table sua-browser" data-testid="sua-browser">
                         <colgroup><col><col style="width: 190px;"><col style="width: 260px;"></colgroup>
                         <thead>
@@ -272,16 +279,12 @@
                                 </tr>
                             @endforeach
                         </tbody>
-                        <tfoot>
-                            <tr>
-                                <td>Total</td>
-                                <td colspan="2">{{ $digits($totalText) }}</td>
-                            </tr>
-                        </tfoot>
                     </table>
                 </div>
             @endif
             </div>
+            {{-- Pie: siempre al fondo de la tarjeta, haya una fila o muchas --}}
+            <div class="sua-ex-foot" data-testid="sua-folder-total"><span>Total</span><span>{{ $folderCount + $fileCount === 0 ? 'Vacía' : $digits($totalText) }}</span></div>
 
 
             {{-- Menú del icono de agregar de una carpeta --}}
