@@ -27,6 +27,8 @@ class SuaBackupEvent extends Model
     public const DELETED = 'deleted';
     public const REPLACED = 'replaced';
     public const UPLOADED = 'uploaded';
+    /** Nombre cambiado desde el CRM (Subir archivos › Editar); el renombrado automático con folio es RENAMED */
+    public const NAME_CHANGED = 'name_changed';
     public const USB_COPY = 'usb_copy';
 
     // Acceso a la carpeta compartida
@@ -51,6 +53,7 @@ class SuaBackupEvent extends Model
         self::DELETED => 'A la papelera',
         self::REPLACED => 'Reemplazado',
         self::UPLOADED => 'Subido',
+        self::NAME_CHANGED => 'Nombre cambiado',
         self::USB_COPY => 'Copiado a USB',
         self::DENIED => 'Sin acceso',
         self::READABLE => 'Acceso recuperado',

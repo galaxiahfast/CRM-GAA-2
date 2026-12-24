@@ -1,10 +1,11 @@
 {{-- Panel lateral de Archivos, como el del respaldo (y la ficha de Organigrama): entra deslizándose por la derecha.
      - Carpeta nueva: solo el nombre (no pide contraseña: no quita nada).
-     - Mover | Eliminar (pestañas, sobre la misma carpeta o archivo): a dónde se mueve, o mandarlo a la papelera; los dos piden
-       contraseña y código del autenticador. --}}
+     - Editar | Mover | Eliminar (pestañas, sobre la misma carpeta o archivo): cambiarle el nombre, a dónde se mueve, o mandarlo
+       a la papelera; los tres piden contraseña y código del autenticador. --}}
 @php
     $creating = $fileAction === 'carpeta';
     $moving = $fileAction === 'mover';
+    $renaming = $fileAction === 'editar';
     $item = $fileItem;
     $fileTitle = $creating ? 'Carpeta nueva' : ($item['name'] ?? '');
     $fileSubtitle = $creating
@@ -12,8 +13,10 @@
         : (($item['is_dir'] ?? false)
             ? 'Carpeta · '.($item['items'] === null ? 'sin acceso' : ($item['items'] === 0 ? 'vacía' : $plural($item['items'], 'elemento', 'elementos'))).' · en '.$folderPath
             : 'Archivo · '.$bytes((int) ($item['bytes'] ?? 0)).' · en '.$folderPath);
-    $fileSubmit = $creating ? 'createFolder' : ($moving ? 'moveItem' : 'trashItem');
-    $fileButton = $creating ? 'Crear' : ($moving ? 'Mover' : 'Eliminar');
+    $fileSubmit = $creating ? 'createFolder' : ($renaming ? 'renameItem' : ($moving ? 'moveItem' : 'trashItem'));
+    $fileButton = $creating ? 'Crear' : ($renaming ? 'Guardar nombre' : ($moving ? 'Mover' : 'Eliminar'));
+    $verb = $renaming ? 'cambiar el nombre de' : ($moving ? 'mover' : 'eliminar');
+    $rowTabs = ['editar' => 'Editar', 'mover' => 'Mover', 'eliminar' => 'Eliminar'];
     $needsIdentity = ! $creating;
 @endphp
 @if ($creating || $item !== null)
@@ -59,8 +62,9 @@
 
                 @unless ($creating)
                     <nav class="adm-tabs" aria-label="Acciones de {{ $fileTitle }}">
-                        <button type="button" wire:click="switchFileAction('mover')" class="adm-tab {{ $moving ? 'is-on' : '' }} focus:outline-none focus:ring-0" @if ($moving) aria-current="page" @endif>Mover</button>
-                        <button type="button" wire:click="switchFileAction('eliminar')" class="adm-tab {{ $moving ? '' : 'is-on' }} focus:outline-none focus:ring-0" @if (! $moving) aria-current="page" @endif>Eliminar</button>
+                        @foreach ($rowTabs as $tabKey => $tabLabel)
+                            <button type="button" wire:click="switchFileAction('{{ $tabKey }}')" class="adm-tab {{ $fileAction === $tabKey ? 'is-on' : '' }} focus:outline-none focus:ring-0" @if ($fileAction === $tabKey) aria-current="page" @endif>{{ $tabLabel }}</button>
+                        @endforeach
                     </nav>
                 @endunless
 
@@ -76,6 +80,20 @@
                                         <input id="sua-folder-name" type="text" wire:model="newFolderName" wire:keydown.enter="createFolder" maxlength="150" autocomplete="off" x-init="$nextTick(() => $el.focus())" class="{{ $drawerInput }}">
                                         @error('newFolderName')<p class="sua-dialog-text mt-[20px] text-red-700">{{ $message }}</p>@enderror
                                         <p class="sua-dialog-text mt-[20px] text-zinc-500">Sin estos caracteres: \ / : * ? " &lt; &gt; | y sin empezar con punto.</p>
+                                    </div>
+                                </section>
+                            @elseif ($renaming)
+                                @php($isDir = (bool) ($item['is_dir'] ?? false))
+                                <section class="flex flex-col gap-[20px]">
+                                    <h2 class="admin-section-title font-semibold">Cambiar el nombre</h2>
+                                    <p class="sua-dialog-text text-zinc-500">{{ $isDir ? 'La carpeta se queda donde está, con todo lo que tiene' : 'El archivo se queda en la misma carpeta' }}; solo cambia su nombre. Si ya hay algo que se llame igual, no se cambia.</p>
+                                    <div>
+                                        <label for="sua-new-name" class="org-label block text-[15px]">Nombre nuevo</label>
+                                        {{-- Al abrir queda elegido el nombre sin la extensión, para escribir encima sin borrar el .TBK --}}
+                                        <input id="sua-new-name" type="text" wire:model="newName" value="{{ $newName }}" maxlength="150" autocomplete="off" class="{{ $drawerInput }}"
+                                               x-init="$nextTick(() => { $el.focus(); const dot = @js($isDir) ? -1 : $el.value.lastIndexOf('.'); $el.setSelectionRange(0, dot > 0 ? dot : $el.value.length); })">
+                                        @error('newName')<p class="sua-dialog-text mt-[20px] text-red-700">{{ $message }}</p>@enderror
+                                        <p class="sua-dialog-text mt-[20px] text-zinc-500">Sin estos caracteres: \ / : * ? " &lt; &gt; | y sin empezar con punto.@unless ($isDir) Deja la extensión (.TBK, .ZIP…) para que SUA lo reconozca.@endunless</p>
                                     </div>
                                 </section>
                             @elseif ($moving)
@@ -120,7 +138,7 @@
                             @if ($needsIdentity)
                                 @unless ($twoFactorReady)
                                     <div class="flex flex-col gap-[20px] rounded-xl border border-red-200 bg-red-50 p-[20px] text-red-800" role="alert" data-testid="sua-needs-2fa">
-                                        <p class="sua-dialog-text">Para {{ $moving ? 'mover' : 'eliminar' }} carpetas y archivos necesitas la autenticación en dos pasos activa y confirmada.</p>
+                                        <p class="sua-dialog-text">Para {{ $verb }} carpetas y archivos necesitas la autenticación en dos pasos activa y confirmada.</p>
                                         <a href="{{ route('profile.show') }}" class="font-semibold underline focus:outline-none focus:ring-0">Activarla en mi perfil</a>
                                     </div>
                                 @endunless

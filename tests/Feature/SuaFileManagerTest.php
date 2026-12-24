@@ -102,7 +102,7 @@ class SuaFileManagerTest extends TestCase
     public function test_the_shared_folder_is_browsed_like_windows_explorer(): void
     {
         $page = $this->page($this->admin())
-            ->assertSee(['Archivos', 'Carpeta compartida', 'Carpeta nueva', 'Subir respaldos', 'Arrastra aquí los respaldos', 'AXEL BLADIMIR DZUL PAT', self::MARTIN, 'RESPSUA.TBK'])
+            ->assertSee(['Subir archivos', 'Carpeta de SUA', 'Recórrela como en el Explorador de Windows', 'Carpeta compartida', 'Carpeta nueva', 'Arrastra aquí los respaldos', 'Qué puedes hacer aquí', 'AXEL BLADIMIR DZUL PAT', self::MARTIN, 'RESPSUA.TBK'])
             // La papelera y los archivos ocultos no se ven
             ->assertDontSee('viejo.TBK');
         $this->assertSame(['AXEL BLADIMIR DZUL PAT', self::MARTIN], array_column($page->viewData('browse')['folders'], 'name'));
@@ -115,7 +115,14 @@ class SuaFileManagerTest extends TestCase
             ->assertDontSee('desktop.ini')
             ->call('openFolder', self::MARTIN.'/ALUNA/11.-NOVIEMBRE')
             ->assertSee(['2026-11-06_F00002_RESPSUA.TBK', 'suaTip.copy($event'])
-            ->assertSeeInOrder(['SUA', self::MARTIN, 'ALUNA', '11.-NOVIEMBRE'], false);
+            ->assertSeeInOrder(['SUA', self::MARTIN, 'ALUNA', '11.-NOVIEMBRE'], false)
+            // Subir un nivel y Atrás, como en el Explorador
+            ->call('goUp')->assertSet('folder', self::MARTIN.'/ALUNA')
+            ->call('goBack')->assertSet('folder', self::MARTIN.'/ALUNA/11.-NOVIEMBRE')
+            ->call('goBack')->assertSet('folder', self::MARTIN)
+            ->call('goBack')->assertSet('folder', '')->assertSet('trail', [])
+            ->call('goBack')->assertSet('folder', '')
+            ->call('goUp')->assertSet('folder', '');
 
         // Nunca fuera de la carpeta compartida ni dentro de la papelera
         foreach (['../', self::MARTIN.'/../..', '.papelera', 'C:\\Windows'] as $outside) {
@@ -229,6 +236,53 @@ class SuaFileManagerTest extends TestCase
         $this->assertThrows(fn () => $files->move('RESPSUA.TBK', self::MARTIN, $admin), RuntimeException::class, 'ya hay algo llamado RESPSUA.TBK');
         $this->assertSame('suelto', File::get($this->root.'/RESPSUA.TBK'));
         $this->assertThrows(fn () => $files->move('../x', '', $admin), RuntimeException::class, 'no es válida');
+    }
+
+    public function test_editing_renames_a_folder_or_a_file_where_it_is_with_password_and_authenticator(): void
+    {
+        $admin = $this->admin();
+        app(SuaBackupMonitor::class)->run();
+        $page = $this->page($admin)->call('openFolder', self::MARTIN)
+            ->call('openFileAction', 'editar', self::MARTIN.'/ALUNA')
+            ->assertSet('fileAction', 'editar')->assertSet('newName', 'ALUNA')
+            ->assertSee(['Cambiar el nombre', 'Nombre nuevo', 'Código del autenticador', 'Guardar nombre']);
+
+        // El mismo nombre no se guarda; sin la autenticación en dos pasos tampoco
+        $page->call('renameItem')->assertHasErrors('newName');
+        $page->set('newName', 'ALUNA 2026')->set('deletePassword', 'secret')->set('deleteTwoFactorCode', '123456')
+            ->call('renameItem')->assertHasErrors('deleteTwoFactorCode');
+        $this->assertDirectoryExists($this->root.'/'.self::MARTIN.'/ALUNA');
+
+        // Las pestañas cambian entre Editar, Mover y Eliminar con la misma carpeta
+        $page->call('switchFileAction', 'mover')->assertSet('fileAction', 'mover')->call('switchFileAction', 'editar')->assertSet('fileTarget', self::MARTIN.'/ALUNA');
+
+        $this->twoFactor($admin);
+        $page->set('newName', 'VIVA ZAPATA')->call('renameItem')->assertHasErrors('newName');
+        $page->set('newName', 'ALUNA 2026')->call('renameItem')
+            ->assertHasNoErrors()
+            ->assertSet('fileAction', null)
+            ->assertSee('La carpeta ALUNA ahora se llama ALUNA 2026.');
+        $this->assertSame('aluna', File::get($this->root.'/'.self::MARTIN.'/ALUNA 2026/11.-NOVIEMBRE/2026-11-06_F00002_RESPSUA.TBK'));
+        $this->assertDirectoryDoesNotExist($this->root.'/'.self::MARTIN.'/ALUNA');
+        $event = SuaBackupEvent::query()->where('type', SuaBackupEvent::NAME_CHANGED)->sole();
+        $this->assertSame([self::MARTIN, self::MARTIN.'/ALUNA 2026', self::MARTIN.'/ALUNA', $admin->id, 'Nombre cambiado'], [$event->machine, $event->relative_path, $event->previous_path, $event->user_id, $event->label()]);
+
+        // La revisión automática no lo anota otra vez
+        $this->travel(1)->days();
+        app(SuaBackupMonitor::class)->run();
+        $this->assertSame(0, SuaBackupEvent::query()->whereIn('type', [SuaBackupEvent::MISSING, SuaBackupEvent::FOLDER_MISSING, SuaBackupEvent::ADDED, SuaBackupEvent::FOLDER_ADDED, SuaBackupEvent::MOVED])->count());
+
+        // Un archivo: nunca como programa ni encima de otro; solo mayúsculas sí se puede
+        $files = app(SuaFileManager::class);
+        $this->assertThrows(fn () => $files->rename('RESPSUA.TBK', 'RESPSUA.EXE', $admin), RuntimeException::class, 'programa o script');
+        $this->file('OTRO.TBK', 'otro', '2026-12-20 10:00');
+        $this->assertThrows(fn () => $files->rename('RESPSUA.TBK', 'OTRO.TBK', $admin), RuntimeException::class, 'ya hay otro archivo llamado OTRO.TBK');
+        $this->assertSame('suelto', File::get($this->root.'/RESPSUA.TBK'));
+        $files->rename('RESPSUA.TBK', 'respsua.tbk', $admin);
+        $this->assertContains('respsua.tbk', scandir($this->root));
+        $this->assertNotContains('RESPSUA.TBK', scandir($this->root));
+        $this->assertSame('suelto', File::get($this->root.'/respsua.tbk'));
+        $this->assertThrows(fn () => $files->rename('', 'X', $admin), RuntimeException::class);
     }
 
     public function test_deleting_a_folder_moves_it_with_everything_to_the_trash(): void

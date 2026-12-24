@@ -300,6 +300,56 @@ class SuaFileManager
     }
 
     /**
+     * Cambia el nombre de una carpeta o de un archivo sin sacarlo de donde está. Nunca escribe encima de otro: si ya hay
+     * algo con ese nombre, no se cambia. Un archivo no puede quedar como programa (.EXE, .BAT…).
+     *
+     * @return array{name: string, from: string, to: string, is_dir: bool}
+     */
+    public function rename(string $relative, string $newName, User $user): array
+    {
+        return $this->locked(function () use ($relative, $newName, $user): array {
+            $relative = $this->clean($relative);
+            if ($relative === '') {
+                throw new RuntimeException('Elige una carpeta o un archivo.');
+            }
+            $source = $this->resolve($relative, null);
+            $isDir = is_dir($source);
+            $name = $this->validName($newName, $isDir ? 'El nombre de la carpeta' : 'El nombre del archivo');
+            $old = basename($relative);
+            if ($name === $old) {
+                throw new RuntimeException('Es el mismo nombre que ya tiene. Escribe otro.');
+            }
+            if (! $isDir && ! $this->allowedFile($name)) {
+                throw new RuntimeException('El archivo no puede quedar como programa o script (.'.Str::upper(pathinfo($name, PATHINFO_EXTENSION)).').');
+            }
+            $parent = $this->parent($relative);
+            $to = $parent === '' ? $name : $parent.'/'.$name;
+            $target = $this->display($to);
+            // En Windows «aluna» y «ALUNA» son el mismo: si solo cambian mayúsculas, se pasa por un nombre de paso
+            $caseOnly = Str::lower($name) === Str::lower($old);
+            if (! $caseOnly && file_exists($target)) {
+                throw new RuntimeException('En '.$this->display($parent).' ya hay '.($isDir ? 'algo' : 'otro archivo').' llamado '.$name.'. Escribe otro nombre.');
+            }
+            $done = $caseOnly
+                ? (@rename($source, $step = $source.'.crm-'.Str::random(6)) && (@rename($step, $target) || (@rename($step, $source) && false)))
+                : @rename($source, $target);
+            if (! $done) {
+                throw new RuntimeException('No se pudo cambiar el nombre de '.$old.'. Puede que SUA o alguien tenga abierto '.($isDir ? 'un archivo de la carpeta' : 'el archivo').'.');
+            }
+
+            SuaBackupEvent::record(SuaBackupEvent::NAME_CHANGED, [
+                'machine' => $this->machineOf($to, $isDir), 'relative_path' => $to, 'previous_path' => $relative, 'user_id' => $user->getKey(),
+                'bytes' => $isDir ? null : (int) @filesize($target),
+                'message' => 'Se cambió el nombre desde el CRM (antes: '.$old.').',
+            ]);
+            $this->retarget($relative, $to);
+            $this->catalog->forget();
+
+            return ['name' => $name, 'from' => $relative, 'to' => $to, 'is_dir' => $isDir];
+        });
+    }
+
+    /**
      * Manda una carpeta (con todo lo que tiene) o un archivo a la papelera de la carpeta compartida.
      *
      * @return array{name: string, to: string, is_dir: bool}

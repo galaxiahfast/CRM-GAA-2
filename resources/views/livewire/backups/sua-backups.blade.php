@@ -41,7 +41,7 @@
     $eventTone = fn (string $type): string => match ($type) {
         'missing', 'folder_missing', 'rename_failed', 'denied', 'offline', 'deleted' => 'is-none',
         'changed', 'replaced' => 'is-partial',
-        'renamed', 'added', 'restored', 'readable', 'online', 'usb_copy', 'uploaded' => 'is-full',
+        'renamed', 'added', 'restored', 'readable', 'online', 'usb_copy', 'uploaded', 'name_changed' => 'is-full',
         default => '',
     };
     $inside = fn (?string $path, string $machine): string => $path === null ? '' : ($machine !== '' && str_starts_with($path, $machine.'/') ? substr($path, strlen($machine) + 1) : $path);
@@ -363,7 +363,7 @@
             </div>
             <div class="dash-meta">
                 <nav class="contents" aria-label="Apartados de Respaldos de SUA">
-                    @foreach (['respaldos' => 'Respaldos', 'historial' => 'Historial', 'archivos' => 'Archivos'] as $sectionKey => $sectionLabel)
+                    @foreach (['respaldos' => 'Respaldos', 'historial' => 'Historial', 'archivos' => 'Subir archivos'] as $sectionKey => $sectionLabel)
                         <button type="button" wire:click="showSection('{{ $sectionKey }}')" wire:key="sua-nav-{{ $sectionKey }}" @if ($section === $sectionKey) aria-current="page" @endif
                                 class="dash-chip {{ $section === $sectionKey ? 'is-on' : '' }} focus:outline-none focus:ring-0"><span>{{ $sectionLabel }}</span></button>
                     @endforeach
@@ -738,7 +738,9 @@
                                                 <td>
                                                     <span class="sua-stack">
                                                         <span>{{ $where !== '' ? $where : ($event->message ?? '—') }}</span>
-                                                        @if ($before !== '' && $event->type !== 'renamed')
+                                                        @if ($before !== '' && $event->type === 'name_changed')
+                                                            <span class="sua-muted">Antes se llamaba {{ basename($before) }}</span>
+                                                        @elseif ($before !== '' && $event->type !== 'renamed')
                                                             <span class="sua-muted">Antes en {{ $before }}</span>
                                                         @elseif ($where !== '' && $event->message)
                                                             <span class="sua-muted">{{ $event->message }}</span>

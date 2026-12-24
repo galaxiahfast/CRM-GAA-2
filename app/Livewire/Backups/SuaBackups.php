@@ -42,7 +42,13 @@ class SuaBackups extends Component
     public const SECTIONS = ['respaldos', 'historial', 'archivos'];
 
     /** Acciones del panel lateral de Archivos */
-    public const FILE_ACTIONS = ['carpeta', 'mover', 'eliminar'];
+    public const FILE_ACTIONS = ['carpeta', 'editar', 'mover', 'eliminar'];
+
+    /** Pestañas del panel lateral de una fila (Editar | Mover | Eliminar) */
+    public const ROW_ACTIONS = ['editar', 'mover', 'eliminar'];
+
+    /** Cuántas carpetas recuerda Atrás */
+    public const TRAIL_CAP = 50;
 
     /** Valor de la raíz en el menú de destino al mover («» es «sin elegir») */
     public const ROOT_CHOICE = '/';
@@ -75,6 +81,12 @@ class SuaBackups extends Component
     public string $fileTarget = '';
 
     public string $newFolderName = '';
+
+    /** Editar: el nombre nuevo de la carpeta o del archivo de la fila */
+    public string $newName = '';
+
+    /** Carpetas por las que se pasó (para Atrás), de la más vieja a la más reciente */
+    public array $trail = [];
 
     /** Carpeta a donde se mueve (ROOT_CHOICE = la raíz; vacío = todavía no se elige) */
     public string $moveTo = '';
@@ -135,11 +147,12 @@ class SuaBackups extends Component
     }
 
     /** Archivos: entra a una carpeta (o vuelve a una de la ruta de arriba) */
-    public function openFolder(string $path, SuaFileManager $files): void
+    public function openFolder(string $path, SuaFileManager $files, bool $remember = true): void
     {
         Gate::authorize('access-system-backups');
         $this->notice = null;
         $this->closeFileAction();
+        $previous = $this->folder;
         try {
             $this->folder = $files->clean($path);
             $files->list($this->folder);
@@ -147,6 +160,28 @@ class SuaBackups extends Component
             $this->folder = '';
             $this->reportFailure($exception->getMessage(), 'No se pudo abrir la carpeta');
         }
+        if ($remember && $this->folder !== $previous) {
+            $this->trail = array_slice([...$this->trail, $previous], -self::TRAIL_CAP);
+        }
+    }
+
+    /** Atrás: la carpeta en la que se estaba antes (como en el Explorador de Windows) */
+    public function goBack(SuaFileManager $files): void
+    {
+        if ($this->trail === []) {
+            return;
+        }
+        $previous = (string) array_pop($this->trail);
+        $this->openFolder($previous, $files, false);
+    }
+
+    /** Subir un nivel: la carpeta que contiene a la abierta */
+    public function goUp(SuaFileManager $files): void
+    {
+        if ($this->folder === '') {
+            return;
+        }
+        $this->openFolder($files->parent($this->folder), $files);
     }
 
     public function openNewFolder(): void
@@ -183,15 +218,16 @@ class SuaBackups extends Component
         $this->notice = 'Se creó la carpeta '.basename($created).' en '.$files->display($this->folder).'.';
     }
 
-    /** Iconos de mover y eliminar de una fila: el panel lateral con las pestañas Mover | Eliminar */
+    /** Iconos de editar, mover y eliminar de una fila: el panel lateral con las pestañas Editar | Mover | Eliminar */
     public function openFileAction(string $action, string $path, SuaFileManager $files): void
     {
         Gate::authorize('access-system-backups');
         $this->notice = null;
         $this->closeFileAction();
-        if (! in_array($action, ['mover', 'eliminar'], true)) {
+        if (! in_array($action, self::ROW_ACTIONS, true)) {
             return;
         }
+        $failTitle = ['editar' => 'No se pudo cambiar el nombre', 'mover' => 'No se pudo mover', 'eliminar' => 'No se pudo eliminar'][$action];
         try {
             $path = $files->clean($path);
             if ($path === '' || ! collect($files->list($files->parent($path)))->only(['folders', 'files'])->flatten(1)->contains('path', $path)) {
@@ -199,21 +235,22 @@ class SuaBackups extends Component
             }
         } catch (RuntimeException $exception) {
             $this->fresh = true;
-            $this->reportFailure($exception->getMessage(), $action === 'mover' ? 'No se pudo mover' : 'No se pudo eliminar');
+            $this->reportFailure($exception->getMessage(), $failTitle);
 
             return;
         }
         $this->fileAction = $action;
         $this->fileTarget = $path;
+        $this->newName = basename($path);
     }
 
     public function switchFileAction(string $action): void
     {
-        if (! in_array($this->fileAction, ['mover', 'eliminar'], true) || ! in_array($action, ['mover', 'eliminar'], true)) {
+        if (! in_array($this->fileAction, self::ROW_ACTIONS, true) || ! in_array($action, self::ROW_ACTIONS, true)) {
             return;
         }
         $this->fileAction = $action;
-        $this->resetErrorBag(['moveTo', 'deletePassword', 'deleteTwoFactorCode']);
+        $this->resetErrorBag(['newName', 'moveTo', 'deletePassword', 'deleteTwoFactorCode']);
     }
 
     public function closeFileAction(): void
@@ -221,9 +258,44 @@ class SuaBackups extends Component
         $this->fileAction = null;
         $this->fileTarget = '';
         $this->newFolderName = '';
+        $this->newName = '';
         $this->moveTo = '';
         $this->resetConfirmation();
-        $this->resetErrorBag(['newFolderName', 'moveTo']);
+        $this->resetErrorBag(['newFolderName', 'newName', 'moveTo']);
+    }
+
+    /** Editar: cambia el nombre de la carpeta o del archivo sin moverlo; pide contraseña y código, como mover */
+    public function renameItem(SuaFileManager $files, TwoFactorAuthenticationProvider $twoFactor): void
+    {
+        Gate::authorize('access-system-backups');
+        if ($this->fileAction !== 'editar' || $this->fileTarget === '') {
+            return;
+        }
+        $this->resetErrorBag(['newName', 'deletePassword', 'deleteTwoFactorCode']);
+        try {
+            $files->validName($this->newName);
+            if (trim($this->newName) === basename($this->fileTarget)) {
+                throw new RuntimeException('Es el mismo nombre que ya tiene. Escribe otro.');
+            }
+        } catch (RuntimeException $exception) {
+            $this->addError('newName', $exception->getMessage());
+
+            return;
+        }
+        if (! $this->confirmIdentity($twoFactor, 'sua-file-rename')) {
+            return;
+        }
+        try {
+            $renamed = $files->rename($this->fileTarget, $this->newName, auth()->user());
+        } catch (RuntimeException $exception) {
+            $this->addError('newName', $exception->getMessage());
+
+            return;
+        }
+        $old = basename($renamed['from']);
+        $this->closeFileAction();
+        $this->fresh = true;
+        $this->notice = ($renamed['is_dir'] ? 'La carpeta ' : '').$old.' ahora se llama '.$renamed['name'].'.';
     }
 
     public function moveItem(SuaFileManager $files, TwoFactorAuthenticationProvider $twoFactor): void
@@ -709,7 +781,7 @@ class SuaBackups extends Component
         }
 
         $target = null;
-        if ($this->fileTarget !== '' && in_array($this->fileAction, ['mover', 'eliminar'], true)) {
+        if ($this->fileTarget !== '' && in_array($this->fileAction, self::ROW_ACTIONS, true)) {
             $target = collect($listing['folders'])->map(fn (array $item): array => $item + ['is_dir' => true])
                 ->merge(collect($listing['files'])->map(fn (array $item): array => $item + ['is_dir' => false]))
                 ->firstWhere('path', $this->fileTarget);
@@ -768,6 +840,7 @@ class SuaBackups extends Component
             ['Ya no están', $count([SuaBackupEvent::MISSING, SuaBackupEvent::FOLDER_MISSING])],
             ['Descargas', $count([SuaBackupEvent::DOWNLOADED])],
             ['Subidos desde el CRM', $count([SuaBackupEvent::UPLOADED])],
+            ['Nombres cambiados desde el CRM', $count([SuaBackupEvent::NAME_CHANGED])],
             ['Avisos de acceso', $count([SuaBackupEvent::DENIED, SuaBackupEvent::OFFLINE, SuaBackupEvent::RENAME_FAILED])],
         ])->sortBy(fn (array $row): string => Str::lower(Str::ascii($row[0])))->values()->all();
 
