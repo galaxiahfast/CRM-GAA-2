@@ -239,6 +239,10 @@
         /* La × con su recuadro, como en Organigrama */
         [data-administration-modal="sua-file"] .sua-drawer header button[aria-label="Cerrar"]:not(#_):not(#_) { border: 1px solid #d4d4d8 !important; border-radius: 12px !important; color: #000 !important; }
         html.module-dark-theme [data-administration-modal="sua-file"] .sua-drawer header button[aria-label="Cerrar"]:not(#_):not(#_) { border-color: #3f3f46 !important; color: #fff !important; }
+        /* Al abrir un panel nada queda en azul: el icono del encabezado va del color del texto (no el azul de Administración)
+           y ningún campo se enfoca ni se selecciona solo */
+        [data-administration-modal="sua-file"] .admin-title-icon:not(#_):not(#_) { color: var(--panel-text, #000) !important; }
+        html.module-dark-theme [data-administration-modal="sua-file"] .admin-title-icon:not(#_):not(#_) { color: #fff !important; }
         /* Paneles laterales sencillos: sin líneas horizontales entre bloque y bloque (solo los 20px de siempre) */
         [data-administration-modal="sua-file"] .adm-sheet section:not(#_):not(#_):not(#_) { padding-bottom: 0 !important; border-bottom: 0 !important; }
         /* Ningún texto subrayado en Respaldos de SUA ni en sus paneles (tampoco al pasar el puntero) */

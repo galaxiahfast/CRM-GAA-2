@@ -85,7 +85,7 @@
                                     <p class="adm-muted sua-dialog-text">Se crea dentro de {{ $newFolderPath }}. Para una persona nueva, créala en la raíz con su nombre completo, como las demás.</p>
                                     <div class="adm-field">
                                         <label for="sua-folder-name" class="adm-label">Nombre</label>
-                                        <input id="sua-folder-name" type="text" wire:model="newFolderName" wire:keydown.enter="createFolder" maxlength="150" autocomplete="off" x-init="$nextTick(() => $el.focus())" class="adm-input">
+                                        <input id="sua-folder-name" type="text" wire:model="newFolderName" wire:keydown.enter="createFolder" maxlength="150" autocomplete="off" class="adm-input">
                                         @error('newFolderName')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
                                         <p class="adm-muted sua-dialog-text">Sin estos caracteres: \ / : * ? " &lt; &gt; | y sin empezar con punto.</p>
                                     </div>
@@ -97,9 +97,7 @@
                                     <p class="adm-muted sua-dialog-text">{{ $isDir ? 'La carpeta se queda donde está, con todo lo que tiene' : 'El archivo se queda en la misma carpeta' }}; solo cambia su nombre. Si ya hay algo que se llame igual, no se cambia.</p>
                                     <div class="adm-field">
                                         <label for="sua-new-name" class="adm-label">Nombre nuevo</label>
-                                        {{-- Al abrir queda elegido el nombre sin la extensión, para escribir encima sin borrar el .TBK --}}
-                                        <input id="sua-new-name" type="text" wire:model="newName" value="{{ $newName }}" maxlength="150" autocomplete="off" class="adm-input"
-                                               x-init="$nextTick(() => { $el.focus(); const dot = @js($isDir) ? -1 : $el.value.lastIndexOf('.'); $el.setSelectionRange(0, dot > 0 ? dot : $el.value.length); })">
+                                        <input id="sua-new-name" type="text" wire:model="newName" value="{{ $newName }}" maxlength="150" autocomplete="off" class="adm-input">
                                         @error('newName')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
                                         <p class="adm-muted sua-dialog-text">Sin estos caracteres: \ / : * ? " &lt; &gt; | y sin empezar con punto.@unless ($isDir) Deja la extensión (.TBK, .ZIP…) para que SUA lo reconozca.@endunless</p>
                                     </div>
