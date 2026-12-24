@@ -255,7 +255,7 @@
         $dialogOwner = $dialog && collect($current['backups'] ?? [])->contains('token', $dialog['token']) ? $current['name'] : null;
         $drawerInput = 'mt-[20px] block h-[50px] w-full rounded-xl border border-zinc-200 bg-white px-[20px] py-0 text-[15px] leading-[20px] text-black shadow-none outline-none focus:border-zinc-200 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-400';
     @endphp
-    @if ($section === 'archivos' && $fileAction !== null)
+    @if ($section === 'respaldos' && $connected && $fileAction !== null)
         @include('livewire.backups.partials.sua-archivos-drawer')
     @endif
     @if ($dialog)
@@ -363,7 +363,7 @@
             </div>
             <div class="dash-meta">
                 <nav class="contents" aria-label="Apartados de Respaldos de SUA">
-                    @foreach (['respaldos' => 'Respaldos', 'historial' => 'Historial', 'archivos' => 'Subir archivos'] as $sectionKey => $sectionLabel)
+                    @foreach (['respaldos' => 'Respaldos', 'historial' => 'Historial'] as $sectionKey => $sectionLabel)
                         <button type="button" wire:click="showSection('{{ $sectionKey }}')" wire:key="sua-nav-{{ $sectionKey }}" @if ($section === $sectionKey) aria-current="page" @endif
                                 class="dash-chip {{ $section === $sectionKey ? 'is-on' : '' }} focus:outline-none focus:ring-0"><span>{{ $sectionLabel }}</span></button>
                     @endforeach
@@ -372,6 +372,7 @@
         </section>
 
         @if ($section === 'respaldos')
+        <div class="flex min-w-0 flex-col gap-[50px]">
         <div class="sua-layout" wire:key="sua-section-respaldos">
             <div class="flex min-w-0 flex-col gap-[50px]">
                 @if (! $connected)
@@ -673,8 +674,11 @@
                 @endif
             </aside>
         </div>
-        @elseif ($section === 'archivos')
+        {{-- Hasta abajo, la carpeta de SUA para recorrerla, subir respaldos y organizar carpetas --}}
+        @if ($connected)
             @include('livewire.backups.partials.sua-archivos')
+        @endif
+        </div>
         @else
         <div class="sua-layout" wire:key="sua-section-historial">
             <section aria-label="Historial" class="min-w-0" data-testid="sua-history">

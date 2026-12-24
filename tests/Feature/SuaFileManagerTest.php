@@ -96,13 +96,13 @@ class SuaFileManagerTest extends TestCase
 
     private function page(User $user)
     {
-        return Livewire::actingAs($user)->test(SuaBackups::class)->call('showSection', 'archivos');
+        return Livewire::actingAs($user)->test(SuaBackups::class);
     }
 
     public function test_the_shared_folder_is_browsed_like_windows_explorer(): void
     {
         $page = $this->page($this->admin())
-            ->assertSee(['Subir archivos', 'Carpeta de SUA', 'Recórrela como en el Explorador de Windows', 'Carpeta compartida', 'Carpeta nueva', 'Arrastra aquí los respaldos', 'Qué puedes hacer aquí', 'AXEL BLADIMIR DZUL PAT', self::MARTIN, 'RESPSUA.TBK'])
+            ->assertSee(['Subir archivos', 'Carpeta de SUA', 'Recórrela como en el Explorador de Windows', 'Carpeta nueva', 'Arrastra aquí los respaldos para subirlos a '.basename($this->root), 'pide tu contraseña y el código del autenticador', 'AXEL BLADIMIR DZUL PAT', self::MARTIN, 'RESPSUA.TBK'])
             // La papelera y los archivos ocultos no se ven
             ->assertDontSee('viejo.TBK');
         $this->assertSame(['AXEL BLADIMIR DZUL PAT', self::MARTIN], array_column($page->viewData('browse')['folders'], 'name'));
@@ -129,7 +129,7 @@ class SuaFileManagerTest extends TestCase
             $page->call('openFolder', $outside)->assertSet('folder', '')->assertSet('errorTitle', 'No se pudo abrir la carpeta');
         }
         // Una carpeta que ya no está (en la dirección de la página) abre la más cercana que siga
-        Livewire::actingAs($this->admin2())->withQueryParams(['seccion' => 'archivos', 'carpeta' => self::MARTIN.'/NO EXISTE'])
+        Livewire::actingAs($this->admin2())->withQueryParams(['carpeta' => self::MARTIN.'/NO EXISTE'])
             ->test(SuaBackups::class)
             ->assertSet('folder', self::MARTIN)
             ->assertSet('errorTitle', 'La carpeta ya no está');

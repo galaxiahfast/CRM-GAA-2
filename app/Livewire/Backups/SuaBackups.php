@@ -39,7 +39,7 @@ class SuaBackups extends Component
 {
     use WithFileUploads;
 
-    public const SECTIONS = ['respaldos', 'historial', 'archivos'];
+    public const SECTIONS = ['respaldos', 'historial'];
 
     /** Acciones del panel lateral de Archivos */
     public const FILE_ACTIONS = ['carpeta', 'editar', 'mover', 'eliminar'];
@@ -129,6 +129,9 @@ class SuaBackups extends Component
 
     public ?string $notice = null;
 
+    /** Aviso de la tarjeta Carpeta de SUA (lo que se subió, creó, editó, movió o eliminó ahí) */
+    public ?string $folderNotice = null;
+
     public function mount(): void
     {
         Gate::authorize('access-system-backups');
@@ -150,7 +153,7 @@ class SuaBackups extends Component
     public function openFolder(string $path, SuaFileManager $files, bool $remember = true): void
     {
         Gate::authorize('access-system-backups');
-        $this->notice = null;
+        $this->folderNotice = null;
         $this->closeFileAction();
         $previous = $this->folder;
         try {
@@ -187,7 +190,7 @@ class SuaBackups extends Component
     public function openNewFolder(): void
     {
         Gate::authorize('access-system-backups');
-        $this->notice = null;
+        $this->folderNotice = null;
         $this->closeFileAction();
         $this->fileAction = 'carpeta';
     }
@@ -215,14 +218,14 @@ class SuaBackups extends Component
         }
         $this->closeFileAction();
         $this->fresh = true;
-        $this->notice = 'Se creó la carpeta '.basename($created).' en '.$files->display($this->folder).'.';
+        $this->folderNotice = 'Se creó la carpeta '.basename($created).' en '.$files->display($this->folder).'.';
     }
 
     /** Iconos de editar, mover y eliminar de una fila: el panel lateral con las pestañas Editar | Mover | Eliminar */
     public function openFileAction(string $action, string $path, SuaFileManager $files): void
     {
         Gate::authorize('access-system-backups');
-        $this->notice = null;
+        $this->folderNotice = null;
         $this->closeFileAction();
         if (! in_array($action, self::ROW_ACTIONS, true)) {
             return;
@@ -295,7 +298,7 @@ class SuaBackups extends Component
         $old = basename($renamed['from']);
         $this->closeFileAction();
         $this->fresh = true;
-        $this->notice = ($renamed['is_dir'] ? 'La carpeta ' : '').$old.' ahora se llama '.$renamed['name'].'.';
+        $this->folderNotice = ($renamed['is_dir'] ? 'La carpeta ' : '').$old.' ahora se llama '.$renamed['name'].'.';
     }
 
     public function moveItem(SuaFileManager $files, TwoFactorAuthenticationProvider $twoFactor): void
@@ -323,7 +326,7 @@ class SuaBackups extends Component
         }
         $this->closeFileAction();
         $this->fresh = true;
-        $this->notice = 'Se movió '.($moved['is_dir'] ? 'la carpeta ' : '').$moved['name'].' a '.$files->display($destination).'.';
+        $this->folderNotice = 'Se movió '.($moved['is_dir'] ? 'la carpeta ' : '').$moved['name'].' a '.$files->display($destination).'.';
     }
 
     public function trashItem(SuaFileManager $files, TwoFactorAuthenticationProvider $twoFactor): void
@@ -347,14 +350,14 @@ class SuaBackups extends Component
         }
         $this->closeFileAction();
         $this->fresh = true;
-        $this->notice = 'Se movió '.($moved['is_dir'] ? 'la carpeta '.$moved['name'].', con todo lo que tenía,' : $moved['name']).' a la papelera de la carpeta de SUA ('.$moved['to'].'). Se puede recuperar desde ahí.';
+        $this->folderNotice = 'Se movió '.($moved['is_dir'] ? 'la carpeta '.$moved['name'].', con todo lo que tenía,' : $moved['name']).' a la papelera de la carpeta de SUA ('.$moved['to'].'). Se puede recuperar desde ahí.';
     }
 
     /** Respaldos subidos (con el botón o arrastrados a la tabla): se guardan en la carpeta abierta en cuanto terminan de subir */
     public function updatedUploads(SuaFileManager $files): void
     {
         Gate::authorize('access-system-backups');
-        $this->notice = null;
+        $this->folderNotice = null;
         $uploads = array_values(array_filter(is_array($this->uploads) ? $this->uploads : [$this->uploads]));
         $this->uploads = [];
         if ($uploads === []) {
@@ -385,7 +388,7 @@ class SuaBackups extends Component
         $this->fresh = true;
         if ($saved !== []) {
             $renamed = collect($saved)->where('renamed', true)->pluck('name');
-            $this->notice = (count($saved) === 1 ? 'Se subió '.$saved[0]['name'] : 'Se subieron '.count($saved).' archivos')
+            $this->folderNotice = (count($saved) === 1 ? 'Se subió '.$saved[0]['name'] : 'Se subieron '.count($saved).' archivos')
                 .' a '.$files->display($this->folder).'.'
                 .($renamed->isNotEmpty() ? ' Ya había otro con el mismo nombre, así que se guardó como '.$renamed->implode(', ').'.' : '');
         }
@@ -674,11 +677,9 @@ class SuaBackups extends Component
 
     public function render(SuaBackupCatalog $catalog)
     {
-        // En Archivos no se lee toda la carpeta compartida (por la red tarda): solo la carpeta abierta. Así entrar a una
-        // carpeta, subir o mover responde en cuanto termina, sin esperar a que se revisen los respaldos de todos.
-        $data = $this->section === 'archivos'
-            ? ['connected' => @is_dir($catalog->root()), 'root' => $catalog->root(), 'scanned_at' => now()->toDateTimeString(), 'machines' => [], 'loose' => []]
-            : $catalog->catalog($this->fresh);
+        // Al entrar a otra carpeta no se vuelve a leer toda la carpeta compartida (se usa la lectura guardada); solo después de
+        // subir, crear, editar, mover o eliminar ($fresh), porque eso cambia lo que muestra la tabla de usuarios
+        $data = $catalog->catalog($this->fresh);
         // Los sueltos de una lectura guardada antes de que tuvieran descarga llegan sin token: se completa aquí
         $data['loose'] = collect($data['loose'] ?? [])->map(fn (array $file): array => $file + ['folder' => '', 'token' => $catalog->token($file['name'])])->all();
         $this->fresh = false;
@@ -701,9 +702,7 @@ class SuaBackups extends Component
         }
         $years = $byMonth->keys()->map(fn (string $month): string => substr($month, 0, 4))->push($currentYear)->unique()->sortDesc()->values()
             ->map(fn (string $year): array => ['value' => $year, 'count' => (int) $byMonth->filter(fn (int $count, string $month): bool => str_starts_with($month, $year.'-'))->sum()]);
-        // (en Archivos no se leyeron los respaldos: el año y el mes elegidos se quedan como estaban)
-        $keepChoice = $this->section === 'archivos';
-        if (! $keepChoice && ! $years->contains('value', $this->year)) {
+        if (! $years->contains('value', $this->year)) {
             $this->year = $currentYear;
         }
         $months = $byMonth->filter(fn (int $count, string $month): bool => str_starts_with($month, $this->year.'-'));
@@ -711,7 +710,7 @@ class SuaBackups extends Component
             $months->put($currentMonth, 0);
         }
         $months = $months->sortKeysDesc()->map(fn (int $count, string $month): array => ['value' => $month, 'count' => $count])->values();
-        if (! $keepChoice && ! $months->contains('value', $this->month)) {
+        if (! $months->contains('value', $this->month)) {
             $this->month = $this->year === $currentYear ? $currentMonth : (string) ($months->first()['value'] ?? '');
         }
         $monthBackups = collect($current['backups'] ?? [])->filter(fn (array $backup): bool => $this->month !== '' && str_starts_with($backup['date'], $this->month))->values()->all();
@@ -742,7 +741,7 @@ class SuaBackups extends Component
             'renameEnabled' => (bool) config('sua-backups.watch.rename', true),
             'timezone' => $this->timezone(),
         ] + ($this->section === 'historial' ? $this->history($machines) : [])
-          + ($this->section === 'archivos' ? $this->browser($data['connected']) : []))->layout('layouts.app');
+          + ($this->section === 'respaldos' ? $this->browser($data['connected']) : []))->layout('layouts.app');
     }
 
     /**

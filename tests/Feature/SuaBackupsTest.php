@@ -177,7 +177,8 @@ class SuaBackupsTest extends TestCase
             ->assertDontSeeHtml('<th scope="col">Folio</th>')
             // Una sola columna de fecha (con hora) y «Acción» sobre los iconos
             ->assertSee('Acción')
-            ->assertDontSee('Modificado')
+            // («Modificado» solo en la tarjeta Carpeta de SUA, hasta abajo)
+            ->assertSeeHtmlInOrder(['data-testid="sua-loose"', 'data-testid="sua-archivos"', '<th scope="col">Modificado</th>'])
             // Sin columna Acceso/Estado: el Resumen ya cuenta cuántos están al día, atrasados y con acceso correcto
             ->assertDontSee(['Acceso/Estado', 'sua-light'], false)
             ->assertSee('wire:poll.120s="poll"', false)
