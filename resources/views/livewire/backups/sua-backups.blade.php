@@ -747,28 +747,34 @@
                             @php
                                 // Dónde está cada suelto: en la raíz o dentro de un área (Nóminas, Contabilidad…)
                                 $placeOf = fn (array $file): string => $file['folder'] === '' ? 'Raíz' : (config('sua-backups.areas.'.mb_strtoupper($file['folder'])) ?? $file['folder']);
-                                $loosePlaces = collect($looseFiles)->map($placeOf)->unique()->values()->all();
-                                $placeOptions = collect([['value' => '', 'label' => 'Todas las ubicaciones · '.count($looseFiles)]])
-                                    ->merge(collect($loosePlaces)->map(fn (string $place): array => ['value' => $place, 'label' => $place.' · '.collect($looseFiles)->filter(fn ($file) => $placeOf($file) === $place)->count()]))
-                                    ->all();
+                                // Año y mes de cada suelto (de cuando se guardó), para los desplegables; por omisión se ven todos
+                                $looseYears = collect($looseFiles)->map(fn (array $file): string => substr($file['modified_at'], 0, 4))->unique()->sortDesc()->values();
+                                $looseMonths = collect($looseFiles)->map(fn (array $file): string => substr($file['modified_at'], 5, 2))->unique()->sortDesc()->values();
+                                $looseYearOptions = collect([['value' => '', 'label' => 'Todos']])->merge($looseYears->map(fn (string $year): array => ['value' => $year, 'label' => $year]))->all();
+                                $looseMonthOptions = collect([['value' => '', 'label' => 'Todos los meses']])->merge($looseMonths->map(fn (string $month): array => ['value' => $month, 'label' => $monthOnly('2000-'.$month)]))->all();
                             @endphp
                             {{-- Igual que Usuarios y los respaldos del usuario: arriba, dentro de la tarjeta, el buscador a la izquierda y
-                                 (si hay sueltos en más de un lugar) la ubicación a la derecha; 4 filas a la vez y el Total de lo que coincide --}}
+                                 el año y el mes a la derecha; 4 filas a la vez y el Total de lo que coincide --}}
                             <div class="dash-card sua-table-card min-w-0 !p-0" data-testid="sua-loose-card" x-data="{
                                 q: '',
-                                place: '',
+                                year: '',
+                                month: '',
                                 norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
                                 match(row) {
-                                    if (this.place !== '' && row.dataset.place !== this.place) return false;
+                                    if (this.year !== '' && row.dataset.year !== this.year) return false;
+                                    if (this.month !== '' && row.dataset.month !== this.month) return false;
                                     const words = this.norm(this.q).split(/\s+/).filter(Boolean);
                                     return words.every(word => this.norm(row.dataset.search).includes(word));
                                 },
-                                found() { this.q; this.place; return [...this.$root.querySelectorAll('tbody tr[data-search]')].filter(row => this.match(row)); },
+                                found() { this.q; this.year; this.month; return [...this.$root.querySelectorAll('tbody tr[data-search]')].filter(row => this.match(row)); },
                                 get totals() { const rows = this.found(); return { files: rows.length, bytes: rows.reduce((sum, row) => sum + Number(row.dataset.bytes || 0), 0) }; },
-                                pickPlace(event, wrap) {
-                                    const select = wrap.querySelector('[x-data]');
+                                // Las listas flotan fuera de la tarjeta: se reconoce cuál de los dos desplegables eligió por su uid
+                                pick(event, wrap) {
                                     const list = event.target.closest?.('[data-panel-select-list]');
-                                    if (select && (select.contains(event.target) || (list && list.getAttribute('data-panel-select-list') === Alpine.$data(select).uid))) this.place = event.detail.value;
+                                    wrap.querySelectorAll('[data-loose-pick]').forEach(holder => {
+                                        const select = holder.querySelector('[x-data]');
+                                        if (select && (select.contains(event.target) || (list && list.getAttribute('data-panel-select-list') === Alpine.$data(select).uid))) this[holder.dataset.loosePick] = event.detail.value;
+                                    });
                                 },
                                 size(value) {
                                     if (value <= 0) return '0 B';
@@ -783,13 +789,12 @@
                                     <label class="sua-users-search relative block">
                                         <span class="sr-only">Buscar respaldo suelto</span>
                                         <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
-                                        <input type="search" x-model="q" autocomplete="off" placeholder="Buscar archivo o fecha..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                                        <input type="search" x-model="q" autocomplete="off" placeholder="Buscar archivo o ubicación..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
                                     </label>
-                                    @if (count($loosePlaces) > 1)
-                                        <div class="sua-users-areas" data-testid="sua-loose-places" @panel-select.window="pickPlace($event, $el)">
-                                            <x-panel-select id="sua-loose-place" label="Ubicación" :selected="''" :options="$placeOptions" marked floating class="sua-picker" />
-                                        </div>
-                                    @endif
+                                    <div class="sua-pickers" data-testid="sua-loose-pickers" @panel-select.window="pick($event, $el)">
+                                        <div class="sua-picker-year" data-loose-pick="year"><x-panel-select id="sua-loose-year" label="Año de los sueltos" :selected="''" :options="$looseYearOptions" marked floating class="w-full" /></div>
+                                        <div class="sua-picker-month" data-loose-pick="month"><x-panel-select id="sua-loose-month" label="Mes de los sueltos" :selected="''" :options="$looseMonthOptions" marked floating class="w-full" /></div>
+                                    </div>
                                 </div>
                                 <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit="4" x-data x-init="$nextTick(() => window.suaFit?.($el, 4))">
                                     <table class="sua-table sua-files sua-loose sua-barred">
@@ -803,7 +808,7 @@
                                                     $fullPath = $root.DIRECTORY_SEPARATOR.($file['folder'] !== '' ? $file['folder'].DIRECTORY_SEPARATOR : '').$file['name'];
                                                     $tip = ['path' => $fullPath, 'note' => 'Se guardó el '.$dateTime($file['modified_at']).' · '.$bytes($file['bytes'])];
                                                 @endphp
-                                                <tr wire:key="sua-loose-{{ $file['token'] }}" data-search="{{ $file['name'] }} {{ $dateTime($file['modified_at']) }} {{ $placeOf($file) }}" data-place="{{ $placeOf($file) }}" data-bytes="{{ $file['bytes'] }}" x-show="match($el)" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
+                                                <tr wire:key="sua-loose-{{ $file['token'] }}" data-search="{{ $file['name'] }} {{ $dateTime($file['modified_at']) }} {{ $placeOf($file) }}" data-year="{{ substr($file['modified_at'], 0, 4) }}" data-month="{{ substr($file['modified_at'], 5, 2) }}" data-bytes="{{ $file['bytes'] }}" x-show="match($el)" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                                     <td>{{ $digits($dateTime($file['modified_at'])) }}</td>
                                                     {{-- Arriba el archivo y abajo lo que pesa --}}
                                                     <td>
