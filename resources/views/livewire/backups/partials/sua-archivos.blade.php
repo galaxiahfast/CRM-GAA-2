@@ -75,7 +75,7 @@
     /* Siempre del mismo alto, se abra la carpeta que se abra: el encabezado (95px) y 5 filas (la primera sin su línea de arriba:
        86px; las demás 87px). Con más de 5, las filas se desplazan dentro (y se acomodan de fila en fila) y el encabezado se
        queda fijo; el Total va abajo, fuera del scroll, siempre en el mismo lugar */
-    [data-sua-backups] .sua-ex-list { --sua-ex-height: 529px; }
+    [data-sua-backups] .sua-ex-list { --sua-ex-height: 529px; --sua-head: 95px; }
     [data-sua-backups] .sua-ex-scroll { height: var(--sua-ex-height); overflow: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scroll-padding-top: 95px; }
     [data-sua-backups] .sua-ex-scroll tbody tr { scroll-snap-align: start; }
     [data-sua-backups] .sua-ex-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--panel-surface); box-shadow: inset 0 -1px 0 var(--panel-border); }

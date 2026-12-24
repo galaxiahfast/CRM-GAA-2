@@ -142,6 +142,17 @@
         [data-sua-backups] .sua-files.sua-loose { min-width: 600px; }
         /* Las tablas no retienen la rueda del mouse: con el puntero encima, la página sigue bajando y subiendo */
         [data-sua-backups] .sua-scroll.attendance-scrollbar { overscroll-behavior: auto; }
+        /* Cada tabla muestra 5 filas a la vez (suaFit mide el encabezado, las 5 primeras filas y el pie); con más, las filas
+           se desplazan dentro y el encabezado y el Total se quedan fijos. La barra es la fina de 6px en negro (blanco en
+           oscuro) de .attendance-scrollbar —sin las propiedades estándar, que en Chrome la cambian por la del sistema— y
+           corre solo junto a las filas: empieza debajo del encabezado y termina arriba del Total */
+        [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll).attendance-scrollbar { scrollbar-width: auto; scrollbar-color: auto; }
+        [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll)::-webkit-scrollbar-track { margin-top: var(--sua-head, 0px); margin-bottom: var(--sua-foot, 0px); }
+        [data-sua-backups] [data-sua-fit].is-scrolling { overflow-y: auto; scroll-snap-type: y mandatory; scroll-padding-top: var(--sua-head, 0px); scroll-padding-bottom: var(--sua-foot, 0px); }
+        [data-sua-backups] [data-sua-fit].is-scrolling tbody tr { scroll-snap-align: start; }
+        [data-sua-backups] [data-sua-fit].is-scrolling thead th { position: sticky; top: 0; z-index: 2; background: var(--panel-surface); box-shadow: inset 0 -1px 0 var(--panel-border); }
+        [data-sua-backups] [data-sua-fit].is-scrolling tbody tr:first-child td { border-top-color: transparent; }
+        [data-sua-backups] [data-sua-fit].is-scrolling tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--panel-surface); }
         /* Encabezado y pie con 40px arriba y abajo */
         [data-sua-backups] .sua-table th,
         [data-sua-backups] .sua-table tfoot td { padding-top: 40px; padding-bottom: 40px; }
@@ -423,7 +434,7 @@
                                 </label>
                             @endif
                             <div class="dash-card sua-table-card min-w-0 !p-0">
-                                <div class="attendance-scrollbar sua-scroll sua-users-box overflow-x-auto">
+                                <div class="attendance-scrollbar sua-scroll sua-users-box overflow-x-auto" data-sua-fit x-data x-init="$nextTick(() => window.suaFit?.($el))">
                                     <table class="sua-table sua-users" data-testid="sua-users">
                                         <thead>
                                             <tr><th scope="col" class="sua-w-user">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-wide">Respaldos</th><th scope="col" class="sua-wide">Peso</th><th scope="col" class="sua-w-coin">Coincidencia</th></tr>
@@ -525,7 +536,7 @@
                                     {{-- Al pasar el puntero por una fila aparece un globo con la ruta completa del archivo; con un clic en la fila
                                          (fuera de los iconos) se copia esa ruta. El globo es uno solo para toda la página (ver @script al final) --}}
                                     <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
-                                        <div class="attendance-scrollbar sua-scroll overflow-x-auto">
+                                        <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit x-data x-init="$nextTick(() => window.suaFit?.($el))">
                                             <table class="sua-table sua-files">
                                                 <colgroup><col style="width: 20%;"><col><col style="width: 14%;"><col style="width: 25%;"></colgroup>
                                                 <thead>
@@ -601,7 +612,7 @@
                                 </div>
                             </div>
                             <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
-                                <div class="attendance-scrollbar sua-scroll overflow-x-auto">
+                                <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit x-data x-init="$nextTick(() => window.suaFit?.($el))">
                                     <table class="sua-table sua-files sua-loose">
                                         <colgroup><col style="width: 22%;"><col><col style="width: 28%;"></colgroup>
                                         <thead>
@@ -729,7 +740,7 @@
                     @php $showUser = $historyMachine === ''; @endphp
                     <div class="flex flex-col gap-[20px]">
                         <div class="dash-card sua-table-card min-w-0 !p-0">
-                            <div class="attendance-scrollbar sua-scroll overflow-x-auto">
+                            <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit x-data x-init="$nextTick(() => window.suaFit?.($el))">
                                 <table class="sua-table sua-history {{ $showUser ? 'is-all' : '' }}">
                                     <colgroup><col style="width: 175px;">@if ($showUser)<col style="width: 25%;">@endif<col style="width: 20%;"><col></colgroup>
                                     <thead>
@@ -822,6 +833,36 @@
          iconos de Acción, al salir de la fila, al desplazar la página o una tabla y cuando la fila ya no existe tras una actualización. --}}
     @script
     <script>
+        // 5 filas a la vez en cada tabla (ver [data-sua-fit] en los estilos): se vuelve a medir cuando cambian las filas
+        // (al elegir otro usuario, filtrar o buscar) o el ancho
+        window.suaFit ??= (box, visible = 5) => {
+            if (! box || box._suaFit) return;
+            let frame = null;
+            const fit = () => {
+                frame = null;
+                const table = box.querySelector('table');
+                if (! table) return;
+                const head = table.tHead?.offsetHeight ?? 0;
+                const foot = table.tFoot?.offsetHeight ?? 0;
+                const rows = [...(table.tBodies[0]?.rows ?? [])].filter(row => row.getClientRects().length > 0);
+                const more = rows.length > visible;
+                box.style.setProperty('--sua-head', head + 'px');
+                box.style.setProperty('--sua-foot', foot + 'px');
+                box.classList.toggle('is-scrolling', more);
+                if (! more) { box.style.maxHeight = ''; return; }
+                const shown = rows.slice(0, visible).reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
+                // (más lo que ocupa la barra horizontal, si la hay)
+                const bar = box.offsetHeight - box.clientHeight;
+                box.style.maxHeight = Math.ceil(head + shown + foot + Math.max(0, bar)) + 'px';
+            };
+            const later = () => { frame ??= requestAnimationFrame(fit); };
+            box._suaFit = { resize: new ResizeObserver(later), changes: new MutationObserver(list => { if (list.some(item => item.target !== box)) later(); }) };
+            box._suaFit.resize.observe(box);
+            box._suaFit.changes.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+            fit();
+        };
+        document.querySelectorAll('[data-sua-backups] [data-sua-fit]').forEach(box => window.suaFit(box));
+
         window.suaTip ??= (() => {
             let box, path, note, state, row = null, timer, copied = false;
             const ensure = () => {
