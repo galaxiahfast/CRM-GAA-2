@@ -16,6 +16,12 @@
         $fileCount ? $plural($fileCount, 'archivo', 'archivos') : null,
         $fileCount ? $bytes($folderBytes) : null,
     ])->filter()->implode(' · ');
+    // Año y mes de lo que hay en la carpeta abierta (de cuando se modificó), para los desplegables; por omisión se ve todo
+    $exItems = collect($browse['folders'])->merge($browse['files']);
+    $exYearOptions = collect([['value' => '', 'label' => 'Todos']])
+        ->merge($exItems->map(fn (array $item): string => substr((string) $item['modified_at'], 0, 4))->filter()->unique()->sortDesc()->values()->map(fn (string $year): array => ['value' => $year, 'label' => $year]))->all();
+    $exMonthOptions = collect([['value' => '', 'label' => 'Todos los meses']])
+        ->merge($exItems->map(fn (array $item): string => substr((string) $item['modified_at'], 5, 2))->filter()->unique()->sortDesc()->values()->map(fn (string $month): array => ['value' => $month, 'label' => $monthOnly('2000-'.$month)]))->all();
     $uploadFailed = 'No se pudo subir. Vuelve a intentarlo; si sigue fallando, revisa la conexión con el servidor.';
     $backIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0 6-6m-6 6 6 6" /></svg>';
     $upIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0-6 6m6-6 6 6" /></svg>';
@@ -72,13 +78,19 @@
     [data-sua-backups] .sua-kind > svg { height: 18px; width: 18px; }
     /* En las carpetas no hay descargar: su lugar queda vacío para que los demás iconos queden en la misma columna que en los archivos */
     [data-sua-backups] .sua-icon.is-blank { visibility: hidden; }
-    /* Siempre del mismo alto, se abra la carpeta que se abra: el encabezado (95px) y 5 filas (la primera sin su línea de arriba:
-       86px; las demás 87px). Con más de 5, las filas se desplazan dentro (y se acomodan de fila en fila) y el encabezado se
+    /* Barra del buscador, el año y el mes (la misma de Usuarios), abajo de la ruta: sin los 20px de arriba, que ya da la ruta */
+    [data-sua-backups] .sua-ex-filters { padding-top: 0; }
+    /* Encabezado y pie con 20px arriba y abajo, como en las otras tablas */
+    [data-sua-backups] .sua-browser th { padding-top: 20px; padding-bottom: 20px; }
+    [data-sua-backups] .sua-browser tbody tr.sua-files-none { cursor: default; }
+    [data-sua-backups] .sua-browser tbody tr.sua-files-none td { padding-top: 40px; padding-bottom: 40px; text-align: center; }
+    /* Siempre del mismo alto, se abra la carpeta que se abra: el encabezado (55px: 20px arriba y abajo) y 4 filas de 87px
+       (403px), como Usuarios y las otras tablas. Con más de 5, las filas se desplazan dentro (y se acomodan de fila en fila) y el encabezado se
        queda fijo; el Total va abajo, fuera del scroll, siempre en el mismo lugar */
-    [data-sua-backups] .sua-ex-list { --sua-ex-height: 529px; --sua-head: 95px; }
+    [data-sua-backups] .sua-ex-list { --sua-ex-height: 403px; --sua-head: 55px; }
     [data-sua-backups] .sua-ex-scroll { height: var(--sua-ex-height); overflow: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scroll-padding-top: var(--sua-head); }
     [data-sua-backups] .sua-ex-scroll tbody tr { scroll-snap-align: start; }
-    [data-sua-backups] .sua-ex-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 40px 20px; line-height: 15px; }
+    [data-sua-backups] .sua-ex-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px; line-height: 15px; }
     /* Carpeta vacía: el aviso en lugar de la tabla, del mismo alto */
     [data-sua-backups] .sua-folder-empty { display: flex; height: var(--sua-ex-height); align-items: center; justify-content: center; padding: 20px; line-height: calc(.7em + 20px); text-align: center; }
     /* Mientras se abre otra carpeta, la tabla se aclara y no se puede presionar (así se nota que el clic sí se tomó) */
@@ -211,6 +223,60 @@
             <p x-show="uploading" x-cloak class="sua-ex-note sua-muted" role="status" x-text="progress < 100 ? 'Subiendo ' + sending + '… ' + progress + ' %' : 'Guardando ' + sending + '…'"></p>
             <p x-show="failed" x-cloak x-text="failed" class="sua-ex-note text-red-700" role="alert"></p>
 
+            {{-- Buscador (nombre o fecha) a la izquierda y año y mes a la derecha, como en las otras tablas. Se limpian al abrir otra
+                 carpeta (el bloque se dibuja de nuevo) y el Total cuenta lo que coincide --}}
+            <div wire:key="sua-ex-filter-{{ md5($folder) }}" data-testid="sua-ex-filter" x-data="{
+                q: '',
+                year: '',
+                month: '',
+                norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
+                match(row) {
+                    if (this.year !== '' && row.dataset.year !== this.year) return false;
+                    if (this.month !== '' && row.dataset.month !== this.month) return false;
+                    const words = this.norm(this.q).split(/\s+/).filter(Boolean);
+                    return words.every(word => this.norm(row.dataset.search).includes(word));
+                },
+                found() { this.q; this.year; this.month; return [...this.$root.querySelectorAll('tbody tr[data-search]')].filter(row => this.match(row)); },
+                get totals() {
+                    const rows = this.found();
+                    const files = rows.filter(row => row.dataset.kind === 'file');
+                    return { all: rows.length, folders: rows.length - files.length, files: files.length, bytes: files.reduce((sum, row) => sum + Number(row.dataset.bytes || 0), 0) };
+                },
+                get totalText() {
+                    const t = this.totals;
+                    if (t.all === 0) return 'Ninguno coincide';
+                    return [t.folders ? this.plural(t.folders, 'carpeta', 'carpetas') : '', t.files ? this.plural(t.files, 'archivo', 'archivos') : '', t.files ? this.size(t.bytes) : ''].filter(Boolean).join(' · ');
+                },
+                {{-- Las listas flotan fuera de la tarjeta: se reconoce cuál de los dos desplegables eligió por su uid --}}
+                pick(event, wrap) {
+                    const list = event.target.closest?.('[data-panel-select-list]');
+                    wrap.querySelectorAll('[data-ex-pick]').forEach(holder => {
+                        const select = holder.querySelector('[x-data]');
+                        if (select && (select.contains(event.target) || (list && list.getAttribute('data-panel-select-list') === Alpine.$data(select).uid))) this[holder.dataset.exPick] = event.detail.value;
+                    });
+                },
+                size(value) {
+                    if (value <= 0) return '0 B';
+                    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+                    const power = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
+                    return (value / 1024 ** power).toLocaleString('en-US', { minimumFractionDigits: power ? 1 : 0, maximumFractionDigits: power ? 1 : 0 }) + ' ' + units[power];
+                },
+                dg(text) { return '<span class=&quot;sua-num&quot;>' + String(text).replace(/\d/g, '<span class=&quot;sua-dg&quot;>$&</span>') + '</span>'; },
+                plural(count, one, many) { return count + ' ' + (count === 1 ? one : many); },
+            }">
+            @if ($folderCount + $fileCount > 0)
+                <div class="sua-users-bar sua-ex-filters" data-testid="sua-ex-filters">
+                    <label class="sua-users-search relative block">
+                        <span class="sr-only">Buscar en {{ $openName }}</span>
+                        <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                        <input type="search" x-model="q" autocomplete="off" placeholder="Buscar carpeta o archivo..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                    </label>
+                    <div class="sua-pickers" @panel-select.window="pick($event, $el)">
+                        <div class="sua-picker-year" data-ex-pick="year"><x-panel-select id="sua-ex-year" label="Año" :selected="''" :options="$exYearOptions" marked floating class="w-full" /></div>
+                        <div class="sua-picker-month" data-ex-pick="month"><x-panel-select id="sua-ex-month" label="Mes" :selected="''" :options="$exMonthOptions" marked floating class="w-full" /></div>
+                    </div>
+                </div>
+            @endif
             {{-- Lo que hay en la carpeta abierta --}}
             <div class="sua-ex-list" wire:loading.delay.class="is-busy" wire:target="openFolder, goBack, goUp, goTo, goHome">
             @if ($folderCount + $fileCount === 0)
@@ -225,7 +291,7 @@
                         <tbody>
                             {{-- Carpetas: al dar clic se entra; abajo del nombre, cuántas cosas tiene --}}
                             @foreach ($browse['folders'] as $item)
-                                <tr wire:key="sua-browse-dir-{{ md5($item['path']) }}" tabindex="0" role="button" aria-label="Abrir la carpeta {{ $item['name'] }}"
+                                <tr wire:key="sua-browse-dir-{{ md5($item['path']) }}" data-kind="folder" data-search="{{ $item['name'] }} {{ $dateTime($item['modified_at']) }}" data-year="{{ substr((string) $item['modified_at'], 0, 4) }}" data-month="{{ substr((string) $item['modified_at'], 5, 2) }}" x-show="match($el)" tabindex="0" role="button" aria-label="Abrir la carpeta {{ $item['name'] }}"
                                     data-drop-folder="{{ $item['path'] }}" data-drop-name="{{ $item['name'] }}" :class="{ 'is-target': overPath === @js($item['path']) }"
                                     wire:click="openFolder(@js($item['path']))" @keydown.enter.prevent="$wire.openFolder(@js($item['path']))" title="Abrir la carpeta">
                                     <td>
@@ -255,7 +321,7 @@
                                     $fullPath = $root.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $item['path']);
                                     $tip = ['path' => $fullPath, 'note' => 'Se guardó el '.$dateTime($item['modified_at']).' · '.$bytes($item['bytes'])];
                                 @endphp
-                                <tr wire:key="sua-browse-file-{{ md5($item['path']) }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
+                                <tr wire:key="sua-browse-file-{{ md5($item['path']) }}" data-kind="file" data-search="{{ $item['name'] }} {{ $dateTime($item['modified_at']) }}" data-year="{{ substr((string) $item['modified_at'], 0, 4) }}" data-month="{{ substr((string) $item['modified_at'], 5, 2) }}" data-bytes="{{ $item['bytes'] }}" x-show="match($el)" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                     <td>
                                         <span class="sua-person">
                                             <span class="sua-kind" aria-hidden="true">{!! $fileIcon !!}</span>
@@ -276,13 +342,17 @@
                                     </td>
                                 </tr>
                             @endforeach
+                            <tr class="sua-files-none" x-show="totals.all === 0" x-cloak data-testid="sua-ex-none">
+                                <td colspan="3" class="sua-muted">Nada en esta carpeta coincide con la búsqueda.</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
             @endif
             </div>
-            {{-- Pie: siempre al fondo de la tarjeta, haya una fila o muchas --}}
-            <div class="sua-ex-foot" data-testid="sua-folder-total"><span>Total</span><span>{{ $folderCount + $fileCount === 0 ? 'Vacía' : $digits($totalText) }}</span></div>
+            {{-- Pie: siempre al fondo de la tarjeta, haya una fila o muchas (con una búsqueda, cuenta lo que coincide) --}}
+            <div class="sua-ex-foot" data-testid="sua-folder-total"><span>Total</span><span @if ($folderCount + $fileCount > 0) x-html="dg(totalText)" @endif>{{ $folderCount + $fileCount === 0 ? 'Vacía' : $digits($totalText) }}</span></div>
+            </div>
 
 
             {{-- Menú del icono de agregar de una carpeta --}}
