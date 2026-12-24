@@ -239,6 +239,17 @@
         /* La × con su recuadro, como en Organigrama */
         [data-administration-modal="sua-file"] .sua-drawer header button[aria-label="Cerrar"]:not(#_):not(#_) { border: 1px solid #d4d4d8 !important; border-radius: 12px !important; color: #000 !important; }
         html.module-dark-theme [data-administration-modal="sua-file"] .sua-drawer header button[aria-label="Cerrar"]:not(#_):not(#_) { border-color: #3f3f46 !important; color: #fff !important; }
+        /* Ningún texto subrayado en Respaldos de SUA ni en sus paneles (tampoco al pasar el puntero) */
+        :is([data-sua-backups], [data-administration-modal="sua-file"]) :is(a, button, span, p):not(#_) { text-decoration: none !important; }
+        /* Enlace dentro de un aviso: en negritas y del color del aviso; al pasar el puntero solo se aclara */
+        [data-administration-modal="sua-file"] .sua-note-link { font-weight: 600; color: inherit; transition: opacity 150ms ease; }
+        [data-administration-modal="sua-file"] .sua-note-link:hover { opacity: .7; }
+        /* Elegir archivo: un campo como los demás (47px), con el botón a la izquierda separado por una línea */
+        [data-administration-modal="sua-file"] .adm-sheet input.sua-file-input:not(#_):not(#_):not(#_) { padding: 0 20px 0 0 !important; line-height: 45px !important; cursor: pointer; }
+        [data-administration-modal="sua-file"] .adm-sheet input.sua-file-input::file-selector-button { height: 45px; margin: 0 20px 0 0; padding: 0 20px; border: 0; border-right: 1px solid var(--adm-line); border-radius: 0; background: transparent; color: var(--panel-text, #000); font: inherit; cursor: pointer; transition: background-color 150ms ease; }
+        [data-administration-modal="sua-file"] .adm-sheet input.sua-file-input:hover::file-selector-button { background: color-mix(in srgb, var(--panel-text, #000) 5%, var(--panel-surface, #fff)); }
+        [data-administration-modal="sua-file"] .adm-sheet input.sua-file-input:disabled { cursor: not-allowed; }
+        [data-administration-modal="sua-file"] .adm-sheet input.sua-file-input:disabled::file-selector-button { cursor: not-allowed; }
         /* Textos de los diálogos de eliminar y reemplazar: las rutas largas se parten y van 20px entre renglones */
         .sua-dialog-text { overflow-wrap: anywhere; line-height: calc(.7em + 20px); }
         @@supports (text-box: trim-both cap alphabetic) {
@@ -313,7 +324,6 @@
         $dialogClose = $replacing ? 'closeReplace' : 'closeDelete';
         $dialogExtension = $dialog ? \Illuminate\Support\Str::lower(pathinfo($dialog['name'], PATHINFO_EXTENSION)) : '';
         $dialogOwner = $dialog && collect($current['backups'] ?? [])->contains('token', $dialog['token']) ? $current['name'] : null;
-        $drawerInput = 'mt-[20px] block h-[50px] w-full rounded-xl border border-zinc-200 bg-white px-[20px] py-0 text-[15px] leading-[20px] text-black shadow-none outline-none focus:border-zinc-200 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-400';
     @endphp
     @if ($section === 'respaldos' && $connected && $fileAction !== null)
         @include('livewire.backups.partials.sua-archivos-drawer')
@@ -352,10 +362,12 @@
 
                     <div class="adm-sheet relative min-h-0 flex-1 bg-white">
                         <div class="administration-form-scrollbar h-full overflow-y-auto">
-                            <div class="flex flex-col gap-[20px] p-[20px] text-[15px]">
-                                <section class="flex flex-col gap-[20px]">
-                                    <h2 class="admin-section-title font-semibold">{{ $replacing ? 'Reemplazar el archivo' : 'Mandar a la papelera' }}</h2>
-                                    <p class="sua-dialog-text text-zinc-500">
+                            {{-- Como los paneles de Organigrama: bloques con su título, 20px entre todo (los renglones se recortan a la
+                                 altura de las letras) y una línea entre bloque y bloque --}}
+                            <div class="adm-stack p-[20px] text-[15px]">
+                                <section class="adm-block">
+                                    <h2 class="adm-title">{{ $replacing ? 'Reemplazar el archivo' : 'Mandar a la papelera' }}</h2>
+                                    <p class="adm-muted sua-dialog-text">
                                         @if ($replacing)
                                             El archivo nuevo toma el lugar de este con el mismo nombre (conserva su fecha y folio). El actual se mueve a la papelera de la carpeta de SUA ({{ $root }}\.papelera) y se puede recuperar.
                                         @else
@@ -363,41 +375,44 @@
                                         @endif
                                     </p>
                                     @unless ($twoFactorReady)
-                                        <div class="flex flex-col gap-[20px] rounded-xl border border-red-200 bg-red-50 p-[20px] text-red-800" role="alert" data-testid="sua-needs-2fa">
+                                        <div class="adm-note is-danger" role="alert" data-testid="sua-needs-2fa">
                                             <p class="sua-dialog-text">Para {{ $replacing ? 'reemplazar' : 'eliminar' }} respaldos necesitas la autenticación en dos pasos activa y confirmada.</p>
-                                            <a href="{{ route('profile.show') }}" class="font-semibold underline focus:outline-none focus:ring-0">Activarla en mi perfil</a>
+                                            <p><a href="{{ route('profile.show') }}" class="sua-note-link focus:outline-none focus:ring-0">Activarla en mi perfil</a></p>
                                         </div>
                                     @endunless
                                 </section>
 
                                 @if ($replacing)
-                                    <section x-data="{ uploading: false, progress: 0, failed: '' }"
+                                    <section class="adm-block" x-data="{ uploading: false, progress: 0, failed: '' }"
                                              x-on:livewire-upload-start="uploading = true; progress = 0; failed = ''"
                                              x-on:livewire-upload-finish="uploading = false"
                                              x-on:livewire-upload-cancel="uploading = false"
                                              x-on:livewire-upload-error="uploading = false; failed = @js('No se pudo subir el archivo. Revisa que no pese más de '.$uploadLimitText.' y vuelve a intentarlo.')"
                                              x-on:livewire-upload-progress="progress = $event.detail.progress">
-                                        <label for="sua-replace-file" class="org-label block text-[15px]">Archivo nuevo</label>
-                                        <input id="sua-replace-file" type="file" wire:model="replaceFile" @if ($dialogExtension !== '') accept=".{{ $dialogExtension }}" @endif @disabled(! $twoFactorReady)
-                                               class="mt-[20px] block w-full rounded-xl border border-zinc-200 bg-white p-[15px] text-[15px] file:mr-[15px] file:rounded-lg file:border-0 file:px-[15px] file:py-[10px] disabled:cursor-not-allowed disabled:bg-zinc-100 disabled:text-zinc-400">
-                                        <p class="sua-dialog-text mt-[20px] text-zinc-500">{{ $dialogExtension !== '' ? 'Un archivo .'.\Illuminate\Support\Str::upper($dialogExtension).', como el que reemplaza' : 'Un archivo como el que reemplaza' }}, de hasta {{ $uploadLimitText }}.</p>
-                                        <p x-show="uploading" x-cloak class="mt-[20px] text-zinc-500">Subiendo… <span x-text="progress + '%'"></span></p>
-                                        <p x-show="failed" x-cloak x-text="failed" class="mt-[20px] text-red-700"></p>
-                                        @error('replaceFile')<p class="mt-[20px] text-red-700">{{ $message }}</p>@enderror
+                                        <h2 class="adm-title">Archivo nuevo</h2>
+                                        <div class="adm-field">
+                                            <label for="sua-replace-file" class="adm-label">Archivo</label>
+                                            <input id="sua-replace-file" type="file" wire:model="replaceFile" @if ($dialogExtension !== '') accept=".{{ $dialogExtension }}" @endif @disabled(! $twoFactorReady)
+                                               class="adm-input sua-file-input">
+                                        </div>
+                                        <p class="adm-muted sua-dialog-text">{{ $dialogExtension !== '' ? 'Un archivo .'.\Illuminate\Support\Str::upper($dialogExtension).', como el que reemplaza' : 'Un archivo como el que reemplaza' }}, de hasta {{ $uploadLimitText }}.</p>
+                                        <p x-show="uploading" x-cloak class="adm-muted">Subiendo… <span x-text="progress + '%'"></span></p>
+                                        <p x-show="failed" x-cloak x-text="failed" class="sua-dialog-text text-red-700"></p>
+                                        @error('replaceFile')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
                                     </section>
                                 @endif
 
-                                <section class="flex flex-col gap-[20px]">
-                                    <h2 class="admin-section-title font-semibold">Confirmación</h2>
-                                    <div>
-                                        <label for="sua-confirm-password" class="org-label block text-[15px]">Contraseña</label>
-                                        <input id="sua-confirm-password" type="password" wire:model="deletePassword" autocomplete="current-password" @disabled(! $twoFactorReady) class="{{ $drawerInput }}">
-                                        @error('deletePassword')<p class="mt-[20px] text-red-700">{{ $message }}</p>@enderror
+                                <section @class(['adm-block', 'is-off' => ! $twoFactorReady])>
+                                    <h2 class="adm-title">Confirmación</h2>
+                                    <div class="adm-field">
+                                        <label for="sua-confirm-password" class="adm-label">Contraseña</label>
+                                        <input id="sua-confirm-password" type="password" wire:model="deletePassword" autocomplete="current-password" @disabled(! $twoFactorReady) class="adm-input">
+                                        @error('deletePassword')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
                                     </div>
-                                    <div>
-                                        <label for="sua-confirm-code" class="org-label block text-[15px]">Código del autenticador</label>
-                                        <input id="sua-confirm-code" type="text" inputmode="numeric" maxlength="6" wire:model="deleteTwoFactorCode" autocomplete="one-time-code" @disabled(! $twoFactorReady) class="{{ $drawerInput }} tracking-[0.2em]">
-                                        @error('deleteTwoFactorCode')<p class="mt-[20px] text-red-700">{{ $message }}</p>@enderror
+                                    <div class="adm-field">
+                                        <label for="sua-confirm-code" class="adm-label">Código del autenticador</label>
+                                        <input id="sua-confirm-code" type="text" inputmode="numeric" maxlength="6" wire:model="deleteTwoFactorCode" autocomplete="one-time-code" @disabled(! $twoFactorReady) class="adm-input tracking-[0.2em]">
+                                        @error('deleteTwoFactorCode')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
                                     </div>
                                 </section>
                             </div>

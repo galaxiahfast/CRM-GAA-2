@@ -45,7 +45,7 @@
     [data-sua-backups] .sua-address-copy:is(:hover, :focus-visible) { color: var(--panel-text); }
     [data-sua-backups] .sua-address-copy > svg { height: 18px; width: 18px; }
     [data-sua-backups] .sua-crumb { flex: none; color: var(--dash-muted); transition: color 150ms ease; }
-    [data-sua-backups] button.sua-crumb:is(:hover, :focus-visible) { color: var(--panel-text); text-decoration: underline; text-underline-offset: 4px; }
+    [data-sua-backups] button.sua-crumb:is(:hover, :focus-visible) { color: var(--panel-text); text-decoration: none; }
     [data-sua-backups] .sua-crumb.is-here { color: var(--panel-text); }
     [data-sua-backups] .sua-crumb-sep { flex: none; color: var(--dash-muted); }
     [data-sua-backups] .sua-address-busy { flex: none; margin-left: auto; padding-left: 20px; color: var(--dash-muted); }

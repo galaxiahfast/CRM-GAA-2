@@ -29,13 +29,17 @@
             <style>
                 /* Carpetas a donde se puede mover: una lista con buscador; la elegida con un fondo apenas distinto */
                 .sua-title-icon > svg { height: 24px; width: 24px; }
-                .sua-dest-list { max-height: 400px; overflow-y: auto; border: 1px solid #e4e4e7; border-radius: 12px; overscroll-behavior: contain; }
+                .sua-dest-list { max-height: 400px; overflow-y: auto; border: 1px solid var(--adm-line, #a1a1aa); border-radius: 18px; overscroll-behavior: contain; }
                 /* Con más peso que los estilos compartidos de los modales de Administración (que cambian los botones) */
-                [data-administration-modal="sua-file"] .sua-drawer button.sua-dest:not(#_):not(#_) { display: flex; width: 100%; min-height: 0; height: auto; flex-direction: column; align-items: stretch; gap: 16px; margin: 0; padding: 20px; border: 0; border-radius: 0; background: transparent; color: #000; font-size: 15px; font-weight: 400; line-height: 15px; text-align: left; box-shadow: none; transition: background-color 150ms ease; }
+                [data-administration-modal="sua-file"] .sua-drawer button.sua-dest:not(#_):not(#_) { display: flex; width: 100%; min-height: 0; height: auto; flex-direction: column; align-items: stretch; gap: 20px; margin: 0; padding: 20px; border: 0; border-radius: 0; background: transparent; color: #000; font-size: 15px; font-weight: 400; line-height: 15px; text-align: left; box-shadow: none; transition: background-color 150ms ease; }
                 [data-administration-modal="sua-file"] .sua-drawer button.sua-dest + button.sua-dest:not(#_):not(#_) { border-top: 1px solid #e4e4e7; }
                 [data-administration-modal="sua-file"] .sua-drawer button.sua-dest:is(:hover, :focus-visible):not(#_):not(#_) { background: #fafafa; outline: none; }
                 [data-administration-modal="sua-file"] .sua-drawer button.sua-dest.is-on:not(#_):not(#_) { background: #f4f4f5; }
-                .sua-dest > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                .sua-dest > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 15px; }
+                @@supports (text-box: trim-both cap alphabetic) {
+                    .sua-dest > span { line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; overflow: clip; overflow-clip-margin: 6px; }
+                }
+                [data-administration-modal="sua-file"] .sua-dest-list > p { margin: 0; padding: 20px; }
                 .sua-dest-path { color: #71717a; }
                 html.module-dark-theme .sua-dest-list { border-color: #3f3f46; }
                 html.module-dark-theme [data-administration-modal="sua-file"] .sua-drawer button.sua-dest:not(#_):not(#_) { color: #fff; }
@@ -60,54 +64,58 @@
                     <button type="button" wire:click="closeFileAction" class="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-xl border border-zinc-300 text-xl leading-none text-black transition hover:bg-zinc-100 focus:outline-none focus:ring-0" aria-label="Cerrar">&times;</button>
                 </header>
 
-                @unless ($creating)
-                    <nav class="adm-tabs" aria-label="Acciones de {{ $fileTitle }}">
+                {{-- Pestañas de carpeta, como en Organigrama (al crear una carpeta, una sola) --}}
+                <nav class="adm-tabs" aria-label="Acciones de {{ $fileTitle }}">
+                    @if ($creating)
+                        <button type="button" class="adm-tab is-on focus:outline-none focus:ring-0" aria-current="page">Crear</button>
+                    @else
                         @foreach ($rowTabs as $tabKey => $tabLabel)
                             <button type="button" wire:click="switchFileAction('{{ $tabKey }}')" class="adm-tab {{ $fileAction === $tabKey ? 'is-on' : '' }} focus:outline-none focus:ring-0" @if ($fileAction === $tabKey) aria-current="page" @endif>{{ $tabLabel }}</button>
                         @endforeach
-                    </nav>
-                @endunless
+                    @endif
+                </nav>
 
                 <div class="adm-sheet relative min-h-0 flex-1 bg-white">
                     <div class="administration-form-scrollbar h-full overflow-y-auto">
-                        <div class="flex flex-col gap-[20px] p-[20px] text-[15px]">
+                        {{-- Como los paneles de Organigrama: bloques con su título, 20px entre todo y una línea entre bloque y bloque --}}
+                        <div class="adm-stack p-[20px] text-[15px]">
                             @if ($creating)
-                                <section class="flex flex-col gap-[20px]">
-                                    <h2 class="admin-section-title font-semibold">Crear una carpeta</h2>
-                                    <p class="sua-dialog-text text-zinc-500">Se crea dentro de {{ $newFolderPath }}. Para una persona nueva, créala en la raíz con su nombre completo, como las demás.</p>
-                                    <div>
-                                        <label for="sua-folder-name" class="org-label block text-[15px]">Nombre</label>
-                                        <input id="sua-folder-name" type="text" wire:model="newFolderName" wire:keydown.enter="createFolder" maxlength="150" autocomplete="off" x-init="$nextTick(() => $el.focus())" class="{{ $drawerInput }}">
-                                        @error('newFolderName')<p class="sua-dialog-text mt-[20px] text-red-700">{{ $message }}</p>@enderror
-                                        <p class="sua-dialog-text mt-[20px] text-zinc-500">Sin estos caracteres: \ / : * ? " &lt; &gt; | y sin empezar con punto.</p>
+                                <section class="adm-block">
+                                    <h2 class="adm-title">Crear una carpeta</h2>
+                                    <p class="adm-muted sua-dialog-text">Se crea dentro de {{ $newFolderPath }}. Para una persona nueva, créala en la raíz con su nombre completo, como las demás.</p>
+                                    <div class="adm-field">
+                                        <label for="sua-folder-name" class="adm-label">Nombre</label>
+                                        <input id="sua-folder-name" type="text" wire:model="newFolderName" wire:keydown.enter="createFolder" maxlength="150" autocomplete="off" x-init="$nextTick(() => $el.focus())" class="adm-input">
+                                        @error('newFolderName')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
+                                        <p class="adm-muted sua-dialog-text">Sin estos caracteres: \ / : * ? " &lt; &gt; | y sin empezar con punto.</p>
                                     </div>
                                 </section>
                             @elseif ($renaming)
                                 @php($isDir = (bool) ($item['is_dir'] ?? false))
-                                <section class="flex flex-col gap-[20px]">
-                                    <h2 class="admin-section-title font-semibold">Cambiar el nombre</h2>
-                                    <p class="sua-dialog-text text-zinc-500">{{ $isDir ? 'La carpeta se queda donde está, con todo lo que tiene' : 'El archivo se queda en la misma carpeta' }}; solo cambia su nombre. Si ya hay algo que se llame igual, no se cambia.</p>
-                                    <div>
-                                        <label for="sua-new-name" class="org-label block text-[15px]">Nombre nuevo</label>
+                                <section class="adm-block">
+                                    <h2 class="adm-title">Cambiar el nombre</h2>
+                                    <p class="adm-muted sua-dialog-text">{{ $isDir ? 'La carpeta se queda donde está, con todo lo que tiene' : 'El archivo se queda en la misma carpeta' }}; solo cambia su nombre. Si ya hay algo que se llame igual, no se cambia.</p>
+                                    <div class="adm-field">
+                                        <label for="sua-new-name" class="adm-label">Nombre nuevo</label>
                                         {{-- Al abrir queda elegido el nombre sin la extensión, para escribir encima sin borrar el .TBK --}}
-                                        <input id="sua-new-name" type="text" wire:model="newName" value="{{ $newName }}" maxlength="150" autocomplete="off" class="{{ $drawerInput }}"
+                                        <input id="sua-new-name" type="text" wire:model="newName" value="{{ $newName }}" maxlength="150" autocomplete="off" class="adm-input"
                                                x-init="$nextTick(() => { $el.focus(); const dot = @js($isDir) ? -1 : $el.value.lastIndexOf('.'); $el.setSelectionRange(0, dot > 0 ? dot : $el.value.length); })">
-                                        @error('newName')<p class="sua-dialog-text mt-[20px] text-red-700">{{ $message }}</p>@enderror
-                                        <p class="sua-dialog-text mt-[20px] text-zinc-500">Sin estos caracteres: \ / : * ? " &lt; &gt; | y sin empezar con punto.@unless ($isDir) Deja la extensión (.TBK, .ZIP…) para que SUA lo reconozca.@endunless</p>
+                                        @error('newName')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
+                                        <p class="adm-muted sua-dialog-text">Sin estos caracteres: \ / : * ? " &lt; &gt; | y sin empezar con punto.@unless ($isDir) Deja la extensión (.TBK, .ZIP…) para que SUA lo reconozca.@endunless</p>
                                     </div>
                                 </section>
                             @elseif ($moving)
-                                <section class="flex flex-col gap-[20px]"
+                                <section class="adm-block"
                                          x-data="{ q: '', options: @js($moveOptions), norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
                                                    get shown() { const tokens = this.norm(this.q).split(/\s+/).filter(Boolean); return tokens.length ? this.options.filter((option) => tokens.every((token) => this.norm(option.label).includes(token))) : this.options; } }">
-                                    <h2 class="admin-section-title font-semibold">Mover a otra carpeta</h2>
-                                    <p class="sua-dialog-text text-zinc-500">{{ ($item['is_dir'] ?? false) ? 'La carpeta se mueve con todo lo que tiene' : 'El archivo se mueve' }} y con el mismo nombre. Si en la carpeta elegida ya hay algo con ese nombre, no se mueve.</p>
-                                    <div>
-                                        <label for="sua-move-search" class="org-label block text-[15px]">Buscar carpeta</label>
-                                        <input id="sua-move-search" type="search" x-model="q" autocomplete="off" placeholder="Escribe parte del nombre" class="{{ $drawerInput }}">
+                                    <h2 class="adm-title">Mover a otra carpeta</h2>
+                                    <p class="adm-muted sua-dialog-text">{{ ($item['is_dir'] ?? false) ? 'La carpeta se mueve con todo lo que tiene' : 'El archivo se mueve' }} y con el mismo nombre. Si en la carpeta elegida ya hay algo con ese nombre, no se mueve.</p>
+                                    <div class="adm-field">
+                                        <label for="sua-move-search" class="adm-label">Buscar carpeta</label>
+                                        <input id="sua-move-search" type="search" x-model="q" autocomplete="off" placeholder="Escribe parte del nombre" class="adm-input">
                                     </div>
                                     @if ($moveOptions === [])
-                                        <p class="sua-dialog-text text-zinc-500">No hay otra carpeta a donde moverlo.</p>
+                                        <p class="adm-muted sua-dialog-text">No hay otra carpeta a donde moverlo.</p>
                                     @else
                                         <div class="sua-dest-list" role="listbox" aria-label="Carpeta a donde se mueve" data-testid="sua-move-options">
                                             <template x-for="option in shown" :key="option.value">
@@ -117,15 +125,15 @@
                                                     <span class="sua-dest-path" x-text="option.value === @js(\App\Livewire\Backups\SuaBackups::ROOT_CHOICE) ? @js($root) : @js($root.'\\') + option.label"></span>
                                                 </button>
                                             </template>
-                                            <p x-show="shown.length === 0" x-cloak class="p-[20px] text-zinc-500">Ninguna carpeta se llama así.</p>
+                                            <p x-show="shown.length === 0" x-cloak class="adm-muted">Ninguna carpeta se llama así.</p>
                                         </div>
                                     @endif
                                     @error('moveTo')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
                                 </section>
                             @else
-                                <section class="flex flex-col gap-[20px]">
-                                    <h2 class="admin-section-title font-semibold">Mandar a la papelera</h2>
-                                    <p class="sua-dialog-text text-zinc-500">
+                                <section class="adm-block">
+                                    <h2 class="adm-title">Mandar a la papelera</h2>
+                                    <p class="adm-muted sua-dialog-text">
                                         @if ($item['is_dir'] ?? false)
                                             La carpeta, con todo lo que tiene, se mueve a la papelera de la carpeta de SUA ({{ $root }}\.papelera): deja de verse aquí, pero se puede recuperar.
                                         @else
@@ -137,22 +145,22 @@
 
                             @if ($needsIdentity)
                                 @unless ($twoFactorReady)
-                                    <div class="flex flex-col gap-[20px] rounded-xl border border-red-200 bg-red-50 p-[20px] text-red-800" role="alert" data-testid="sua-needs-2fa">
+                                    <div class="adm-note is-danger" role="alert" data-testid="sua-needs-2fa">
                                         <p class="sua-dialog-text">Para {{ $verb }} carpetas y archivos necesitas la autenticación en dos pasos activa y confirmada.</p>
-                                        <a href="{{ route('profile.show') }}" class="font-semibold underline focus:outline-none focus:ring-0">Activarla en mi perfil</a>
+                                        <p><a href="{{ route('profile.show') }}" class="sua-note-link focus:outline-none focus:ring-0">Activarla en mi perfil</a></p>
                                     </div>
                                 @endunless
-                                <section class="flex flex-col gap-[20px]">
-                                    <h2 class="admin-section-title font-semibold">Confirmación</h2>
-                                    <div>
-                                        <label for="sua-file-password" class="org-label block text-[15px]">Contraseña</label>
-                                        <input id="sua-file-password" type="password" wire:model="deletePassword" autocomplete="current-password" @disabled(! $twoFactorReady) class="{{ $drawerInput }}">
-                                        @error('deletePassword')<p class="mt-[20px] text-red-700">{{ $message }}</p>@enderror
+                                <section @class(['adm-block', 'is-off' => ! $twoFactorReady])>
+                                    <h2 class="adm-title">Confirmación</h2>
+                                    <div class="adm-field">
+                                        <label for="sua-file-password" class="adm-label">Contraseña</label>
+                                        <input id="sua-file-password" type="password" wire:model="deletePassword" autocomplete="current-password" @disabled(! $twoFactorReady) class="adm-input">
+                                        @error('deletePassword')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
                                     </div>
-                                    <div>
-                                        <label for="sua-file-code" class="org-label block text-[15px]">Código del autenticador</label>
-                                        <input id="sua-file-code" type="text" inputmode="numeric" maxlength="6" wire:model="deleteTwoFactorCode" autocomplete="one-time-code" @disabled(! $twoFactorReady) class="{{ $drawerInput }} tracking-[0.2em]">
-                                        @error('deleteTwoFactorCode')<p class="mt-[20px] text-red-700">{{ $message }}</p>@enderror
+                                    <div class="adm-field">
+                                        <label for="sua-file-code" class="adm-label">Código del autenticador</label>
+                                        <input id="sua-file-code" type="text" inputmode="numeric" maxlength="6" wire:model="deleteTwoFactorCode" autocomplete="one-time-code" @disabled(! $twoFactorReady) class="adm-input tracking-[0.2em]">
+                                        @error('deleteTwoFactorCode')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
                                     </div>
                                 </section>
                             @endif
