@@ -102,13 +102,30 @@ class SuaFileManagerTest extends TestCase
     public function test_the_shared_folder_is_browsed_like_windows_explorer(): void
     {
         $page = $this->page($this->admin())
-            ->assertSee(['Subir archivos', 'Carpeta de SUA', 'Recórrela como en el Explorador de Windows', 'Carpeta nueva', 'Arrastra aquí los respaldos para subirlos a '.basename($this->root), 'pide tu contraseña y el código del autenticador', 'AXEL BLADIMIR DZUL PAT', self::MARTIN, 'RESPSUA.TBK'])
+            ->assertSee(['Subir archivos', 'Carpeta de SUA', 'Recórrela como en el Explorador de Windows', 'Carpeta nueva', 'arrastra los respaldos a la tabla o encima de una carpeta', 'piden tu contraseña y el código del autenticador', 'Copiar la ruta', 'AXEL BLADIMIR DZUL PAT', self::MARTIN, 'RESPSUA.TBK'])
             // La papelera y los archivos ocultos no se ven
-            ->assertDontSee('viejo.TBK');
+            ->assertDontSee('viejo.TBK')
+            // Sin los recuadros de datos ni el recuadro para arrastrar
+            ->assertDontSee(['Tope por archivo', 'Arrastra aquí los respaldos']);
         $this->assertSame(['AXEL BLADIMIR DZUL PAT', self::MARTIN], array_column($page->viewData('browse')['folders'], 'name'));
 
+        // La ruta se escribe como en la barra de dirección: completa, empezando con el nombre de la carpeta compartida o solo lo de adentro
+        $base = basename(str_replace('\\', '/', $this->root));
+        $page->call('goTo', $this->root.'\\'.self::MARTIN.'\\ALUNA')->assertSet('folder', self::MARTIN.'/ALUNA')
+            ->call('goTo', $base.'\\AXEL BLADIMIR DZUL PAT')->assertSet('folder', 'AXEL BLADIMIR DZUL PAT')
+            ->call('goTo', mb_strtolower(self::MARTIN).'/aluna/11.-noviembre/')->assertSet('folder', self::MARTIN.'/ALUNA/11.-NOVIEMBRE')
+            ->call('goTo', $base)->assertSet('folder', '')
+            // Una que no existe (o fuera de la carpeta compartida) no cambia de carpeta y avisa
+            ->call('openFolder', self::MARTIN);
+        foreach ([self::MARTIN.'\\NO EXISTE', 'C:\\Windows', '..\\..', '.papelera'] as $wrong) {
+            $page->call('goTo', $wrong)->assertSet('folder', self::MARTIN)->assertSet('errorTitle', 'No se pudo abrir la carpeta');
+        }
+        $page->call('goTo', '');
+        $this->assertSame('', $page->get('folder'));
+
         // Se entra a una carpeta: la ruta para regresar y lo que tiene, primero las carpetas
-        $page->call('openFolder', self::MARTIN)
+        // (Atrás también recuerda las rutas escritas; desde aquí se empieza sin historial)
+        $page->set('trail', [])->call('openFolder', self::MARTIN)
             ->assertSet('folder', self::MARTIN)
             ->assertSeeInOrder(['ALUNA', 'VIVA ZAPATA'])
             ->assertSee(['<span class="sua-dg">1</span> elemento</span>', 'Abrir la carpeta ALUNA'], false)
@@ -189,6 +206,20 @@ class SuaFileManagerTest extends TestCase
         $uploaded = SuaBackupEvent::query()->where('type', SuaBackupEvent::UPLOADED)->orderBy('id')->get();
         $this->assertSame(['AXEL BLADIMIR DZUL PAT/RESPSUA (2).TBK', 'AXEL BLADIMIR DZUL PAT/RESPALDO DICIEMBRE.zip'], $uploaded->pluck('relative_path')->all());
         $this->assertSame([$admin->id], $uploaded->pluck('user_id')->unique()->values()->all());
+
+        // Soltados encima de una carpeta de la tabla: van a esa carpeta (y la siguiente subida, otra vez a la abierta)
+        $page->call('openFolder', self::MARTIN)
+            ->set('uploadTarget', self::MARTIN.'/ALUNA')
+            ->set('uploads', [UploadedFile::fake()->createWithContent('RESPSUA.TBK', 'en aluna')])
+            ->assertSet('uploadTarget', '')
+            ->assertSee('Se subió RESPSUA.TBK a '.$this->root.DIRECTORY_SEPARATOR.self::MARTIN.DIRECTORY_SEPARATOR.'ALUNA.');
+        $this->assertSame('en aluna', File::get($this->root.'/'.self::MARTIN.'/ALUNA/RESPSUA.TBK'));
+        $page->set('uploads', [UploadedFile::fake()->createWithContent('LEEME.txt', 'aqui')]);
+        $this->assertSame('aqui', File::get($this->root.'/'.self::MARTIN.'/LEEME.txt'));
+        // Nunca fuera de la carpeta compartida
+        $page->set('uploadTarget', '../afuera')->set('uploads', [UploadedFile::fake()->createWithContent('x.TBK', 'x')])
+            ->assertSet('errorTitle', 'No se pudo subir un archivo');
+        $this->assertFileDoesNotExist(dirname($this->root).'/afuera/x.TBK');
 
         $this->travel(1)->days();
         app(SuaBackupMonitor::class)->run();

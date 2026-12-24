@@ -85,6 +85,9 @@ class SuaBackups extends Component
     /** Editar: el nombre nuevo de la carpeta o del archivo de la fila */
     public string $newName = '';
 
+    /** Carpeta sobre la que se soltaron los archivos (vacío = la carpeta abierta) */
+    public string $uploadTarget = '';
+
     /** Carpetas por las que se pasó (para Atrás), de la más vieja a la más reciente */
     public array $trail = [];
 
@@ -176,6 +179,44 @@ class SuaBackups extends Component
         }
         $previous = (string) array_pop($this->trail);
         $this->openFolder($previous, $files, false);
+    }
+
+    /**
+     * Ruta escrita en la barra de dirección, como en el Explorador: la completa (\\servidor\SUA\…), empezando con SUA\… o
+     * solo lo de adentro. Si no existe, se queda en la carpeta abierta y se avisa.
+     */
+    public function goTo(string $typed, SuaFileManager $files): void
+    {
+        Gate::authorize('access-system-backups');
+        $path = trim(str_replace('/', '\\', trim($typed)), '\\ ');
+        $root = trim(str_replace('/', '\\', $files->root()), '\\');
+        $base = basename(str_replace('\\', '/', $root));
+        $lower = fn (string $text): string => Str::lower($text);
+        foreach ([$root, $base] as $prefix) {
+            if ($prefix !== '' && ($lower($path) === $lower($prefix) || str_starts_with($lower($path), $lower($prefix).'\\'))) {
+                $path = ltrim(substr($path, strlen($prefix)), '\\');
+                break;
+            }
+        }
+        try {
+            // Cada parte con su nombre real (en Windows «aluna» abre «ALUNA», pero la ruta se muestra como está)
+            $relative = '';
+            foreach (explode('/', $files->clean(str_replace('\\', '/', $path))) as $part) {
+                if ($part === '') {
+                    continue;
+                }
+                $match = collect($files->list($relative)['folders'])->first(fn (array $item): bool => $lower($item['name']) === $lower($part));
+                if ($match === null) {
+                    throw new RuntimeException('No existe.');
+                }
+                $relative = $match['path'];
+            }
+        } catch (RuntimeException) {
+            $this->reportFailure('No se encontró la carpeta '.trim($typed).'. Revisa que esté bien escrita y que sea parte de '.$files->root().'.', 'No se pudo abrir la carpeta');
+
+            return;
+        }
+        $this->openFolder($relative, $files);
     }
 
     /** Subir un nivel: la carpeta que contiene a la abierta */
@@ -360,6 +401,9 @@ class SuaBackups extends Component
         $this->folderNotice = null;
         $uploads = array_values(array_filter(is_array($this->uploads) ? $this->uploads : [$this->uploads]));
         $this->uploads = [];
+        // Soltados sobre una carpeta de la tabla: van a esa carpeta; si no, a la abierta
+        $target = $this->uploadTarget !== '' ? $this->uploadTarget : $this->folder;
+        $this->uploadTarget = '';
         if ($uploads === []) {
             return;
         }
@@ -375,7 +419,7 @@ class SuaBackups extends Component
                 if ((int) $upload->getSize() > $this->uploadLimit()) {
                     throw new RuntimeException('Pesa más de lo que permite el servidor ('.$this->bytesText($this->uploadLimit()).').');
                 }
-                $saved[] = $files->upload($this->folder, (string) $upload->getRealPath(), $name, auth()->user());
+                $saved[] = $files->upload($target, (string) $upload->getRealPath(), $name, auth()->user());
             } catch (RuntimeException $exception) {
                 $failed[] = ($name !== '' ? $name.': ' : '').$exception->getMessage();
             } finally {
@@ -389,7 +433,7 @@ class SuaBackups extends Component
         if ($saved !== []) {
             $renamed = collect($saved)->where('renamed', true)->pluck('name');
             $this->folderNotice = (count($saved) === 1 ? 'Se subió '.$saved[0]['name'] : 'Se subieron '.count($saved).' archivos')
-                .' a '.$files->display($this->folder).'.'
+                .' a '.$files->display($target).'.'
                 .($renamed->isNotEmpty() ? ' Ya había otro con el mismo nombre, así que se guardó como '.$renamed->implode(', ').'.' : '');
         }
         if ($failed !== []) {

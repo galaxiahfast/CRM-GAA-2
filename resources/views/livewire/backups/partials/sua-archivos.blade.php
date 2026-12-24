@@ -1,11 +1,10 @@
-{{-- Carpeta de SUA (al final de Respaldos): la carpeta compartida en una sola tarjeta, como la Estructura de la memoria de
-     Gestión de respaldos (y el Explorador de Windows):
-     1. Arriba, qué es, cómo se usa y los botones Carpeta nueva y Subir archivos.
-     2. Lo que tiene la carpeta abierta.
-     3. Atrás, Subir un nivel y la ruta (cada parte lleva a esa carpeta).
-     4. La tabla: clic en una carpeta para entrar; en un archivo se copia su ruta. En Acción: descargar, editar (cambiar el
-        nombre), mover y eliminar.
-     5. Abajo, la zona para arrastrar los respaldos (también se pueden soltar en cualquier parte de la tarjeta). --}}
+{{-- Carpeta de SUA (al final de Respaldos): la carpeta compartida como en el Explorador de Windows.
+     - Arriba, fuera de la tarjeta, el título y cómo se usa.
+     - En la tarjeta: Atrás, Subir un nivel, la ruta (se puede copiar o escribir otra, como la barra de dirección) y, en la misma
+       línea, Carpeta nueva y Subir archivos, que actúan en la carpeta abierta.
+     - La tabla: clic en una carpeta para entrar; en un archivo se copia su ruta. En Acción: descargar, editar (cambiar el nombre),
+       mover y eliminar.
+     - Para subir basta con soltar los archivos en la tabla (a la carpeta abierta) o encima de una carpeta (a esa carpeta). --}}
 @php
     // El nombre de la carpeta abierta, el mismo que en la ruta (la raíz es «SUA»)
     $openName = end($crumbs)['name'];
@@ -18,37 +17,34 @@
         $fileCount ? $bytes($folderBytes) : null,
     ])->filter()->implode(' · ');
     $uploadFailed = 'No se pudo subir. Vuelve a intentarlo; si sigue fallando, revisa la conexión con el servidor.';
-    $explorerStats = [
-        ['Carpeta abierta', e($openName)],
-        ['Carpetas', $digits((string) $folderCount)],
-        ['Archivos', $digits((string) $fileCount)],
-        ['Peso', $digits($bytes($folderBytes))],
-        ['Tope por archivo', $digits($uploadLimitText)],
-    ];
     $backIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0 6-6m-6 6 6 6" /></svg>';
     $upIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0-6 6m6-6 6 6" /></svg>';
     $uploadIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 7.5 12 3m0 0L7.5 7.5M12 3v13.5" /></svg>';
+    $copyIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25" /></svg>';
 @endphp
 <style>
-    /* La tarjeta del explorador: cada parte separada por una línea gris, como la Estructura de la memoria */
-    [data-sua-backups] .sua-explorer { overflow: hidden; }
-    [data-sua-backups] .sua-explorer > * + * { border-top: 1px solid var(--panel-border); }
-    [data-sua-backups] .sua-ex-head { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 20px; }
-    [data-sua-backups] .sua-ex-head > .min-w-0 { flex: 1 1 320px; }
-    [data-sua-backups] .sua-ex-head p.dash-muted { line-height: calc(.7em + 20px); }
+    /* La tarjeta: la barra (ruta y botones) y la tabla, separadas por una línea gris */
+    [data-sua-backups] .sua-explorer { position: relative; overflow: hidden; }
+    [data-sua-backups] .sua-explorer > :not(.sua-drop-hint) + * { border-top: 1px solid var(--panel-border); }
+    [data-sua-backups] .sua-archivos-head p.dash-muted { line-height: calc(.7em + 20px); }
+    /* Atrás, Subir un nivel, la ruta y los botones en una línea, todos del alto de los botones y campos del panel (47px); si no caben, los botones bajan */
+    [data-sua-backups] .sua-ex-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 20px; }
+    [data-sua-backups] .sua-ex-nav { display: flex; min-width: 0; flex: 1 1 420px; align-items: center; gap: 20px; }
+    [data-sua-backups] .sua-ex-bar .sua-icon { height: 47px; width: 47px; border-radius: 18px; }
+    [data-sua-backups] .sua-ex-bar .sua-icon:disabled { cursor: not-allowed; opacity: .45; background: transparent; }
     [data-sua-backups] .sua-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; margin-left: auto; }
     [data-sua-backups] .sua-tools .dash-primary { display: inline-flex; width: auto; align-items: center; gap: 10px; cursor: pointer; }
     [data-sua-backups] .sua-tools .dash-primary > svg { height: 15px; width: 15px; }
-    /* Lo que tiene la carpeta abierta: celdas con líneas a la derecha y abajo (las de la orilla se recortan); si no caben
-       en un renglón, las de abajo se estiran para no dejar huecos */
-    [data-sua-backups] .sua-ex-stats { display: flex; flex-wrap: wrap; overflow: hidden; }
-    [data-sua-backups] .sua-ex-stat { display: flex; min-width: 0; flex: 1 1 170px; flex-direction: column; gap: 20px; padding: 20px; box-shadow: 1px 0 0 var(--panel-border), 0 1px 0 var(--panel-border); }
-    [data-sua-backups] .sua-ex-stat > p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 15px; }
-    /* Atrás, Subir un nivel y la ruta: la ruta se desliza de lado si es muy larga */
-    [data-sua-backups] .sua-ex-bar { display: flex; align-items: center; gap: 20px; padding: 20px; }
-    [data-sua-backups] .sua-ex-bar .sua-icon:disabled { cursor: not-allowed; opacity: .45; background: transparent; }
-    [data-sua-backups] .sua-address { display: flex; min-width: 0; min-height: 40px; flex: 1 1 auto; align-items: center; gap: 10px; overflow-x: auto; white-space: nowrap; padding: 0 20px; border: 1px solid var(--panel-border); border-radius: 12px; line-height: 15px; scrollbar-width: none; }
-    [data-sua-backups] .sua-address::-webkit-scrollbar { display: none; }
+    /* La ruta: como la barra de dirección del Explorador. Cada parte lleva a esa carpeta; clic en el espacio libre (o en copiar) para escribir o copiar la ruta */
+    [data-sua-backups] .sua-address { display: flex; min-width: 0; height: 47px; flex: 1 1 auto; align-items: center; border: 1px solid var(--panel-border); border-radius: 18px; line-height: 15px; transition: background-color 150ms ease; }
+    [data-sua-backups] .sua-address:focus-within { background: var(--panel-hover); }
+    [data-sua-backups] .sua-crumbline { display: flex; min-width: 0; height: 100%; flex: 1 1 auto; align-items: center; gap: 10px; overflow-x: auto; white-space: nowrap; padding: 0 20px; cursor: text; scrollbar-width: none; }
+    [data-sua-backups] .sua-crumbline::-webkit-scrollbar { display: none; }
+    [data-sua-backups] .sua-path-input { min-width: 0; height: 100%; flex: 1 1 auto; padding: 0 20px; border: 0; background: transparent; color: var(--panel-text); font-size: 15px; outline: none; box-shadow: none; }
+    [data-sua-backups] .sua-path-input:focus { outline: none; box-shadow: none; }
+    [data-sua-backups] .sua-address-copy { display: inline-flex; height: 100%; flex: none; align-items: center; padding: 0 20px; color: var(--dash-muted); transition: color 150ms ease; }
+    [data-sua-backups] .sua-address-copy:is(:hover, :focus-visible) { color: var(--panel-text); }
+    [data-sua-backups] .sua-address-copy > svg { height: 18px; width: 18px; }
     [data-sua-backups] .sua-crumb { flex: none; color: var(--dash-muted); transition: color 150ms ease; }
     [data-sua-backups] button.sua-crumb:is(:hover, :focus-visible) { color: var(--panel-text); text-decoration: underline; text-underline-offset: 4px; }
     [data-sua-backups] .sua-crumb.is-here { color: var(--panel-text); }
@@ -65,37 +61,41 @@
     [data-sua-backups] .sua-browser tbody tr { cursor: pointer; }
     [data-sua-backups] .sua-browser tbody tr:focus { outline: none; }
     [data-sua-backups] .sua-browser tbody td { transition: background-color 150ms ease; }
-    [data-sua-backups] .sua-browser tbody tr:is(:hover, :focus-visible) td,
-    html.module-dark-theme #main-content [data-sua-backups] .sua-browser tbody tr:is(:hover, :focus-visible) td { background: var(--panel-hover) !important; }
+    [data-sua-backups] .sua-browser tbody tr:is(:hover, :focus-visible, .is-target) td,
+    html.module-dark-theme #main-content [data-sua-backups] .sua-browser tbody tr:is(:hover, :focus-visible, .is-target) td { background: var(--panel-hover) !important; }
     /* Icono de carpeta o de archivo en lugar de la foto: del mismo tamaño y con el borde gris */
     [data-sua-backups] .sua-kind { display: inline-flex; height: 40px; width: 40px; flex: none; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid var(--panel-border); color: var(--panel-text); }
     [data-sua-backups] .sua-kind > svg { height: 18px; width: 18px; }
     /* En las carpetas no hay descargar: su lugar queda vacío para que los demás iconos queden en la misma columna que en los archivos */
     [data-sua-backups] .sua-icon.is-blank { visibility: hidden; }
     /* Carpeta vacía: el aviso en lugar de la tabla */
-    [data-sua-backups] .sua-folder-empty { padding: 40px 20px; line-height: calc(.7em + 20px); text-align: center; }
+    [data-sua-backups] .sua-folder-empty { padding: 60px 20px; line-height: calc(.7em + 20px); text-align: center; }
     /* Mientras se abre otra carpeta, la tabla se aclara y no se puede presionar (así se nota que el clic sí se tomó) */
     [data-sua-backups] .sua-ex-list { transition: opacity 150ms ease, background-color 150ms ease; }
     [data-sua-backups] .sua-ex-list.is-busy { opacity: .5; pointer-events: none; }
-    /* Zona para arrastrar: al pasar archivos encima cambia el fondo (el borde se queda gris) */
-    [data-sua-backups] .sua-ex-drop { padding: 20px; }
-    [data-sua-backups] .sua-dropzone { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 40px 20px; border: 1px dashed var(--panel-border); border-radius: 18px; text-align: center; line-height: calc(.7em + 20px); transition: background-color 150ms ease; }
-    [data-sua-backups] .sua-dropzone > svg { height: 24px; width: 24px; color: var(--panel-text); }
-    [data-sua-backups] .sua-drop.is-over :is(.sua-ex-list, .sua-dropzone) { background: var(--panel-hover); }
+    /* Al arrastrar archivos encima: la tabla cambia de fondo (o solo la carpeta de abajo) y un aviso dice a dónde se suben */
+    [data-sua-backups] .sua-drop.is-over:not(.is-on-folder) .sua-ex-list { background: var(--panel-hover); }
+    [data-sua-backups] .sua-drop-hint { position: absolute; left: 50%; bottom: 20px; z-index: 2; max-width: calc(100% - 40px); transform: translateX(-50%); padding: 20px; border: 1px solid var(--panel-border); border-radius: 18px; background: var(--panel-surface); line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; box-shadow: 0 14px 40px rgba(0, 0, 0, .12); }
 </style>
 
 <section aria-label="Carpeta de SUA" class="min-w-0" data-testid="sua-archivos" wire:key="sua-explorer">
+    <div class="dash-head sua-archivos-head">
+        <div class="min-w-0">
+            <h2 class="dash-h2">Carpeta de SUA</h2>
+            <p class="dash-muted">Recórrela como en el Explorador de Windows: clic en una carpeta para entrar. Para subir, arrastra los respaldos a la tabla o encima de una carpeta (hasta {{ $uploadLimitText }} por archivo). Editar, mover y eliminar piden tu contraseña y el código del autenticador.</p>
+        </div>
+    </div>
     <div class="sua-drop min-w-0"
          x-data="{
-             over: 0, uploading: false, progress: 0, sending: '', failed: '',
+             over: 0, overPath: '', overName: '', uploading: false, progress: 0, sending: '', failed: '', openName: @js($openName),
              limit: {{ (int) $uploadLimitBytes }}, limitText: @js($uploadLimitText), blocked: @js($blockedExtensions),
              size(bytes) { return bytes >= 1073741824 ? (bytes / 1073741824).toFixed(1) + ' GB' : (bytes / 1048576).toFixed(1) + ' MB'; },
              folders(event) {
                  return [...(event.dataTransfer.items || [])].some((item) => item.kind === 'file' && item.webkitGetAsEntry && item.webkitGetAsEntry()?.isDirectory);
              },
              {{-- Antes de subir se revisa cada archivo: los que pesan más que el tope del servidor o son programas no se mandan
-                  (y se dice cuál y por qué); los demás se suben juntos a la carpeta abierta --}}
-             send(list) {
+                  (y se dice cuál y por qué); los demás se suben juntos a la carpeta abierta o a la carpeta sobre la que se soltaron --}}
+             send(list, path = '', name = '') {
                  const files = [...(list || [])];
                  if (! files.length || this.uploading) return;
                  const extension = (name) => (name.includes('.') ? name.split('.').pop() : '').toLowerCase();
@@ -108,74 +108,80 @@
                  this.failed = problems.join(' ');
                  if (! ready.length) return;
                  this.uploading = true; this.progress = 0;
-                 this.sending = ready.length === 1 ? ready[0].name : ready.length + ' archivos';
+                 this.sending = (ready.length === 1 ? ready[0].name : ready.length + ' archivos') + ' a ' + (name || this.openName);
+                 $wire.set('uploadTarget', path, false);
                  $wire.uploadMultiple('uploads', ready,
                      () => { this.uploading = false; },
                      () => { this.uploading = false; this.failed = [this.failed, @js($uploadFailed)].filter(Boolean).join(' '); },
                      (event) => { this.progress = event.detail.progress; });
              },
+             {{-- La fila de carpeta que está debajo del cursor (al soltar ahí, se sube a esa carpeta) --}}
+             track(event) {
+                 const row = event.target.closest('[data-drop-folder]');
+                 this.overPath = row ? row.dataset.dropFolder : '';
+                 this.overName = row ? row.dataset.dropName : '';
+             },
              drop(event) {
-                 this.over = 0;
+                 const path = this.overPath, name = this.overName;
+                 this.over = 0; this.overPath = ''; this.overName = '';
                  if (this.folders(event)) {
                      this.failed = 'No se suben carpetas completas: crea la carpeta con Carpeta nueva, entra a ella y arrastra sus archivos.';
                      return;
                  }
-                 this.send(event.dataTransfer.files);
+                 this.send(event.dataTransfer.files, path, name);
              },
          }"
-         :class="{ 'is-over': over > 0 }"
+         :class="{ 'is-over': over > 0, 'is-on-folder': over > 0 && overPath !== '' }"
          @dragenter.prevent="if ([...($event.dataTransfer?.types || [])].includes('Files')) over++"
-         @dragover.prevent
-         @dragleave="over = Math.max(0, over - 1)"
+         @dragover.prevent="track($event)"
+         @dragleave="over = Math.max(0, over - 1); if (over === 0) { overPath = ''; overName = ''; }"
          @drop.prevent="drop($event)">
         <div class="dash-card sua-explorer min-w-0 !p-0" data-testid="sua-explorer">
-            {{-- 1. Qué es y cómo se usa; los botones para agregar --}}
-            <header class="sua-ex-head">
-                <div class="min-w-0">
-                    <h2 class="dash-h2">Carpeta de SUA</h2>
-                    <p class="dash-muted">Recórrela como en el Explorador de Windows: haz clic en una carpeta para entrar. Lo que subas se guarda en la carpeta que tengas abierta. Con los iconos de cada fila editas el nombre, mueves o eliminas; eso pide tu contraseña y el código del autenticador.</p>
+            {{-- Atrás, Subir un nivel, la ruta y, donde se está parado, Carpeta nueva y Subir archivos --}}
+            <div class="sua-ex-bar">
+                <div class="sua-ex-nav">
+                    <button type="button" wire:click="goBack" @disabled($trail === []) class="sua-icon focus:outline-none focus:ring-0" title="Atrás" aria-label="Atrás" data-testid="sua-back">{!! $backIcon !!}</button>
+                    <button type="button" wire:click="goUp" @disabled($folder === '') class="sua-icon focus:outline-none focus:ring-0" title="Subir un nivel" aria-label="Subir un nivel" data-testid="sua-up">{!! $upIcon !!}</button>
+                    <div class="sua-address" wire:key="sua-address-{{ md5($folderPath) }}"
+                         x-data="{ editing: false, value: @js($folderPath),
+                                   edit() { this.editing = true; this.$nextTick(() => { this.$refs.path.focus(); this.$refs.path.select(); }); },
+                                   reset() { this.editing = false; this.value = @js($folderPath); } }">
+                        <nav x-show="! editing" class="sua-crumbline" aria-label="Ruta de la carpeta" data-testid="sua-crumbs" title="Clic aquí para escribir o copiar la ruta"
+                             x-init="$el.scrollLeft = $el.scrollWidth" @click.self="edit()">
+                            @foreach ($crumbs as $crumb)
+                                @if (! $loop->first)<span class="sua-crumb-sep" aria-hidden="true" @click="edit()">›</span>@endif
+                                @if ($loop->last)
+                                    <span class="sua-crumb is-here" aria-current="page" @click="edit()">{{ $crumb['name'] }}</span>
+                                @else
+                                    <button type="button" wire:click="openFolder(@js($crumb['path']))" class="sua-crumb focus:outline-none focus:ring-0">{{ $crumb['name'] }}</button>
+                                @endif
+                            @endforeach
+                            <span wire:loading.delay wire:target="openFolder, goBack, goUp, goTo" class="sua-address-busy" role="status">Abriendo…</span>
+                        </nav>
+                        {{-- La ruta completa como texto: se copia, o se escribe otra y Enter para ir; Esc regresa --}}
+                        <input x-show="editing" x-cloak x-ref="path" x-model="value" type="text" spellcheck="false" autocomplete="off" class="sua-path-input"
+                               aria-label="Escribe la ruta de una carpeta y presiona Enter" data-testid="sua-path-input"
+                               @keydown.enter.prevent="editing = false; $wire.goTo(value)" @keydown.escape.prevent="reset()" @blur="reset()">
+                        <button type="button" class="sua-address-copy focus:outline-none focus:ring-0" title="Copiar la ruta" aria-label="Copiar la ruta {{ $folderPath }}"
+                                @mousedown.prevent @click="suaTip.copy($event, @js($folderPath))">{!! $copyIcon !!}</button>
+                    </div>
                 </div>
                 <div class="sua-tools">
-                    <button type="button" wire:click="openNewFolder" class="dash-chip focus:outline-none focus:ring-0" data-testid="sua-new-folder">Carpeta nueva</button>
-                    <label for="sua-upload" class="dash-primary focus-within:outline-none" data-testid="sua-upload-button">{!! $uploadIcon !!}<span>Subir archivos</span></label>
+                    <button type="button" wire:click="openNewFolder" class="dash-chip focus:outline-none focus:ring-0" title="Crear una carpeta en {{ $openName }}" data-testid="sua-new-folder">Carpeta nueva</button>
+                    <label for="sua-upload" class="dash-primary focus-within:outline-none" title="Subir archivos a {{ $openName }}" data-testid="sua-upload-button">{!! $uploadIcon !!}<span>Subir archivos</span></label>
                     <input id="sua-upload" type="file" multiple class="sr-only" @change="send($event.target.files); $event.target.value = ''">
                 </div>
-            </header>
-
-            {{-- 2. Lo que tiene la carpeta abierta (sin contar lo de sus carpetas) --}}
-            <div class="sua-ex-stats" data-testid="sua-folder-summary">
-                @foreach ($explorerStats as [$label, $value])
-                    <div class="sua-ex-stat"><p class="sua-muted">{{ $label }}</p><p @if ($loop->first) title="{{ $folderPath }}" @endif>{!! $value !!}</p></div>
-                @endforeach
-            </div>
-
-            {{-- 3. Atrás, Subir un nivel y la ruta, como la barra de dirección del Explorador --}}
-            <div class="sua-ex-bar">
-                <button type="button" wire:click="goBack" @disabled($trail === []) class="sua-icon focus:outline-none focus:ring-0" title="Atrás" aria-label="Atrás" data-testid="sua-back">{!! $backIcon !!}</button>
-                <button type="button" wire:click="goUp" @disabled($folder === '') class="sua-icon focus:outline-none focus:ring-0" title="Subir un nivel" aria-label="Subir un nivel" data-testid="sua-up">{!! $upIcon !!}</button>
-                <nav class="sua-address" aria-label="Ruta de la carpeta" title="{{ $folderPath }}" data-testid="sua-crumbs"
-                     x-init="$el.scrollLeft = $el.scrollWidth">
-                    @foreach ($crumbs as $crumb)
-                        @if (! $loop->first)<span class="sua-crumb-sep" aria-hidden="true">›</span>@endif
-                        @if ($loop->last)
-                            <span class="sua-crumb is-here" aria-current="page">{{ $crumb['name'] }}</span>
-                        @else
-                            <button type="button" wire:click="openFolder(@js($crumb['path']))" class="sua-crumb focus:outline-none focus:ring-0">{{ $crumb['name'] }}</button>
-                        @endif
-                    @endforeach
-                    <span wire:loading.delay wire:target="openFolder, goBack, goUp" class="sua-address-busy" role="status">Abriendo…</span>
-                </nav>
             </div>
 
             {{-- Avisos: lo que se subió, lo que se está subiendo y lo que no se pudo --}}
             @if ($folderNotice)
                 <p class="sua-ex-note" role="status" data-testid="sua-folder-notice">{{ $folderNotice }}</p>
             @endif
-            <p x-show="uploading" x-cloak class="sua-ex-note sua-muted" role="status" x-text="progress < 100 ? 'Subiendo ' + sending + '… ' + progress + ' %' : 'Guardando ' + sending + ' en la carpeta de SUA…'"></p>
+            <p x-show="uploading" x-cloak class="sua-ex-note sua-muted" role="status" x-text="progress < 100 ? 'Subiendo ' + sending + '… ' + progress + ' %' : 'Guardando ' + sending + '…'"></p>
             <p x-show="failed" x-cloak x-text="failed" class="sua-ex-note text-red-700" role="alert"></p>
 
-            {{-- 4. Lo que hay en la carpeta abierta --}}
-            <div class="sua-ex-list" wire:loading.delay.class="is-busy" wire:target="openFolder, goBack, goUp">
+            {{-- Lo que hay en la carpeta abierta --}}
+            <div class="sua-ex-list" wire:loading.delay.class="is-busy" wire:target="openFolder, goBack, goUp, goTo">
             @if ($folderCount + $fileCount === 0)
                 <p class="sua-folder-empty sua-muted" role="status" data-testid="sua-folder-empty">Esta carpeta está vacía. Arrastra aquí los respaldos o usa Subir archivos.</p>
             @else
@@ -189,6 +195,7 @@
                             {{-- Carpetas: al dar clic se entra; abajo del nombre, cuántas cosas tiene --}}
                             @foreach ($browse['folders'] as $item)
                                 <tr wire:key="sua-browse-dir-{{ md5($item['path']) }}" tabindex="0" role="button" aria-label="Abrir la carpeta {{ $item['name'] }}"
+                                    data-drop-folder="{{ $item['path'] }}" data-drop-name="{{ $item['name'] }}" :class="{ 'is-target': overPath === @js($item['path']) }"
                                     wire:click="openFolder(@js($item['path']))" @keydown.enter.prevent="$wire.openFolder(@js($item['path']))" title="Abrir la carpeta">
                                     <td>
                                         <span class="sua-person">
@@ -249,14 +256,9 @@
             @endif
             </div>
 
-            {{-- 5. Dónde soltar los respaldos (o dar clic para elegirlos) --}}
-            <div class="sua-ex-drop">
-                <label for="sua-upload" class="sua-dropzone sua-muted cursor-pointer" data-testid="sua-dropzone">
-                    {!! $uploadIcon !!}
-                    <span x-text="over > 0 ? @js('Suelta los archivos para subirlos a '.$openName) : @js('Arrastra aquí los respaldos para subirlos a '.$openName)">Arrastra aquí los respaldos para subirlos a {{ $openName }}</span>
-                    <span>O da clic para elegirlos · Hasta {{ $uploadLimitText }} por archivo</span>
-                </label>
-            </div>
+
+            {{-- Mientras se arrastran archivos: a dónde se van a subir --}}
+            <p x-show="over > 0" x-cloak class="sua-drop-hint" role="status" x-text="'Suelta para subir a ' + (overName || openName)"></p>
         </div>
     </div>
 </section>
