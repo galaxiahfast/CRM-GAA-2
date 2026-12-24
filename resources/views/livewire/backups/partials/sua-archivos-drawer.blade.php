@@ -77,7 +77,7 @@
 
                 <div class="adm-sheet relative min-h-0 flex-1 bg-white">
                     <div class="administration-form-scrollbar h-full overflow-y-auto">
-                        {{-- Como los paneles de Organigrama: bloques con su título, 20px entre todo y una línea entre bloque y bloque --}}
+                        {{-- Como los paneles de Organigrama: bloques con su título, 20px entre todo, sin líneas entre bloque y bloque --}}
                         <div class="adm-stack p-[20px] text-[15px]">
                             @if ($creating)
                                 <section class="adm-block">

@@ -239,6 +239,8 @@
         /* La × con su recuadro, como en Organigrama */
         [data-administration-modal="sua-file"] .sua-drawer header button[aria-label="Cerrar"]:not(#_):not(#_) { border: 1px solid #d4d4d8 !important; border-radius: 12px !important; color: #000 !important; }
         html.module-dark-theme [data-administration-modal="sua-file"] .sua-drawer header button[aria-label="Cerrar"]:not(#_):not(#_) { border-color: #3f3f46 !important; color: #fff !important; }
+        /* Paneles laterales sencillos: sin líneas horizontales entre bloque y bloque (solo los 20px de siempre) */
+        [data-administration-modal="sua-file"] .adm-sheet section:not(#_):not(#_):not(#_) { padding-bottom: 0 !important; border-bottom: 0 !important; }
         /* Ningún texto subrayado en Respaldos de SUA ni en sus paneles (tampoco al pasar el puntero) */
         :is([data-sua-backups], [data-administration-modal="sua-file"]) :is(a, button, span, p):not(#_) { text-decoration: none !important; }
         /* Enlace dentro de un aviso: en negritas y del color del aviso; al pasar el puntero solo se aclara */
@@ -363,7 +365,7 @@
                     <div class="adm-sheet relative min-h-0 flex-1 bg-white">
                         <div class="administration-form-scrollbar h-full overflow-y-auto">
                             {{-- Como los paneles de Organigrama: bloques con su título, 20px entre todo (los renglones se recortan a la
-                                 altura de las letras) y una línea entre bloque y bloque --}}
+                                 altura de las letras), sin líneas entre bloque y bloque --}}
                             <div class="adm-stack p-[20px] text-[15px]">
                                 <section class="adm-block">
                                     <h2 class="adm-title">{{ $replacing ? 'Reemplazar el archivo' : 'Mandar a la papelera' }}</h2>
