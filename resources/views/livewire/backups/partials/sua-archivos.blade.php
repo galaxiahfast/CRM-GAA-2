@@ -78,8 +78,10 @@
     [data-sua-backups] .sua-kind > svg { height: 18px; width: 18px; }
     /* En las carpetas no hay descargar: su lugar queda vacío para que los demás iconos queden en la misma columna que en los archivos */
     [data-sua-backups] .sua-icon.is-blank { visibility: hidden; }
-    /* Barra del buscador, el año y el mes (la misma de Usuarios), abajo de la ruta: sin los 20px de arriba, que ya da la ruta */
-    [data-sua-backups] .sua-ex-filters { padding-top: 0; }
+    /* Barra del buscador, el año y el mes (la misma de Usuarios), abajo de la ruta: con sus 20px por lado. Dentro de su bloque, una
+       sola línea gris entre la barra, la tabla y el Total, como entre la ruta y lo demás */
+    [data-sua-backups] .sua-ex-filters { border-bottom: 0; }
+    [data-sua-backups] .sua-explorer > [data-testid="sua-ex-filter"] > * + * { border-top: 1px solid var(--panel-border); }
     /* Encabezado y pie con 20px arriba y abajo, como en las otras tablas */
     [data-sua-backups] .sua-browser th { padding-top: 20px; padding-bottom: 20px; }
     [data-sua-backups] .sua-browser tbody tr.sua-files-none { cursor: default; }

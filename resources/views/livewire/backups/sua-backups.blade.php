@@ -124,17 +124,17 @@
            pantallas angostas), con 20px alrededor y una línea que la separa de la tabla */
         [data-sua-backups] .sua-users-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 20px; border-bottom: 1px solid var(--panel-border); }
         /* Los dos buscadores (Usuarios y respaldos del usuario) a la izquierda y del mismo ancho: lo de la derecha mide
-           lo mismo en las dos barras (el área, o el año y el mes: 140 + 15 + 200 = 355px) y se queda a la derecha */
+           lo mismo en las dos barras (el área, o el año y el mes: 140 + 20 + 200 = 360px) y se queda a la derecha */
         [data-sua-backups] .sua-users-bar > .sua-users-areas,
-        [data-sua-backups] .sua-users-bar > .sua-pickers { flex: 0 1 355px; min-width: 0; margin-left: auto; }
+        [data-sua-backups] .sua-users-bar > .sua-pickers { flex: 0 1 360px; min-width: 0; margin-left: auto; }
         [data-sua-backups] .sua-users-bar > .sua-pickers { flex-wrap: nowrap; }
         [data-sua-backups] .sua-users-bar > .sua-pickers .sua-picker-year { flex: 0 1 140px; }
         [data-sua-backups] .sua-users-bar > .sua-pickers .sua-picker-month { flex: 1 1 200px; }
         /* Si en una barra no hay desplegable, el buscador conserva el mismo ancho que en las otras */
-        [data-sua-backups] .sua-users-bar > .sua-users-search:only-child { flex: 0 1 calc(100% - 375px); }
-        /* Si no caben en un renglón (300 + 20 + 355 = 675px), lo de la derecha baja y ocupa todo el ancho */
+        [data-sua-backups] .sua-users-bar > .sua-users-search:only-child { flex: 0 1 calc(100% - 380px); }
+        /* Si no caben en un renglón (300 + 20 + 360 = 680px), lo de la derecha baja y ocupa todo el ancho */
         [data-sua-backups] .sua-users-bar { container-type: inline-size; }
-        @container (max-width: 674.98px) {
+        @container (max-width: 679.98px) {
             [data-sua-backups] .sua-users-bar > .sua-users-areas,
             [data-sua-backups] .sua-users-bar > .sua-pickers { flex-basis: 100%; margin-left: 0; }
             [data-sua-backups] .sua-users-bar > .sua-users-search:only-child { flex-basis: 100%; }
@@ -294,7 +294,7 @@
         [data-sua-backups] .dash-primary:disabled { cursor: not-allowed; }
         /* Menús de mes (respaldos) y de usuario (historial): mismo ancho, sin salirse en pantallas angostas */
         [data-sua-backups] .sua-picker { width: 300px; max-width: 100%; }
-        [data-sua-backups] .sua-pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; }
+        [data-sua-backups] .sua-pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
         [data-sua-backups] .sua-picker-year { width: 140px; max-width: 100%; }
         [data-sua-backups] .sua-picker-month { width: 200px; max-width: 100%; }
     </style>
