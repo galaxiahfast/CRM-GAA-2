@@ -207,8 +207,9 @@
         [data-sua-backups] .sua-barred tfoot td { padding-top: 20px; padding-bottom: 20px; }
         /* Pie de Usuarios: una línea lo separa de las filas */
         [data-sua-backups] .sua-users tfoot td { border-top: 1px solid var(--panel-border); }
-        [data-sua-backups] .sua-files tfoot td { border-top: 1px solid var(--panel-border); font-weight: 600; }
-        [data-sua-backups] .sua-files tfoot td:first-child { font-weight: 400; }
+        [data-sua-backups] :is(.sua-files, .sua-history) tfoot td { border-top: 1px solid var(--panel-border); font-weight: 600; }
+        [data-sua-backups] :is(.sua-files, .sua-history) tfoot td:first-child { font-weight: 400; }
+        [data-sua-backups] .sua-history tfoot td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         /* La fila bajo el puntero cambia un poco de fondo, como la fila elegida de Usuarios */
         [data-sua-backups] .sua-files tbody td { transition: background-color 150ms ease; }
         [data-sua-backups] .sua-files tbody tr:hover td,
@@ -281,6 +282,8 @@
         [data-sua-backups] .dash-head.sua-head-wrap > .dash-meta { margin-top: 0; margin-left: auto; }
         /* «Qué pasó» nunca se encima con el Detalle: si no cabe, baja de renglón */
         [data-sua-backups] .sua-history .sua-state { display: block; white-space: normal; line-height: calc(.7em + 20px); }
+        /* En el Historial «Qué pasó» va sin colores, del color del texto como lo demás de la tabla */
+        [data-sua-backups] .sua-history .sua-state:not(#_) { color: inherit; }
         /* Periodo del historial: si la nota de un atajo no cabe en un renglón, 20px entre renglones (como los demás textos) */
         [data-panel][data-sua-backups] .attn-range :is(.attn-range-title, .attn-range-note) { line-height: calc(.7em + 20px); }
         @@supports (text-box: trim-both cap alphabetic) {
