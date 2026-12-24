@@ -166,6 +166,9 @@
         /* Encabezado y pie con 40px arriba y abajo */
         [data-sua-backups] .sua-table th,
         [data-sua-backups] .sua-table tfoot td { padding-top: 40px; padding-bottom: 40px; }
+        /* En Usuarios, 20px (la barra de búsqueda ya le da aire arriba) */
+        [data-sua-backups] .sua-users th,
+        [data-sua-backups] .sua-users tfoot td { padding-top: 20px; padding-bottom: 20px; }
         [data-sua-backups] .sua-files tfoot td { border-top: 1px solid var(--panel-border); font-weight: 600; }
         [data-sua-backups] .sua-files tfoot td:first-child { font-weight: 400; }
         /* La fila bajo el puntero cambia un poco de fondo, como la fila elegida de Usuarios */
