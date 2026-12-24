@@ -153,6 +153,13 @@
            corre solo junto a las filas: empieza debajo del encabezado y termina arriba del Total */
         [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll).attendance-scrollbar { scrollbar-width: auto; scrollbar-color: auto; }
         [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll)::-webkit-scrollbar { width: 3px; height: 3px; }
+        /* La barra solo se ve con el puntero dentro de la tabla (o al recorrerla con el teclado); en pantallas táctiles,
+           que no tienen puntero, siempre */
+        [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll).attendance-scrollbar::-webkit-scrollbar-thumb { background: transparent; }
+        [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll).attendance-scrollbar:is(:hover, :focus-within)::-webkit-scrollbar-thumb { background: var(--panel-text); }
+        @media (hover: none) {
+            [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll).attendance-scrollbar::-webkit-scrollbar-thumb { background: var(--panel-text); }
+        }
         /* (sin pie, termina antes de la esquina redondeada de la tarjeta) */
         [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll)::-webkit-scrollbar-track { margin-top: var(--sua-head, 0px); margin-bottom: max(var(--sua-foot, 0px), 20px); }
         [data-sua-backups] [data-sua-fit].is-scrolling { overflow-y: auto; scroll-snap-type: y mandatory; scroll-padding-top: var(--sua-head, 0px); scroll-padding-bottom: var(--sua-foot, 0px); }
@@ -924,6 +931,24 @@
             fit();
         };
         document.querySelectorAll('[data-sua-backups] [data-sua-fit]').forEach(box => window.suaFit(box));
+
+        // La barra de las tablas solo se ve con el puntero dentro (ver los estilos). Chrome no la vuelve a pintar cuando el
+        // puntero entra o sale: aquí se le obliga, sin mover lo que ya se había desplazado
+        if (! window.suaBarHover) {
+            window.suaBarHover = true;
+            const repaint = event => {
+                const box = event.target;
+                if (! (box instanceof Element) || ! box.matches('[data-sua-backups] :is([data-sua-fit], .sua-ex-scroll)')) return;
+                const top = box.scrollTop, left = box.scrollLeft;
+                box.style.overflow = 'hidden';
+                void box.offsetWidth;
+                box.style.overflow = '';
+                box.scrollTop = top;
+                box.scrollLeft = left;
+            };
+            document.addEventListener('pointerenter', repaint, true);
+            document.addEventListener('pointerleave', repaint, true);
+        }
 
         window.suaTip ??= (() => {
             let box, path, note, state, row = null, timer, copied = false;
