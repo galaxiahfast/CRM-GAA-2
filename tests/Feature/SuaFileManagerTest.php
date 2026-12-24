@@ -139,7 +139,10 @@ class SuaFileManagerTest extends TestCase
             ->call('goBack')->assertSet('folder', self::MARTIN)
             ->call('goBack')->assertSet('folder', '')->assertSet('trail', [])
             ->call('goBack')->assertSet('folder', '')
-            ->call('goUp')->assertSet('folder', '');
+            ->call('goUp')->assertSet('folder', '')
+            // La casa lleva a SUA, con las carpetas de todos, desde donde sea
+            ->call('openFolder', self::MARTIN.'/ALUNA/11.-NOVIEMBRE')->call('goHome')->assertSet('folder', '')
+            ->assertSee(['AXEL BLADIMIR DZUL PAT', self::MARTIN]);
 
         // Nunca fuera de la carpeta compartida ni dentro de la papelera
         foreach (['../', self::MARTIN.'/../..', '.papelera', 'C:\\Windows'] as $outside) {
@@ -178,6 +181,17 @@ class SuaFileManagerTest extends TestCase
         $this->assertDirectoryExists($this->root.'/'.self::MARTIN.'/MEXICO PACIFIC');
         $event = SuaBackupEvent::query()->where('type', SuaBackupEvent::FOLDER_ADDED)->sole();
         $this->assertSame([self::MARTIN, self::MARTIN.'/MEXICO PACIFIC', $admin->id], [$event->machine, $event->relative_path, $event->user_id]);
+
+        // Icono de agregar de una fila: la carpeta se crea dentro de esa carpeta, sin entrar a ella
+        $page->assertSee(['Agregar en la carpeta ALUNA', 'data-testid="sua-add"'], false)
+            ->call('openNewFolder', self::MARTIN.'/ALUNA')
+            ->assertSet('newFolderParent', self::MARTIN.'/ALUNA')
+            ->assertSee('Dentro de '.$this->root.DIRECTORY_SEPARATOR.self::MARTIN.DIRECTORY_SEPARATOR.'ALUNA')
+            ->set('newFolderName', '12.-DICIEMBRE')->call('createFolder')
+            ->assertHasNoErrors()->assertSet('folder', self::MARTIN)->assertSet('newFolderParent', '');
+        $this->assertDirectoryExists($this->root.'/'.self::MARTIN.'/ALUNA/12.-DICIEMBRE');
+        // Una carpeta que no existe (o fuera) no abre el panel
+        $page->call('openNewFolder', '../afuera')->assertSet('fileAction', null)->assertSet('errorTitle', 'No se pudo crear la carpeta');
     }
 
     public function test_backups_are_uploaded_to_the_open_folder_and_never_over_another_file(): void

@@ -82,6 +82,9 @@ class SuaBackups extends Component
 
     public string $newFolderName = '';
 
+    /** Carpeta nueva: dentro de cuál se crea (vacío = la carpeta abierta; el icono de agregar de una fila pone esa carpeta) */
+    public string $newFolderParent = '';
+
     /** Editar: el nombre nuevo de la carpeta o del archivo de la fila */
     public string $newName = '';
 
@@ -228,12 +231,34 @@ class SuaBackups extends Component
         $this->openFolder($files->parent($this->folder), $files);
     }
 
-    public function openNewFolder(): void
+    /** Carpeta nueva: en la carpeta abierta o, desde el icono de agregar de una fila, dentro de esa carpeta */
+    public function openNewFolder(?string $parent = null, ?SuaFileManager $files = null): void
     {
         Gate::authorize('access-system-backups');
         $this->folderNotice = null;
         $this->closeFileAction();
+        if ($parent !== null && $parent !== '') {
+            $files ??= app(SuaFileManager::class);
+            try {
+                $parent = $files->clean($parent);
+                $files->list($parent);
+            } catch (RuntimeException $exception) {
+                $this->fresh = true;
+                $this->reportFailure($exception->getMessage(), 'No se pudo crear la carpeta');
+
+                return;
+            }
+            $this->newFolderParent = $parent;
+        }
         $this->fileAction = 'carpeta';
+    }
+
+    /** Ir a SUA: la raíz con las carpetas de todos */
+    public function goHome(SuaFileManager $files): void
+    {
+        if ($this->folder !== '') {
+            $this->openFolder('', $files);
+        }
     }
 
     public function createFolder(SuaFileManager $files): void
@@ -251,7 +276,8 @@ class SuaBackups extends Component
             return;
         }
         try {
-            $created = $files->createFolder($this->folder, $this->newFolderName, auth()->user());
+            $parent = $this->newFolderParent !== '' ? $this->newFolderParent : $this->folder;
+            $created = $files->createFolder($parent, $this->newFolderName, auth()->user());
         } catch (RuntimeException $exception) {
             $this->addError('newFolderName', $exception->getMessage());
 
@@ -259,7 +285,7 @@ class SuaBackups extends Component
         }
         $this->closeFileAction();
         $this->fresh = true;
-        $this->folderNotice = 'Se creó la carpeta '.basename($created).' en '.$files->display($this->folder).'.';
+        $this->folderNotice = 'Se creó la carpeta '.basename($created).' en '.$files->display($parent).'.';
     }
 
     /** Iconos de editar, mover y eliminar de una fila: el panel lateral con las pestañas Editar | Mover | Eliminar */
@@ -302,6 +328,7 @@ class SuaBackups extends Component
         $this->fileAction = null;
         $this->fileTarget = '';
         $this->newFolderName = '';
+        $this->newFolderParent = '';
         $this->newName = '';
         $this->moveTo = '';
         $this->resetConfirmation();
@@ -854,6 +881,7 @@ class SuaBackups extends Component
             'moveOptions' => $destinations,
             'blockedExtensions' => SuaFileManager::BLOCKED_EXTENSIONS,
             'folderPath' => $files->display($listing['path']),
+            'newFolderPath' => $files->display($this->newFolderParent !== '' ? $this->newFolderParent : $listing['path']),
         ];
     }
 

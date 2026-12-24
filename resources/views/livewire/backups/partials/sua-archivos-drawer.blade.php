@@ -9,7 +9,7 @@
     $item = $fileItem;
     $fileTitle = $creating ? 'Carpeta nueva' : ($item['name'] ?? '');
     $fileSubtitle = $creating
-        ? 'Dentro de '.$folderPath
+        ? 'Dentro de '.$newFolderPath
         : (($item['is_dir'] ?? false)
             ? 'Carpeta · '.($item['items'] === null ? 'sin acceso' : ($item['items'] === 0 ? 'vacía' : $plural($item['items'], 'elemento', 'elementos'))).' · en '.$folderPath
             : 'Archivo · '.$bytes((int) ($item['bytes'] ?? 0)).' · en '.$folderPath);
@@ -74,7 +74,7 @@
                             @if ($creating)
                                 <section class="flex flex-col gap-[20px]">
                                     <h2 class="admin-section-title font-semibold">Crear una carpeta</h2>
-                                    <p class="sua-dialog-text text-zinc-500">Se crea dentro de {{ $folderPath }}. Para una persona nueva, créala en la raíz con su nombre completo, como las demás.</p>
+                                    <p class="sua-dialog-text text-zinc-500">Se crea dentro de {{ $newFolderPath }}. Para una persona nueva, créala en la raíz con su nombre completo, como las demás.</p>
                                     <div>
                                         <label for="sua-folder-name" class="org-label block text-[15px]">Nombre</label>
                                         <input id="sua-folder-name" type="text" wire:model="newFolderName" wire:keydown.enter="createFolder" maxlength="150" autocomplete="off" x-init="$nextTick(() => $el.focus())" class="{{ $drawerInput }}">
