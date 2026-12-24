@@ -140,6 +140,8 @@
             [data-sua-backups] .sua-users-bar > .sua-users-search:only-child { flex-basis: 100%; }
         }
         [data-sua-backups] .sua-users-areas .sua-picker { width: 100%; }
+        /* El menú con buscador (usuario del historial) mide lo mismo que los demás menús y que el buscador: 47px */
+        [data-sua-backups] .sua-users-bar .panel-field:not(#_) { box-sizing: border-box; height: 47px; padding-top: 0; padding-bottom: 0; }
         [data-sua-backups] .sua-users tfoot td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         [data-sua-backups] .sua-users-search { flex: 1 1 300px; min-width: 0; }
         /* Tablas con barra de búsqueda (respaldos del usuario y sueltos): encabezado y pie con 20px arriba y abajo (van más abajo, junto a los de Usuarios, para
@@ -949,19 +951,43 @@
                             <p class="dash-muted">Se revisa cada minuto. Ningún archivo se borra ni se renombra.</p>
                         @endif
                     </div>
-                    <div class="dash-meta">
-                        <x-panel-select id="sua-history-person" label="Usuario del historial" property="historyMachine" marked floating searchable
-                            :options="$historyPeople" class="sua-picker" />
-                    </div>
                 </div>
-                @if ($history->isEmpty())
-                    <p class="dash-card sua-muted" role="status">No hubo movimientos en este periodo{{ $historyMachine !== '' ? ' para '.$historyMachine : '' }}. Elige otras fechas y presiona Consultar historial.</p>
-                @else
-                    @php $showUser = $historyMachine === ''; @endphp
-                    <div class="flex flex-col gap-[20px]">
-                        <div class="dash-card sua-table-card min-w-0 !p-0">
-                            <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit x-data x-init="$nextTick(() => window.suaFit?.($el))">
-                                <table class="sua-table sua-history {{ $showUser ? 'is-all' : '' }}">
+                {{-- Como las tablas de Respaldos: dentro de la tarjeta, arriba el buscador a la izquierda y el usuario a la derecha;
+                     encabezado y pie con 20px, 4 filas a la vez y en el pie los totales de lo que se ve (con una búsqueda, de lo que coincide) --}}
+                @php $showUser = $historyMachine === ''; @endphp
+                <div class="flex flex-col gap-[20px]">
+                    <div class="dash-card sua-table-card min-w-0 !p-0" wire:key="sua-history-card-{{ md5($historyMachine.'|'.$from.'|'.$to) }}" data-testid="sua-history-card" x-data="{
+                        q: '',
+                        norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
+                        match(text) { const words = this.norm(this.q).split(/\s+/).filter(Boolean); return words.every(word => this.norm(text).includes(word)); },
+                        found() { this.q; return [...this.$root.querySelectorAll('tbody tr[data-search]')].filter(row => this.match(row.dataset.search)); },
+                        get totals() {
+                            const rows = this.found();
+                            const count = tone => rows.filter(row => row.dataset.tone === tone).length;
+                            return { events: rows.length, people: new Set(rows.map(row => row.dataset.person)).size, good: count('is-full'), partial: count('is-partial'), bad: count('is-none') };
+                        },
+                        dg(text) { return '<span class=&quot;sua-num&quot;>' + String(text).replace(/\d/g, '<span class=&quot;sua-dg&quot;>$&</span>') + '</span>'; },
+                        plural(count, one, many) { return count + ' ' + (count === 1 ? one : many); },
+                        tones(t) { return [t.good ? this.plural(t.good, 'bien', 'bien') : null, t.partial ? this.plural(t.partial, 'sustituido', 'sustituidos') : null, t.bad ? this.plural(t.bad, 'por revisar', 'por revisar') : null].filter(Boolean).join(' · ') || '—'; },
+                    }">
+                        <div class="sua-users-bar" data-testid="sua-history-bar">
+                            @if ($history->isNotEmpty())
+                                <label class="sua-users-search relative block">
+                                    <span class="sr-only">Buscar en el historial</span>
+                                    <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" /></svg>
+                                    <input type="search" x-model="q" autocomplete="off" placeholder="Buscar archivo, usuario o movimiento..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                                </label>
+                            @endif
+                            <div class="sua-users-areas">
+                                <x-panel-select id="sua-history-person" label="Usuario del historial" property="historyMachine" marked floating searchable
+                                    :options="$historyPeople" class="sua-picker" />
+                            </div>
+                        </div>
+                        @if ($history->isEmpty())
+                            <p class="sua-card-empty sua-muted" role="status">No hubo movimientos en este periodo{{ $historyMachine !== '' ? ' para '.$historyMachine : '' }}. Elige otras fechas y presiona Consultar historial.</p>
+                        @else
+                            <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit="4" x-data x-init="$nextTick(() => window.suaFit?.($el, 4))">
+                                <table class="sua-table sua-history sua-barred {{ $showUser ? 'is-all' : '' }}">
                                     <colgroup><col style="width: 175px;">@if ($showUser)<col style="width: 25%;">@endif<col style="width: 20%;"><col></colgroup>
                                     <thead>
                                         <tr><th scope="col">Fecha y hora</th>@if ($showUser)<th scope="col">Usuario</th>@endif<th scope="col">Qué pasó</th><th scope="col">Detalle</th></tr>
@@ -983,7 +1009,7 @@
                                                 $fullPath = $event->relative_path ? $root.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $event->relative_path) : $root;
                                                 $tip = ['path' => $fullPath, 'note' => collect([$event->label(), $event->previous_path ? 'Antes: '.$event->previous_path : null, $event->message])->filter()->implode(' · ')];
                                             @endphp
-                                            <tr wire:key="sua-event-{{ $event->id }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
+                                            <tr wire:key="sua-event-{{ $event->id }}" data-search="{{ $event->occurred_at->timezone($timezone)->format('d/m/Y H:i') }} {{ $event->machine !== '' ? basename($event->machine) : 'Raíz' }} {{ $event->label() }} {{ $where }} {{ $before }} {{ $event->message }} {{ $detail }}" data-person="{{ $event->machine }}" data-tone="{{ $eventTone($event->type) }}" x-show="match($el.dataset.search)" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                                 <td>{{ $digits($event->occurred_at->timezone($timezone)->format('d/m/Y H:i')) }}</td>
                                                 @if ($showUser)
                                                     <td>
@@ -1013,15 +1039,38 @@
                                                 </td>
                                             </tr>
                                         @endforeach
+                                        <tr class="sua-files-none" x-show="totals.events === 0" x-cloak data-testid="sua-history-none">
+                                            <td colspan="{{ $showUser ? 4 : 3 }}" class="sua-muted">Ningún movimiento del periodo coincide con la búsqueda.</td>
+                                        </tr>
                                     </tbody>
+                                    {{-- Pie: cuántos movimientos, de cuántos usuarios y cómo salieron --}}
+                                    @php
+                                        $toneCount = fn (string $tone): int => $history->filter(fn ($event) => $eventTone($event->type) === $tone)->count();
+                                        $toneText = collect([
+                                            $toneCount('is-full') ? $toneCount('is-full').' bien' : null,
+                                            $toneCount('is-partial') ? $plural($toneCount('is-partial'), 'sustituido', 'sustituidos') : null,
+                                            $toneCount('is-none') ? $toneCount('is-none').' por revisar' : null,
+                                        ])->filter()->implode(' · ') ?: '—';
+                                        $peopleCount = $history->pluck('machine')->unique()->count();
+                                    @endphp
+                                    <tfoot>
+                                        <tr>
+                                            <td>Total</td>
+                                            @if ($showUser)
+                                                <td x-html="dg(plural(totals.people, 'usuario', 'usuarios'))">{{ $digits($plural($peopleCount, 'usuario', 'usuarios')) }}</td>
+                                            @endif
+                                            <td x-html="dg(plural(totals.events, 'movimiento', 'movimientos'))">{{ $digits($plural($history->count(), 'movimiento', 'movimientos')) }}</td>
+                                            <td x-html="dg(tones(totals))">{{ $digits($toneText) }}</td>
+                                        </tr>
+                                    </tfoot>
                                 </table>
                             </div>
-                        </div>
+                        @endif
+                    </div>
                         @if ($historyTotal > $history->count())
                             <p class="dash-muted" role="status">Se muestran los {{ $digits((string) $history->count()) }} movimientos más recientes de {{ $digits((string) $historyTotal) }}. Elige un periodo más corto para ver los demás.</p>
                         @endif
                     </div>
-                @endif
             </section>
 
             <aside class="sua-aside" aria-label="Periodo y resumen del historial">
