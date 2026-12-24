@@ -154,7 +154,7 @@
         [data-sua-backups] .sua-files.sua-loose { min-width: 600px; }
         /* Las tablas no retienen la rueda del mouse: con el puntero encima, la página sigue bajando y subiendo */
         [data-sua-backups] .sua-scroll.attendance-scrollbar { overscroll-behavior: auto; }
-        /* Cada tabla muestra 5 filas a la vez (suaFit mide el encabezado, las 5 primeras filas y el pie); con más, las filas
+        /* Cada tabla muestra 5 filas a la vez (Usuarios, 4; suaFit mide el encabezado, esas filas y el pie); con más, las filas
            se desplazan dentro y el encabezado y el Total se quedan fijos. La barra es la fina de 6px en negro (blanco en
            oscuro) de .attendance-scrollbar —sin las propiedades estándar, que en Chrome la cambian por la del sistema— y
            corre solo junto a las filas: empieza debajo del encabezado y termina arriba del Total */
@@ -494,7 +494,7 @@
                                     @endif
                                     </div>
                                 @endif
-                                <div class="attendance-scrollbar sua-scroll sua-users-box overflow-x-auto" data-sua-fit x-data x-init="$nextTick(() => window.suaFit?.($el))">
+                                <div class="attendance-scrollbar sua-scroll sua-users-box overflow-x-auto" data-sua-fit="4" x-data x-init="$nextTick(() => window.suaFit?.($el, 4))">
                                     <table class="sua-table sua-users" data-testid="sua-users">
                                         <thead>
                                             <tr><th scope="col" class="sua-w-user">Usuario</th><th scope="col" class="sua-w-date">Último respaldo</th><th scope="col" class="sua-wide">Respaldos</th><th scope="col" class="sua-wide">Peso</th><th scope="col" class="sua-w-coin">Coincidencia</th></tr>
@@ -939,7 +939,8 @@
             box._suaFit.changes.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
             fit();
         };
-        document.querySelectorAll('[data-sua-backups] [data-sua-fit]').forEach(box => window.suaFit(box));
+        // (data-sua-fit="4": Usuarios muestra 4 filas a la vez; las demás tablas, 5)
+        document.querySelectorAll('[data-sua-backups] [data-sua-fit]').forEach(box => window.suaFit(box, Number(box.dataset.suaFit) || 5));
 
         // La barra de las tablas solo se ve con el puntero dentro (ver los estilos). Chrome no la vuelve a pintar cuando el
         // puntero entra o sale: aquí se le obliga, sin mover lo que ya se había desplazado
