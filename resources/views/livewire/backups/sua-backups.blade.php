@@ -157,7 +157,9 @@
         [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll)::-webkit-scrollbar-track { margin-top: var(--sua-head, 0px); margin-bottom: max(var(--sua-foot, 0px), 20px); }
         [data-sua-backups] [data-sua-fit].is-scrolling { overflow-y: auto; scroll-snap-type: y mandatory; scroll-padding-top: var(--sua-head, 0px); scroll-padding-bottom: var(--sua-foot, 0px); }
         [data-sua-backups] [data-sua-fit].is-scrolling tbody tr { scroll-snap-align: start; }
-        [data-sua-backups] [data-sua-fit].is-scrolling thead th { position: sticky; top: 0; z-index: 2; background: var(--panel-surface); box-shadow: inset 0 -1px 0 var(--panel-border); }
+        /* La línea del encabezado va justo debajo de él y tapa 1px más: si al desplazar la línea de una fila queda a medio
+           píxel del encabezado, se esconde detrás y no se ve doble */
+        [data-sua-backups] :is([data-sua-fit].is-scrolling, .sua-ex-scroll) thead th { position: sticky; top: 0; z-index: 2; background: var(--panel-surface); box-shadow: 0 1px 0 var(--panel-border), 0 2px 0 var(--panel-surface); }
         /* Una sola línea bajo el encabezado: la del encabezado; cada fila lleva su línea abajo (no arriba), así la fila
            que queda pegada al encabezado al desplazar no suma otra */
         [data-sua-backups] :is([data-sua-fit].is-scrolling, .sua-ex-scroll) tbody td { border-top: 0; border-bottom: 1px solid var(--panel-border); }
@@ -169,6 +171,8 @@
         /* En Usuarios, 20px (la barra de búsqueda ya le da aire arriba) */
         [data-sua-backups] .sua-users th,
         [data-sua-backups] .sua-users tfoot td { padding-top: 20px; padding-bottom: 20px; }
+        /* Pie de Usuarios: una línea lo separa de las filas */
+        [data-sua-backups] .sua-users tfoot td { border-top: 1px solid var(--panel-border); }
         [data-sua-backups] .sua-files tfoot td { border-top: 1px solid var(--panel-border); font-weight: 600; }
         [data-sua-backups] .sua-files tfoot td:first-child { font-weight: 400; }
         /* La fila bajo el puntero cambia un poco de fondo, como la fila elegida de Usuarios */
@@ -415,6 +419,25 @@
                         q: '', area: '',
                         names: @js(array_map(fn (array $item): string => trim($item['name'].' '.($item['area'] ?? '')), $machines)),
                         areas: @js(array_column($machines, 'area')),
+                        // Para el pie: respaldos, peso y si quedó asignada a una cuenta, de cada fila
+                        counts: @js(array_column($machines, 'count')),
+                        sizes: @js(array_column($machines, 'bytes')),
+                        assigned: @js(array_map(fn (array $item): bool => (bool) ($owners[$item['name']]['assigned'] ?? false), $machines)),
+                        // El Total cuenta solo las filas que se ven (con el área y la búsqueda de ahora)
+                        get totals() {
+                            const shown = this.names.map((_, index) => index).filter(index => this.shows(index));
+                            const sum = list => shown.reduce((total, index) => total + (list[index] || 0), 0);
+                            return { users: shown.length, count: sum(this.counts), bytes: sum(this.sizes), assigned: shown.filter(index => this.assigned[index]).length };
+                        },
+                        // Igual que en PHP: «372.8 MB» y cada cifra del mismo ancho
+                        size(value) {
+                            if (value <= 0) return '0 B';
+                            const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+                            const power = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
+                            return (value / 1024 ** power).toLocaleString('en-US', { minimumFractionDigits: power ? 1 : 0, maximumFractionDigits: power ? 1 : 0 }) + ' ' + units[power];
+                        },
+                        dg(text) { return '<span class=&quot;sua-num&quot;>' + String(text).replace(/\d/g, '<span class=&quot;sua-dg&quot;>$&</span>') + '</span>'; },
+                        plural(count, one, many) { return count + ' ' + (count === 1 ? one : many); },
                         norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
                         shows(index) {
                             if (this.area !== '' && this.areas[index] !== this.area) return false;
@@ -510,6 +533,26 @@
                                                 </tr>
                                             @endforeach
                                         </tbody>
+                                        {{-- Total de las filas que se ven: cambia al elegir un área o buscar --}}
+                                        <tfoot data-testid="sua-users-total">
+                                            <tr>
+                                                <td>
+                                                    <span class="sua-stack">
+                                                        <span>Total</span>
+                                                        <span class="sua-muted" x-html="dg(plural(totals.users, 'usuario', 'usuarios'))">{{ $digits($plural(count($machines), 'usuario', 'usuarios')) }}</span>
+                                                    </span>
+                                                </td>
+                                                <td></td>
+                                                <td class="sua-wide" x-html="dg(totals.count)">{{ $digits((string) collect($machines)->sum('count')) }}</td>
+                                                <td class="sua-wide" x-html="dg(size(totals.bytes))">{{ $digits($bytes((int) collect($machines)->sum('bytes'))) }}</td>
+                                                <td>
+                                                    <span class="sua-stack">
+                                                        <span x-html="dg(totals.assigned)">{{ $digits((string) collect($machines)->filter(fn ($item) => $owners[$item['name']]['assigned'] ?? false)->count()) }}</span>
+                                                        <span class="sua-muted" x-text="totals.assigned === 1 ? 'Asignada' : 'Asignadas'">Asignadas</span>
+                                                    </span>
+                                                </td>
+                                            </tr>
+                                        </tfoot>
                                     </table>
                                 </div>
                             </div>
@@ -873,7 +916,8 @@
                 const bar = box.offsetHeight - box.clientHeight;
                 box.style.maxHeight = Math.ceil(head + shown + foot + Math.max(0, bar)) + 'px';
             };
-            const later = () => { frame ??= requestAnimationFrame(fit); };
+            // (en cuanto termina el cambio, sin esperar al siguiente cuadro de la pantalla)
+            const later = () => { frame ??= setTimeout(fit, 0); };
             box._suaFit = { resize: new ResizeObserver(later), changes: new MutationObserver(list => { if (list.some(item => item.target !== box)) later(); }) };
             box._suaFit.resize.observe(box);
             box._suaFit.changes.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
