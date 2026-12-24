@@ -117,6 +117,11 @@
         /* Si la tabla mide menos de 940px (pantallas angostas, o con el Resumen a un lado) se esconden Respaldos y Peso: ya
            aparecen arriba de la tabla de respaldos del usuario elegido. Así nada se sale de su celda */
         [data-sua-backups] .sua-users-box { container: sua-users / inline-size; }
+        /* Barra de Usuarios dentro de su tarjeta: Todas / Contabilidad / Nóminas y el buscador en la misma fila (abajo en
+           pantallas angostas), con 20px alrededor y una línea que la separa de la tabla */
+        [data-sua-backups] .sua-users-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 20px; border-bottom: 1px solid var(--panel-border); }
+        [data-sua-backups] .sua-users-areas { display: flex; flex-wrap: wrap; gap: 15px; }
+        [data-sua-backups] .sua-users-search { flex: 1 1 260px; min-width: 0; }
         @container sua-users (max-width: 939px) {
             [data-sua-backups] .sua-users .sua-wide { display: none; }
             [data-sua-backups] .sua-users .sua-w-user { width: auto; }
@@ -421,24 +426,29 @@
                             </div>
                         </div>
                         <div class="flex flex-col gap-[20px]">
-                            {{-- Áreas (Nóminas, Contabilidad): con un clic se ven solo las personas de esa área --}}
-                            @if (count($userAreas) > 1)
-                                <div class="flex flex-wrap gap-[15px]" role="group" aria-label="Área" data-testid="sua-areas">
-                                    @foreach (['' => 'Todas', ...array_combine($userAreas, $userAreas)] as $areaValue => $areaLabel)
-                                        @php $areaCount = $areaValue === '' ? count($machines) : collect($machines)->where('area', $areaValue)->count(); @endphp
-                                        <button type="button" @click="area = @js($areaValue)" :class="{ 'is-on': area === @js($areaValue) }" :aria-pressed="area === @js($areaValue) ? 'true' : 'false'"
-                                                class="dash-chip focus:outline-none focus:ring-0"><span>{{ $areaLabel }}</span><span style="opacity: .6;">{{ $digits((string) $areaCount) }}</span></button>
-                                    @endforeach
-                                </div>
-                            @endif
-                            @if (count($machines) > 6)
-                                <label class="relative block">
-                                    <span class="sr-only">Buscar usuario</span>
-                                    <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
-                                    <input type="search" x-model="q" autocomplete="off" placeholder="Buscar usuario..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
-                                </label>
-                            @endif
                             <div class="dash-card sua-table-card min-w-0 !p-0">
+                                {{-- Dentro de la tarjeta, arriba de la tabla: las áreas a la izquierda y el buscador ocupa lo que queda --}}
+                                @if (count($userAreas) > 1 || count($machines) > 6)
+                                    <div class="sua-users-bar">
+                                    {{-- Áreas (Nóminas, Contabilidad): con un clic se ven solo las personas de esa área --}}
+                                    @if (count($userAreas) > 1)
+                                        <div class="sua-users-areas" role="group" aria-label="Área" data-testid="sua-areas">
+                                            @foreach (['' => 'Todas', ...array_combine($userAreas, $userAreas)] as $areaValue => $areaLabel)
+                                                @php $areaCount = $areaValue === '' ? count($machines) : collect($machines)->where('area', $areaValue)->count(); @endphp
+                                                <button type="button" @click="area = @js($areaValue)" :class="{ 'is-on': area === @js($areaValue) }" :aria-pressed="area === @js($areaValue) ? 'true' : 'false'"
+                                                        class="dash-chip focus:outline-none focus:ring-0"><span>{{ $areaLabel }}</span><span style="opacity: .6;">{{ $digits((string) $areaCount) }}</span></button>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    @if (count($machines) > 6)
+                                        <label class="sua-users-search relative block">
+                                            <span class="sr-only">Buscar usuario</span>
+                                            <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                                            <input type="search" x-model="q" autocomplete="off" placeholder="Buscar usuario..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                                        </label>
+                                    @endif
+                                    </div>
+                                @endif
                                 <div class="attendance-scrollbar sua-scroll sua-users-box overflow-x-auto" data-sua-fit x-data x-init="$nextTick(() => window.suaFit?.($el))">
                                     <table class="sua-table sua-users" data-testid="sua-users">
                                         <thead>
