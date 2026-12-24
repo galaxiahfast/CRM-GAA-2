@@ -243,6 +243,9 @@
            y ningún campo se enfoca ni se selecciona solo */
         [data-administration-modal="sua-file"] .admin-title-icon:not(#_):not(#_) { color: var(--panel-text, #000) !important; }
         html.module-dark-theme [data-administration-modal="sua-file"] .admin-title-icon:not(#_):not(#_) { color: #fff !important; }
+        /* El scroll de 3px de los paneles y de sus listas, negro como el de las tablas (no el azul de Administración) */
+        [data-administration-modal="sua-file"] .administration-form-thumb:not(#_) { background: var(--panel-text, #000); }
+        html.module-dark-theme [data-administration-modal="sua-file"] .administration-form-thumb:not(#_) { background: #fff; }
         /* Paneles laterales sencillos: sin líneas horizontales entre bloque y bloque (solo los 20px de siempre) */
         [data-administration-modal="sua-file"] .adm-sheet section:not(#_):not(#_):not(#_) { padding-bottom: 0 !important; border-bottom: 0 !important; }
         /* Ningún texto subrayado en Respaldos de SUA ni en sus paneles (tampoco al pasar el puntero) */
@@ -366,11 +369,13 @@
                         <button type="button" wire:click="switchFileTab('eliminar')" class="adm-tab {{ $replacing ? '' : 'is-on' }} focus:outline-none focus:ring-0" @if (! $replacing) aria-current="page" @endif>Eliminar</button>
                     </nav>
 
-                    <div class="adm-sheet relative min-h-0 flex-1 bg-white">
-                        <div class="administration-form-scrollbar h-full overflow-y-auto">
+                    <div x-data="{ hintUp: false, hintDown: false }" class="flex min-h-0 flex-1 flex-col">
+                    <div x-data="backupOverlayScroll()" x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="adm-sheet relative min-h-0 flex-1 bg-white">
+                    <div x-ref="scroller" x-init="const check = () => { hintUp = $el.scrollTop > 2; hintDown = $el.scrollHeight - $el.clientHeight - $el.scrollTop > 20; }; const watcher = new ResizeObserver(check); watcher.observe($el); if ($el.firstElementChild) watcher.observe($el.firstElementChild); $el.addEventListener('scroll', check, { passive: true })" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar absolute inset-0 overflow-y-auto bg-white" style="overscroll-behavior: contain;">
+                    <div class="p-[20px] text-[15px]">
                             {{-- Como los paneles de Organigrama: bloques con su título, 20px entre todo (los renglones se recortan a la
                                  altura de las letras), sin líneas entre bloque y bloque --}}
-                            <div class="adm-stack p-[20px] text-[15px]">
+                            <div class="adm-stack" wire:key="sua-file-sheet-{{ $replacing ? 'reemplazar' : 'eliminar' }}">
                                 <section class="adm-block">
                                     <h2 class="adm-title">{{ $replacing ? 'Reemplazar el archivo' : 'Mandar a la papelera' }}</h2>
                                     <p class="adm-muted sua-dialog-text">
@@ -422,7 +427,13 @@
                                     </div>
                                 </section>
                             </div>
-                        </div>
+                    </div>
+                    </div>
+                    {{-- Las mismas flechas y el mismo scroll de 3px de los paneles de Organigrama --}}
+                    <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+                    <button type="button" :class="hintDown ? 'is-on' : ''" :tabindex="hintDown ? 0 : -1" :aria-hidden="! hintDown" @click="$el.parentElement.querySelector('.administration-form-scrollbar').scrollBy({ top: 250, behavior: 'smooth' })" class="org-scroll-hint focus:outline-none focus:ring-0" title="Hay más abajo" aria-label="Ver más abajo"><svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg></button>
+                    <button type="button" :class="hintUp ? 'is-on' : ''" :tabindex="hintUp ? 0 : -1" :aria-hidden="! hintUp" @click="$el.parentElement.querySelector('.administration-form-scrollbar').scrollBy({ top: -250, behavior: 'smooth' })" class="org-scroll-hint is-up focus:outline-none focus:ring-0" title="Hay más arriba" aria-label="Ver más arriba"><svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 15 6-6 6 6" /></svg></button>
+                    </div>
                     </div>
 
                     {{-- Los dos botones, a la derecha y del mismo ancho --}}

@@ -240,6 +240,25 @@ class SuaFileManagerTest extends TestCase
         $this->assertSame(0, SuaBackupEvent::query()->where('type', SuaBackupEvent::ADDED)->count());
     }
 
+    public function test_the_row_tabs_switch_inside_the_same_panel_without_redrawing_it(): void
+    {
+        $admin = $this->admin();
+        app(SuaBackupMonitor::class)->run();
+        $page = $this->page($admin)->call('openFolder', self::MARTIN)
+            ->call('openFileAction', 'mover', self::MARTIN.'/VIVA ZAPATA')
+            ->assertSee(['data-testid="sua-file-mover"', 'wire:key="sua-file-drawer"'], false)
+            ->call('switchFileAction', 'editar')
+            ->assertSet('fileAction', 'editar')->assertSet('fileTarget', self::MARTIN.'/VIVA ZAPATA')
+            ->assertSee(['data-testid="sua-file-editar"', 'wire:key="sua-file-drawer"'], false)->assertDontSee('data-testid="sua-file-mover"', false)
+            ->call('switchFileAction', 'eliminar')
+            ->assertSet('fileAction', 'eliminar')
+            ->assertSee(['data-testid="sua-file-eliminar"', 'wire:key="sua-file-drawer"'], false)->assertDontSee('data-testid="sua-file-editar"', false)
+            ->call('switchFileAction', 'mover')
+            ->assertSee('data-testid="sua-file-mover"', false);
+        // El panel conserva su llave al cambiar de pestaña (así Livewire no lo quita y lo vuelve a poner, que hacía parpadear el fondo)
+        $this->assertSame(1, substr_count($page->html(), 'wire:key="sua-file-drawer"'));
+    }
+
     public function test_moving_asks_for_password_and_authenticator_and_never_into_itself_or_over_something(): void
     {
         $admin = $this->admin();

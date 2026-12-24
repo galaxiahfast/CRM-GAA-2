@@ -23,30 +23,18 @@
     @teleport('body')
         <div x-data="{ visible: true }" x-show="visible" @keydown.escape.window="visible = false; $wire.closeFileAction()"
              class="fixed inset-0 z-[200001] flex items-stretch justify-end bg-black/25" role="dialog" aria-modal="true" aria-labelledby="sua-file-title"
-             data-administration-modal="sua-file" data-testid="sua-file-{{ $fileAction }}" wire:key="sua-file-drawer-{{ $fileAction }}-{{ md5($fileTarget) }}">
+             data-administration-modal="sua-file" data-testid="sua-file-{{ $fileAction }}" wire:key="sua-file-drawer">
             <x-administration-modal-styles />
             <x-administration-drawer-styles />
             <style>
-                /* Carpetas a donde se puede mover: una lista con buscador; la elegida con un fondo apenas distinto */
+                /* Icono del encabezado */
                 .sua-title-icon > svg { height: 24px; width: 24px; }
-                .sua-dest-list { max-height: 400px; overflow-y: auto; border: 1px solid var(--adm-line, #a1a1aa); border-radius: 18px; overscroll-behavior: contain; }
-                /* Con más peso que los estilos compartidos de los modales de Administración (que cambian los botones) */
-                [data-administration-modal="sua-file"] .sua-drawer button.sua-dest:not(#_):not(#_) { display: flex; width: 100%; min-height: 0; height: auto; flex-direction: column; align-items: stretch; gap: 20px; margin: 0; padding: 20px; border: 0; border-radius: 0; background: transparent; color: #000; font-size: 15px; font-weight: 400; line-height: 15px; text-align: left; box-shadow: none; transition: background-color 150ms ease; }
-                [data-administration-modal="sua-file"] .sua-drawer button.sua-dest + button.sua-dest:not(#_):not(#_) { border-top: 1px solid #e4e4e7; }
-                [data-administration-modal="sua-file"] .sua-drawer button.sua-dest:is(:hover, :focus-visible):not(#_):not(#_) { background: #fafafa; outline: none; }
-                [data-administration-modal="sua-file"] .sua-drawer button.sua-dest.is-on:not(#_):not(#_) { background: #f4f4f5; }
-                .sua-dest > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 15px; }
-                @@supports (text-box: trim-both cap alphabetic) {
-                    .sua-dest > span { line-height: calc(.7em + 20px); text-box: trim-both cap alphabetic; overflow: clip; overflow-clip-margin: 6px; }
-                }
-                [data-administration-modal="sua-file"] .sua-dest-list > p { margin: 0; padding: 20px; }
-                .sua-dest-path { color: #71717a; }
-                html.module-dark-theme .sua-dest-list { border-color: #3f3f46; }
-                html.module-dark-theme [data-administration-modal="sua-file"] .sua-drawer button.sua-dest:not(#_):not(#_) { color: #fff; }
-                html.module-dark-theme [data-administration-modal="sua-file"] .sua-drawer button.sua-dest + button.sua-dest:not(#_):not(#_) { border-top-color: #3f3f46; }
-                html.module-dark-theme [data-administration-modal="sua-file"] .sua-drawer button.sua-dest:is(:hover, :focus-visible):not(#_):not(#_) { background: #18181b; }
-                html.module-dark-theme [data-administration-modal="sua-file"] .sua-drawer button.sua-dest.is-on:not(#_):not(#_) { background: #27272a; }
-                html.module-dark-theme .sua-dest-path { color: #a1a1aa; }
+                /* Carpeta a donde se mueve: casilla redonda (se elige una sola). Mientras no se elige ninguna, el navegador las da
+                   por «indeterminadas» y Organigrama las pinta con un guion: aquí se ven vacías */
+                [data-administration-modal="sua-file"] .adm-sheet .adm-check.sua-move-radio:not(#_):not(#_) { border-radius: 9999px; }
+                [data-administration-modal="sua-file"] .adm-sheet .adm-check.sua-move-radio:indeterminate:not(:checked):not(#_):not(#_) { border-color: var(--adm-line); background-color: var(--panel-surface, #fff); background-image: none; }
+                html.module-dark-theme [data-administration-modal="sua-file"] .adm-sheet .adm-check.sua-move-radio:indeterminate:not(:checked):not(#_):not(#_) { background-color: #09090b; }
+                [data-administration-modal="sua-file"] .adm-sheet .adm-list .adm-item { cursor: pointer; }
             </style>
             <div x-data="{ slid: false, pressedInside: false }" x-init="setTimeout(() => slid = true, 40)" :class="{ 'org-in': slid }"
                  @pointerdown.window.capture="pressedInside = $el.contains($event.target)"
@@ -75,10 +63,12 @@
                     @endif
                 </nav>
 
-                <div class="adm-sheet relative min-h-0 flex-1 bg-white">
-                    <div class="administration-form-scrollbar h-full overflow-y-auto">
+                <div x-data="{ hintUp: false, hintDown: false }" class="flex min-h-0 flex-1 flex-col">
+                <div x-data="backupOverlayScroll()" x-init="$nextTick(() => { const c = $refs.scroller.firstElementChild; if (c) new ResizeObserver(() => update()).observe(c); })" x-effect="$nextTick(() => update())" class="adm-sheet relative min-h-0 flex-1 bg-white">
+                <div x-ref="scroller" x-init="const check = () => { hintUp = $el.scrollTop > 2; hintDown = $el.scrollHeight - $el.clientHeight - $el.scrollTop > 20; }; const watcher = new ResizeObserver(check); watcher.observe($el); if ($el.firstElementChild) watcher.observe($el.firstElementChild); $el.addEventListener('scroll', check, { passive: true })" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar absolute inset-0 overflow-y-auto bg-white" style="overscroll-behavior: contain;">
+                <div class="p-[20px] text-[15px]">
                         {{-- Como los paneles de Organigrama: bloques con su título, 20px entre todo, sin líneas entre bloque y bloque --}}
-                        <div class="adm-stack p-[20px] text-[15px]">
+                        <div class="adm-stack" wire:key="sua-file-sheet-{{ $fileAction }}-{{ md5($fileTarget) }}">
                             @if ($creating)
                                 <section class="adm-block">
                                     <h2 class="adm-title">Crear una carpeta</h2>
@@ -104,7 +94,9 @@
                                 </section>
                             @elseif ($moving)
                                 <section class="adm-block"
-                                         x-data="{ q: '', options: @js($moveOptions), norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
+                                         x-data="{ q: '', options: @js($moveOptions),
+                                                   where(option) { if (option.value === @js(\App\Livewire\Backups\SuaBackups::ROOT_CHOICE)) return @js($root); return 'En ' + [@js($crumbs[0]['name'])].concat(option.label.split('\\').slice(0, -1)).join(' › '); },
+                                                   norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
                                                    get shown() { const tokens = this.norm(this.q).split(/\s+/).filter(Boolean); return tokens.length ? this.options.filter((option) => tokens.every((token) => this.norm(option.label).includes(token))) : this.options; } }">
                                     <h2 class="adm-title">Mover a otra carpeta</h2>
                                     <p class="adm-muted sua-dialog-text">{{ ($item['is_dir'] ?? false) ? 'La carpeta se mueve con todo lo que tiene' : 'El archivo se mueve' }} y con el mismo nombre. Si en la carpeta elegida ya hay algo con ese nombre, no se mueve.</p>
@@ -115,15 +107,26 @@
                                     @if ($moveOptions === [])
                                         <p class="adm-muted sua-dialog-text">No hay otra carpeta a donde moverlo.</p>
                                     @else
-                                        <div class="sua-dest-list" role="listbox" aria-label="Carpeta a donde se mueve" data-testid="sua-move-options">
-                                            <template x-for="option in shown" :key="option.value">
-                                                <button type="button" role="option" :aria-selected="$wire.moveTo === option.value" :class="{ 'is-on': $wire.moveTo === option.value }"
-                                                        @click="$wire.set('moveTo', option.value, false)" class="sua-dest focus:outline-none focus:ring-0">
-                                                    <span x-text="option.value === @js(\App\Livewire\Backups\SuaBackups::ROOT_CHOICE) ? option.label : option.label.split('\\').pop()"></span>
-                                                    <span class="sua-dest-path" x-text="option.value === @js(\App\Livewire\Backups\SuaBackups::ROOT_CHOICE) ? @js($root) : @js($root.'\\') + option.label"></span>
-                                                </button>
-                                            </template>
-                                            <p x-show="shown.length === 0" x-cloak class="adm-muted">Ninguna carpeta se llama así.</p>
+                                        {{-- Como las listas de Organigrama: una caja, cada carpeta con su casilla, el nombre y abajo dónde está;
+                                             sin líneas entre una y otra, 5 completas a la vez y el mismo scroll de 3px --}}
+                                        <div class="adm-box" data-testid="sua-move-options">
+                                            <p class="adm-box-title">Carpetas <span x-text="shown.length === 1 ? '1 carpeta' : shown.length + ' carpetas'"></span></p>
+                                            <div class="adm-list" x-data="backupOverlayScroll()" x-effect="shown; $nextTick(() => update())">
+                                                <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="administration-form-scrollbar adm-list-scroll" role="radiogroup" aria-label="Carpeta a donde se mueve">
+                                                    <template x-for="(option, index) in shown" :key="option.value">
+                                                        <div class="adm-item">
+                                                            <input type="radio" name="sua-move-to" class="adm-check sua-move-radio" :id="'sua-move-to-' + index" :value="option.value"
+                                                                   :checked="$wire.moveTo === option.value" @change="$wire.set('moveTo', option.value, false)">
+                                                            <label :for="'sua-move-to-' + index" class="adm-item-text" :title="where(option)">
+                                                                <span class="adm-item-name adm-clip" x-text="option.value === @js(\App\Livewire\Backups\SuaBackups::ROOT_CHOICE) ? option.label : option.label.split('\\').pop()"></span>
+                                                                <span class="adm-item-desc adm-clip" x-text="where(option)"></span>
+                                                            </label>
+                                                        </div>
+                                                    </template>
+                                                    <p x-show="shown.length === 0" x-cloak class="adm-empty-line">Ninguna carpeta se llama así.</p>
+                                                </div>
+                                                <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+                                            </div>
                                         </div>
                                     @endif
                                     @error('moveTo')<p class="sua-dialog-text text-red-700">{{ $message }}</p>@enderror
@@ -163,7 +166,13 @@
                                 </section>
                             @endif
                         </div>
-                    </div>
+                </div>
+                </div>
+                {{-- Las mismas flechas y el mismo scroll de 3px de los paneles de Organigrama --}}
+                <span x-show="visible" x-cloak class="administration-form-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+                <button type="button" :class="hintDown ? 'is-on' : ''" :tabindex="hintDown ? 0 : -1" :aria-hidden="! hintDown" @click="$el.parentElement.querySelector('.administration-form-scrollbar').scrollBy({ top: 250, behavior: 'smooth' })" class="org-scroll-hint focus:outline-none focus:ring-0" title="Hay más abajo" aria-label="Ver más abajo"><svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg></button>
+                <button type="button" :class="hintUp ? 'is-on' : ''" :tabindex="hintUp ? 0 : -1" :aria-hidden="! hintUp" @click="$el.parentElement.querySelector('.administration-form-scrollbar').scrollBy({ top: -250, behavior: 'smooth' })" class="org-scroll-hint is-up focus:outline-none focus:ring-0" title="Hay más arriba" aria-label="Ver más arriba"><svg class="h-[18px] w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 15 6-6 6 6" /></svg></button>
+                </div>
                 </div>
 
                 <footer class="flex flex-shrink-0 justify-end gap-[20px] border-t border-zinc-200 bg-white p-[20px]">
