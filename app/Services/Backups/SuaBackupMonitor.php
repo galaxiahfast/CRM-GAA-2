@@ -353,7 +353,7 @@ class SuaBackupMonitor
     /** Carpeta del usuario a la que pertenece una ruta («» para lo que está suelto en la raíz). */
     private function machineOf(string $relative, bool $isDir): string
     {
-        return str_contains($relative, '/') ? Str::before($relative, '/') : ($isDir ? $relative : '');
+        return $this->catalog->machineOf($relative, $isDir);
     }
 
     /**

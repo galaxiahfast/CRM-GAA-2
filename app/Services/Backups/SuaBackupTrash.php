@@ -104,14 +104,15 @@ class SuaBackupTrash
                 throw new RuntimeException('La ruta solicitada no está permitida.');
             }
             $to = $this->trash($path, $relative, true);
-            $machine = str_contains($relative, '/') ? Str::before($relative, '/') : $relative;
+            $machine = $this->catalog->machineOf($relative, true);
 
             SuaBackupEvent::record(SuaBackupEvent::DELETED, [
                 'machine' => $machine, 'relative_path' => $relative, 'user_id' => $user->getKey(),
                 'message' => 'Se movió la carpeta, con todo lo que tenía, a la papelera: '.$to.'. Se puede recuperar desde ahí.',
             ]);
             // La revisión automática no anota «Carpeta ya no está» ni cada archivo de adentro como «Ya no está»
-            SuaBackupEntry::query()->where('machine', $machine)->whereNull('missing_at')->get()
+            // (un área entera, como NOMINAS, tiene adentro a varias personas: se revisan todas)
+            SuaBackupEntry::query()->when($machine !== '', fn ($query) => $query->where('machine', $machine))->whereNull('missing_at')->get()
                 ->filter(fn (SuaBackupEntry $row): bool => Str::lower($row->relative_path) === Str::lower($relative) || str_starts_with(Str::lower($row->relative_path), Str::lower($relative).'/'))
                 ->each(fn (SuaBackupEntry $row) => $row->forceFill(['missing_at' => now()])->save());
             $this->catalog->forget();
@@ -161,7 +162,7 @@ class SuaBackupTrash
     /** Un respaldo suelto en la raíz no es de ningún usuario */
     private function machineOf(string $relative): string
     {
-        return str_contains($relative, '/') ? Str::before($relative, '/') : '';
+        return $this->catalog->machineOf($relative, false);
     }
 
     protected function write(string $from, string $to): bool

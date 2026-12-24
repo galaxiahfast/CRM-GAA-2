@@ -111,6 +111,55 @@ class SuaBackupsTest extends TestCase
         $this->assertSame($this->root.DIRECTORY_SEPARATOR.'MARTIN GEOVANY POLANCO PINEDA', $martin['path']);
     }
 
+    public function test_people_inside_nominas_and_contabilidad_are_read_with_their_area(): void
+    {
+        File::deleteDirectory($this->root);
+        $this->file('NOMINAS/AXEL BLADIMIR DZUL PAT/ALUNA/2026-12-20_F00001_RESPSUA.TBK', 'nomina', '2026-12-20 10:00:00');
+        $this->file('CONTABILIDAD/ANASTACIO MAY KU/RESPSUA.TBK', 'conta', '2026-12-21 10:00:00');
+        File::ensureDirectoryExists($this->root.'/CONTABILIDAD/LIZET NAYELI POOL CHIN');
+        $this->file('NOMINAS/SUELTO.TBK', 'suelto', '2026-12-19 10:00:00');
+        $this->file('RESPSUA.TBK', 'raiz', '2026-12-18 10:00:00');
+        $this->file('EQUIPO SIN AREA/RESPSUA.TBK', 'otro', '2026-12-17 10:00:00');
+
+        $catalog = app(SuaBackupCatalog::class);
+        $data = $catalog->catalog(true);
+
+        // Las áreas no son personas: cada carpeta de adentro sí (y una carpeta de la raíz que no es área sigue siendo una)
+        $this->assertSame(['ANASTACIO MAY KU', 'AXEL BLADIMIR DZUL PAT', 'EQUIPO SIN AREA', 'LIZET NAYELI POOL CHIN'], array_column($data['machines'], 'name'));
+        $this->assertSame(['Contabilidad', 'Nóminas', null, 'Contabilidad'], array_column($data['machines'], 'area'));
+        $this->assertSame(['CONTABILIDAD/ANASTACIO MAY KU', 'NOMINAS/AXEL BLADIMIR DZUL PAT', 'EQUIPO SIN AREA', 'CONTABILIDAD/LIZET NAYELI POOL CHIN'], array_column($data['machines'], 'owner'));
+        // (el área se reconoce sin importar mayúsculas)
+        $this->assertSame('Nóminas', $catalog->areaOf('nominas'));
+        $this->assertNull($catalog->areaOf('EQUIPO SIN AREA'));
+        [, $axel] = $data['machines'];
+        $this->assertSame(1, $axel['count']);
+        $this->assertSame('ALUNA', $axel['backups'][0]['folder']);
+        $this->assertSame($this->root.DIRECTORY_SEPARATOR.'NOMINAS'.DIRECTORY_SEPARATOR.'AXEL BLADIMIR DZUL PAT', $axel['path']);
+        // Se descarga igual que antes
+        $this->assertSame(realpath($this->root.'/NOMINAS/AXEL BLADIMIR DZUL PAT/ALUNA/2026-12-20_F00001_RESPSUA.TBK'), realpath($catalog->resolveDownload($axel['backups'][0]['token'])));
+
+        // Lo suelto en un área o en la raíz no es de nadie: va con los sueltos
+        $loose = collect($data['loose'])->mapWithKeys(fn (array $file): array => [$file['folder'].'/'.$file['name'] => $file]);
+        $this->assertEqualsCanonicalizing(['NOMINAS/SUELTO.TBK', '/RESPSUA.TBK'], $loose->keys()->all());
+        $this->assertSame(realpath($this->root.'/NOMINAS/SUELTO.TBK'), realpath($catalog->resolveDownload($loose['NOMINAS/SUELTO.TBK']['token'])));
+
+        // De quién es cada ruta (lo que se anota en el historial)
+        $this->assertSame('NOMINAS/AXEL BLADIMIR DZUL PAT', $catalog->machineOf('NOMINAS/AXEL BLADIMIR DZUL PAT/ALUNA/RESPSUA.TBK', false));
+        $this->assertSame('NOMINAS/AXEL BLADIMIR DZUL PAT', $catalog->machineOf('NOMINAS/AXEL BLADIMIR DZUL PAT', true));
+        $this->assertSame('', $catalog->machineOf('NOMINAS', true));
+        $this->assertSame('', $catalog->machineOf('NOMINAS/SUELTO.TBK', false));
+        $this->assertSame('EQUIPO SIN AREA', $catalog->machineOf('EQUIPO SIN AREA/RESPSUA.TBK', false));
+        $this->assertSame('', $catalog->machineOf('RESPSUA.TBK', false));
+
+        // En la página: el área bajo el nombre y un botón por área para ver solo a sus personas
+        $admin = $this->user('Administrador', 'admin-areas@datamid.test');
+        Livewire::actingAs($admin)->test(SuaBackups::class)
+            ->assertSee(['AXEL BLADIMIR DZUL PAT', 'ANASTACIO MAY KU', 'Nóminas', 'Contabilidad', 'Todas'])
+            ->assertSeeHtml('data-testid="sua-areas"')
+            ->assertSee('Cada carpeta dentro de Contabilidad y Nóminas es el equipo de una persona.')
+            ->assertSee('respaldos sueltos fuera de la carpeta de una persona');
+    }
+
     public function test_it_reports_folders_that_could_not_be_opened(): void
     {
         $catalog = new class extends SuaBackupCatalog

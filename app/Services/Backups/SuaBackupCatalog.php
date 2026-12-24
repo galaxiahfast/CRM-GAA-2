@@ -61,7 +61,8 @@ class SuaBackupCatalog
 
     private function cacheKey(): string
     {
-        return 'sua-backups:catalog:'.hash('sha256', $this->normalize($this->root()));
+        // (v2: con áreas; así no se usa una lectura guardada antes de que existieran)
+        return 'sua-backups:catalog:v2:'.hash('sha256', $this->normalize($this->root()));
     }
 
     /** Nombre con el que se descarga: el renombrado «2026-12-22_F00015_RESPSUA.TBK» vuelve a «RESPSUA.TBK», como lo espera SUA para restaurar. */
@@ -131,6 +132,43 @@ class SuaBackupCatalog
         return rtrim(strtr(base64_encode($relativePath), '+/', '-_'), '=');
     }
 
+    /** Áreas configuradas: carpeta en mayúsculas => nombre que se muestra («NOMINAS» => «Nóminas») */
+    public function areas(): array
+    {
+        return collect((array) config('sua-backups.areas', []))
+            ->mapWithKeys(fn ($label, $folder): array => [Str::upper((string) $folder) => (string) $label])->all();
+    }
+
+    /** Nombre del área si la carpeta de la raíz es una («nominas» => «Nóminas»); si no, null */
+    public function areaOf(string $folder): ?string
+    {
+        return $this->areas()[Str::upper($folder)] ?? null;
+    }
+
+    /**
+     * De quién es una ruta: la carpeta de la persona, con su área si la tiene («NOMINAS/AXEL…/ALUNA/RESPSUA.TBK» →
+     * «NOMINAS/AXEL…»; «AXEL…/RESPSUA.TBK» → «AXEL…»). El área sola y lo suelto en la raíz o en un área no son de nadie: «».
+     */
+    public function machineOf(string $relative, bool $isDir): string
+    {
+        $parts = array_values(array_filter(explode('/', str_replace('\\', '/', $relative)), fn (string $part): bool => $part !== ''));
+        if ($parts === []) {
+            return '';
+        }
+        if ($this->areaOf($parts[0]) !== null) {
+            // Dentro del área: la persona es la segunda carpeta (un archivo suelto en el área no es de nadie)
+            return count($parts) >= 3 || (count($parts) === 2 && $isDir) ? $parts[0].'/'.$parts[1] : '';
+        }
+
+        return count($parts) >= 2 || $isDir ? $parts[0] : '';
+    }
+
+    /** Nombre de la persona de una ruta de dueño («NOMINAS/AXEL…» → «AXEL…») */
+    public function personOf(string $machine): string
+    {
+        return $machine === '' ? '' : basename(str_replace('\\', '/', $machine));
+    }
+
     private function scan(): array
     {
         $root = $this->root();
@@ -155,25 +193,52 @@ class SuaBackupCatalog
             }
             // Un respaldo suelto en la raíz no es de nadie: va en su propia tabla (se puede descargar o mandar a la papelera)
             if ($folder->isFile()) {
-                $result['loose'][] = ['name' => $folder->getFilename(), 'folder' => '', 'token' => $this->token($folder->getFilename()),
-                    'bytes' => (int) $folder->getSize(), 'folio' => $this->folioFrom($folder->getFilename()),
-                    'modified_at' => Carbon::createFromTimestamp($folder->getMTime())->timezone($this->timezone())->format('Y-m-d H:i')];
+                $result['loose'][] = $this->loose($folder, '');
 
                 continue;
             }
             if (! $folder->isDir()) {
                 continue;
             }
-            $result['machines'][] = $this->machine($folder);
+            $area = $this->areaOf($folder->getFilename());
+            if ($area === null) {
+                $result['machines'][] = $this->machine($folder, null, null);
+
+                continue;
+            }
+            // Un área (NOMINAS, CONTABILIDAD): cada carpeta de adentro es una persona; un archivo suelto en el área va con los sueltos
+            foreach ($this->entries($folder->getPathname()) ?? [] as $entry) {
+                if ($this->hidden($entry->getFilename())) {
+                    continue;
+                }
+                if ($entry->isFile()) {
+                    $result['loose'][] = $this->loose($entry, $folder->getFilename());
+                } elseif ($entry->isDir()) {
+                    $result['machines'][] = $this->machine($entry, $folder->getFilename(), $area);
+                }
+            }
         }
-        usort($result['machines'], fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
+        usort($result['machines'], fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']) ?: strnatcasecmp((string) $a['area'], (string) $b['area']));
 
         return $result;
     }
 
-    private function machine(SplFileInfo $folder): array
+    /** Archivo suelto en la raíz ($folder «») o en un área ($folder «NOMINAS») */
+    private function loose(SplFileInfo $file, string $folder): array
+    {
+        $relative = ($folder !== '' ? $folder.'/' : '').$file->getFilename();
+
+        return ['name' => $file->getFilename(), 'folder' => $folder, 'token' => $this->token($relative),
+            'bytes' => (int) $file->getSize(), 'folio' => $this->folioFrom($file->getFilename()),
+            'modified_at' => Carbon::createFromTimestamp($file->getMTime())->timezone($this->timezone())->format('Y-m-d H:i')];
+    }
+
+    /** Una persona: su carpeta en la raíz ($areaFolder null) o dentro de un área */
+    private function machine(SplFileInfo $folder, ?string $areaFolder, ?string $area): array
     {
         $name = $folder->getFilename();
+        // La ruta de la persona dentro de la carpeta compartida («NOMINAS/AXEL…» o, sin área, «AXEL…»)
+        $owner = $areaFolder !== null ? $areaFolder.'/'.$name : $name;
         $backups = [];
         $denied = [];
         $truncated = false;
@@ -181,7 +246,7 @@ class SuaBackupCatalog
         $maxDepth = max(0, (int) config('sua-backups.max_depth', 4));
 
         // Recorre la carpeta del equipo y anota cada carpeta que no se pudo abrir (sin permiso o desconectada)
-        $walk = function (string $path, int $depth) use (&$walk, &$backups, &$denied, &$truncated, $maxFiles, $maxDepth, $name): void {
+        $walk = function (string $path, int $depth) use (&$walk, &$backups, &$denied, &$truncated, $maxFiles, $maxDepth, $owner): void {
             $entries = $this->entries($path);
             if ($entries === null) {
                 $denied[] = $this->relative($path);
@@ -202,7 +267,7 @@ class SuaBackupCatalog
 
                         continue;
                     }
-                    $backups[] = $this->backup($entry, $name);
+                    $backups[] = $this->backup($entry, $owner);
                 }
             }
         };
@@ -220,10 +285,13 @@ class SuaBackupCatalog
         $rootDenied = in_array($this->relative($folder->getPathname()), $denied, true);
 
         return [
-            'key' => $this->token($name),
+            'key' => $this->token($owner),
             'name' => $name,
+            // Área (Nóminas, Contabilidad) y la ruta de su carpeta dentro de la compartida (lo que se anota en el historial)
+            'area' => $area,
+            'owner' => $owner,
             // Ruta completa de la carpeta del usuario, para encontrarla en el servidor
-            'path' => $this->root().DIRECTORY_SEPARATOR.$name,
+            'path' => $this->root().DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $owner),
             // full: se leyó todo · partial: alguna subcarpeta no se pudo abrir · none: la carpeta del equipo no se pudo abrir
             'access' => $rootDenied ? 'none' : ($denied === [] ? 'full' : 'partial'),
             'denied' => $denied,

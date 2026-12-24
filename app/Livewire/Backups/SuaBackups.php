@@ -885,6 +885,16 @@ class SuaBackups extends Component
         ];
     }
 
+    /** Lo que se anotó como de una persona: «NOMINAS/AXEL…», «CONTABILIDAD/AXEL…» o, de antes de las áreas, «AXEL…» */
+    private function ownersOf(string $person): array
+    {
+        $catalog = app(SuaBackupCatalog::class);
+
+        return SuaBackupEvent::query()->where('machine', '!=', '')->distinct()->pluck('machine')
+            ->filter(fn (string $machine): bool => Str::lower($catalog->personOf($machine)) === Str::lower($person))
+            ->push($person)->unique()->values()->all();
+    }
+
     /** Movimientos del periodo consultado (y del usuario elegido), del más reciente al más antiguo, con su resumen. */
     private function history(array $machines): array
     {
@@ -894,7 +904,8 @@ class SuaBackups extends Component
         $end = Carbon::parse($this->to, $zone)->endOfDay()->timezone($appZone);
         $query = SuaBackupEvent::query()
             ->whereBetween('occurred_at', [$start, $end])
-            ->when($this->historyMachine !== '', fn ($query) => $query->where('machine', $this->historyMachine));
+            // La persona elegida, con o sin área (lo anotado antes de NOMINAS y CONTABILIDAD quedó solo con el nombre)
+            ->when($this->historyMachine !== '', fn ($query) => $query->whereIn('machine', $this->ownersOf($this->historyMachine)));
 
         $counts = (clone $query)->selectRaw('type, COUNT(*) AS total')->groupBy('type')->pluck('total', 'type')->map(fn ($total): int => (int) $total);
         $events = (clone $query)->with('user:id,name,last_name')
@@ -915,12 +926,15 @@ class SuaBackups extends Component
             ['Avisos de acceso', $count([SuaBackupEvent::DENIED, SuaBackupEvent::OFFLINE, SuaBackupEvent::RENAME_FAILED])],
         ])->sortBy(fn (array $row): string => Str::lower(Str::ascii($row[0])))->values()->all();
 
-        // Usuarios para el filtro: los de la carpeta y los que ya solo están en el historial (su carpeta se borró)
+        // Usuarios para el filtro: los de la carpeta y los que ya solo están en el historial (su carpeta se borró), por su
+        // nombre (sin el área), con el área a un lado si la tiene
+        $catalog = app(SuaBackupCatalog::class);
+        $areaOf = collect($machines)->mapWithKeys(fn (array $item): array => [$item['name'] => $item['area'] ?? null]);
         $people = collect(array_column($machines, 'name'))
-            ->merge(SuaBackupEvent::query()->where('machine', '!=', '')->distinct()->pluck('machine'))
-            ->unique()->sort(fn (string $a, string $b): int => strnatcasecmp($a, $b))->values();
+            ->merge(SuaBackupEvent::query()->where('machine', '!=', '')->distinct()->pluck('machine')->map(fn (string $machine): string => $catalog->personOf($machine)))
+            ->filter()->unique()->sort(fn (string $a, string $b): int => strnatcasecmp($a, $b))->values();
         $peopleOptions = collect([['value' => '', 'label' => 'Toda la carpeta']])
-            ->merge($people->map(fn (string $name): array => ['value' => $name, 'label' => $name]))
+            ->merge($people->map(fn (string $name): array => ['value' => $name, 'label' => $name.($areaOf[$name] ?? null ? ' · '.$areaOf[$name] : '')]))
             ->all();
 
         return [

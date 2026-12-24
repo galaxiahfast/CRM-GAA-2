@@ -383,22 +383,38 @@
                 @elseif ($machines === [])
                     <section class="dash-card sua-message" role="status" data-testid="sua-empty">
                         <p class="dash-h2">Todavía no hay equipos</p>
-                        <p class="sua-muted">Cada equipo debe tener su propia carpeta dentro de {{ $root }}, con el nombre de la persona.</p>
+                        <p class="sua-muted">Cada equipo debe tener su propia carpeta, con el nombre de la persona, dentro de {{ $root }}\NOMINAS o {{ $root }}\CONTABILIDAD.</p>
                     </section>
                 @else
+                    @php $userAreas = collect($machines)->pluck('area')->filter()->unique()->sort()->values()->all(); @endphp
                     <section aria-label="Usuarios" class="min-w-0" x-data="{
-                        q: '',
-                        names: @js(array_column($machines, 'name')),
+                        q: '', area: '',
+                        names: @js(array_map(fn (array $item): string => trim($item['name'].' '.($item['area'] ?? '')), $machines)),
+                        areas: @js(array_column($machines, 'area')),
                         norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
-                        shows(index) { const words = this.norm(this.q).split(/\s+/).filter(Boolean); return words.every(word => this.norm(this.names[index]).includes(word)); },
+                        shows(index) {
+                            if (this.area !== '' && this.areas[index] !== this.area) return false;
+                            const words = this.norm(this.q).split(/\s+/).filter(Boolean);
+                            return words.every(word => this.norm(this.names[index]).includes(word));
+                        },
                     }">
                         <div class="dash-head">
                             <div class="min-w-0">
                                 <h2 class="dash-h2">Usuarios</h2>
-                                <p class="dash-muted">Cada carpeta es el equipo de una persona. Elige una fila para ver sus respaldos.</p>
+                                <p class="dash-muted">{{ $userAreas !== [] ? 'Cada carpeta dentro de '.collect($userAreas)->implode(' y ').' es el equipo de una persona.' : 'Cada carpeta es el equipo de una persona.' }} Elige una fila para ver sus respaldos.</p>
                             </div>
                         </div>
                         <div class="flex flex-col gap-[20px]">
+                            {{-- Áreas (Nóminas, Contabilidad): con un clic se ven solo las personas de esa área --}}
+                            @if (count($userAreas) > 1)
+                                <div class="flex flex-wrap gap-[15px]" role="group" aria-label="Área" data-testid="sua-areas">
+                                    @foreach (['' => 'Todas', ...array_combine($userAreas, $userAreas)] as $areaValue => $areaLabel)
+                                        @php $areaCount = $areaValue === '' ? count($machines) : collect($machines)->where('area', $areaValue)->count(); @endphp
+                                        <button type="button" @click="area = @js($areaValue)" :class="{ 'is-on': area === @js($areaValue) }" :aria-pressed="area === @js($areaValue) ? 'true' : 'false'"
+                                                class="dash-chip focus:outline-none focus:ring-0"><span>{{ $areaLabel }}</span><span style="opacity: .6;">{{ $digits((string) $areaCount) }}</span></button>
+                                    @endforeach
+                                </div>
+                            @endif
                             @if (count($machines) > 6)
                                 <label class="relative block">
                                     <span class="sr-only">Buscar usuario</span>
@@ -421,7 +437,14 @@
                                                     <td>
                                                         <span class="sua-person" title="{{ $item['path'] }}">
                                                             <img src="{{ $owners[$item['name']]['avatar'] ?? '' }}" alt="" class="sua-photo" loading="lazy">
-                                                            <span title="{{ $item['name'] }} · {{ $item['path'] }}">{{ $item['name'] }}</span>
+                                                            @if (! empty($item['area']))
+                                                                <span class="sua-stack" title="{{ $item['name'] }} · {{ $item['path'] }}">
+                                                                    <span>{{ $item['name'] }}</span>
+                                                                    <span class="sua-muted">{{ $item['area'] }}</span>
+                                                                </span>
+                                                            @else
+                                                                <span title="{{ $item['name'] }} · {{ $item['path'] }}">{{ $item['name'] }}</span>
+                                                            @endif
                                                         </span>
                                                     </td>
                                                     @php
@@ -572,7 +595,8 @@
                         <section aria-label="Respaldos sueltos en la raíz" class="min-w-0" data-testid="sua-loose">
                             <div class="dash-head">
                                 <div class="min-w-0">
-                                    <h2 class="dash-h2">{{ $looseOne ? 'Respaldo suelto en la raíz' : count($looseFiles).' respaldos sueltos en la raíz' }}</h2>
+                                    @php $looseWhere = collect($looseFiles)->every(fn (array $file): bool => $file['folder'] === '') ? 'en la raíz' : 'fuera de la carpeta de una persona'; @endphp
+                                    <h2 class="dash-h2">{{ $looseOne ? 'Respaldo suelto '.$looseWhere : count($looseFiles).' respaldos sueltos '.$looseWhere }}</h2>
                                     <p class="dash-muted">{{ $looseOne ? 'Está fuera de las carpetas de las personas: muévelo a la carpeta de quien lo hizo para verlo aquí.' : 'Están fuera de las carpetas de las personas: muévelos a la carpeta de quien los hizo para verlos aquí.' }}</p>
                                 </div>
                             </div>
@@ -586,10 +610,10 @@
                                         <tbody>
                                             @foreach ($looseFiles as $file)
                                                 @php
-                                                    $fullPath = $root.DIRECTORY_SEPARATOR.$file['name'];
+                                                    $fullPath = $root.DIRECTORY_SEPARATOR.($file['folder'] !== '' ? $file['folder'].DIRECTORY_SEPARATOR : '').$file['name'];
                                                     $tip = ['path' => $fullPath, 'note' => 'Se guardó el '.$dateTime($file['modified_at']).' · '.$bytes($file['bytes'])];
                                                 @endphp
-                                                <tr wire:key="sua-loose-{{ md5($file['name']) }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
+                                                <tr wire:key="sua-loose-{{ $file['token'] }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                                     <td>{{ $digits($dateTime($file['modified_at'])) }}</td>
                                                     {{-- Arriba el archivo y abajo lo que pesa --}}
                                                     <td>
@@ -733,7 +757,9 @@
                                                 @if ($showUser)
                                                     <td>
                                                         <span class="sua-stack">
-                                                            <span class="{{ $event->machine === '' ? 'sua-muted' : '' }}">{{ $event->machine ?: 'Raíz' }}</span>
+                                                            @php $eventArea = str_contains($event->machine, '/') ? (config('sua-backups.areas')[\Illuminate\Support\Str::upper(\Illuminate\Support\Str::before($event->machine, '/'))] ?? null) : null; @endphp
+                                                            <span class="{{ $event->machine === '' ? 'sua-muted' : '' }}">{{ $event->machine !== '' ? basename($event->machine) : 'Raíz' }}</span>
+                                                            @if ($eventArea)<span class="sua-muted">{{ $eventArea }}</span>@endif
                                                             <span class="sua-muted">{{ $fullPath }}</span>
                                                         </span>
                                                     </td>

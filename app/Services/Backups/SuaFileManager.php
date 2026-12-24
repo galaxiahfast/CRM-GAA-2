@@ -423,8 +423,10 @@ class SuaFileManager
     /** El inventario pasa a la ruta nueva (la carpeta y todo lo que tiene dentro) */
     private function retarget(string $from, string $to): void
     {
-        // Todo lo de adentro es del mismo usuario (la primera carpeta de la ruta); se filtra aquí sin LIKE
-        $rows = SuaBackupEntry::query()->where('machine', $this->machineOf($from, true))->get();
+        // Todo lo de adentro es del mismo usuario (su carpeta); se filtra aquí sin LIKE. Un área entera (NOMINAS) tiene a
+        // varias personas: se revisan todas
+        $owner = $this->machineOf($from, true);
+        $rows = SuaBackupEntry::query()->when($owner !== '', fn ($query) => $query->where('machine', $owner))->get();
         foreach ($rows as $row) {
             if (! $this->same($row->relative_path, $from) && ! $this->inside($row->relative_path, $from)) {
                 continue;
@@ -454,7 +456,7 @@ class SuaFileManager
 
     private function machineOf(string $relative, bool $isDir): string
     {
-        return str_contains($relative, '/') ? Str::before($relative, '/') : ($isDir ? $relative : '');
+        return $this->catalog->machineOf($relative, $isDir);
     }
 
     /**
