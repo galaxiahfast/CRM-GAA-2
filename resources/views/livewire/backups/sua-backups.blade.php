@@ -123,10 +123,22 @@
         /* Barra de Usuarios dentro de su tarjeta: el filtro de área y el buscador en la misma fila (abajo en
            pantallas angostas), con 20px alrededor y una línea que la separa de la tabla */
         [data-sua-backups] .sua-users-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 20px; border-bottom: 1px solid var(--panel-border); }
-        [data-sua-backups] .sua-users-areas { flex: 0 1 260px; min-width: 0; }
+        /* Los dos buscadores (Usuarios y respaldos del usuario) a la izquierda y del mismo ancho: lo de la derecha mide
+           lo mismo en las dos barras (el área, o el año y el mes: 140 + 15 + 200 = 355px) y se queda a la derecha */
+        [data-sua-backups] .sua-users-bar > .sua-users-areas,
+        [data-sua-backups] .sua-users-bar > .sua-pickers { flex: 0 1 355px; min-width: 0; margin-left: auto; }
+        [data-sua-backups] .sua-users-bar > .sua-pickers { flex-wrap: nowrap; }
+        [data-sua-backups] .sua-users-bar > .sua-pickers .sua-picker-year { flex: 0 1 140px; }
+        [data-sua-backups] .sua-users-bar > .sua-pickers .sua-picker-month { flex: 1 1 200px; }
+        /* Si no caben en un renglón (300 + 20 + 355 = 675px), lo de la derecha baja y ocupa todo el ancho */
+        [data-sua-backups] .sua-users-bar { container-type: inline-size; }
+        @container (max-width: 674.98px) {
+            [data-sua-backups] .sua-users-bar > .sua-users-areas,
+            [data-sua-backups] .sua-users-bar > .sua-pickers { flex-basis: 100%; margin-left: 0; }
+        }
         [data-sua-backups] .sua-users-areas .sua-picker { width: 100%; }
         [data-sua-backups] .sua-users tfoot td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        [data-sua-backups] .sua-users-search { flex: 1 1 260px; min-width: 0; }
+        [data-sua-backups] .sua-users-search { flex: 1 1 300px; min-width: 0; }
         /* Respaldos del usuario elegido: encabezado y pie con 20px arriba y abajo (van más abajo, junto a los de Usuarios, para
            ganarle a los 40px generales); la fila de «ninguno coincide» y el mes sin respaldos, dentro de la tarjeta */
         [data-sua-backups] .sua-user-files tbody tr.sua-files-none td { padding-top: 40px; padding-bottom: 40px; text-align: center; }
@@ -480,7 +492,15 @@
                                 {{-- Dentro de la tarjeta, arriba de la tabla: las áreas a la izquierda y el buscador ocupa lo que queda --}}
                                 @if (count($userAreas) > 1 || count($machines) > 6)
                                     <div class="sua-users-bar">
-                                    {{-- Filtro de área (Nóminas, Contabilidad y las que se agreguen después): una lista desplegable --}}
+                                    {{-- A la izquierda, el buscador (mismo ancho que el de los respaldos del usuario) --}}
+                                    @if (count($machines) > 6)
+                                        <label class="sua-users-search relative block">
+                                            <span class="sr-only">Buscar usuario</span>
+                                            <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                                            <input type="search" x-model="q" autocomplete="off" placeholder="Buscar usuario..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                                        </label>
+                                    @endif
+                                    {{-- A la derecha, el filtro de área (Nóminas, Contabilidad y las que se agreguen después): una lista desplegable --}}
                                     @if (count($userAreas) > 1)
                                         @php
                                             $areaOptions = collect([['value' => '', 'label' => 'Todas las áreas · '.count($machines)]])
@@ -490,13 +510,6 @@
                                         <div class="sua-users-areas" data-testid="sua-areas" @panel-select.window="pickArea($event, $el)">
                                             <x-panel-select id="sua-user-area" label="Área" :selected="''" :options="$areaOptions" marked floating class="sua-picker" />
                                         </div>
-                                    @endif
-                                    @if (count($machines) > 6)
-                                        <label class="sua-users-search relative block">
-                                            <span class="sr-only">Buscar usuario</span>
-                                            <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
-                                            <input type="search" x-model="q" autocomplete="off" placeholder="Buscar usuario..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
-                                        </label>
                                     @endif
                                     </div>
                                 @endif
@@ -629,6 +642,14 @@
                                     }">
                                         {{-- Año y mes por separado (por omisión los actuales; con los menús se navega hacia atrás) y el buscador --}}
                                         <div class="sua-users-bar" data-testid="sua-files-bar">
+                                            {{-- A la izquierda, el buscador; a la derecha, el año y el mes --}}
+                                            @if ($monthBackups !== [])
+                                                <label class="sua-users-search relative block">
+                                                    <span class="sr-only">Buscar respaldo</span>
+                                                    <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                                                    <input type="search" x-model="q" autocomplete="off" placeholder="Buscar archivo o empresa..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                                                </label>
+                                            @endif
                                             <div class="sua-pickers">
                                                 <x-panel-select id="sua-year" label="Año de los respaldos" property="year" marked floating
                                                     :options="collect($years)->map(fn ($item) => ['value' => $item['value'], 'label' => $item['value']])->all()"
@@ -637,13 +658,6 @@
                                                     :options="collect($months)->map(fn ($item) => ['value' => $item['value'], 'label' => $monthOnly($item['value'])])->all()"
                                                     class="sua-picker-month" />
                                             </div>
-                                            @if ($monthBackups !== [])
-                                                <label class="sua-users-search relative block">
-                                                    <span class="sr-only">Buscar respaldo</span>
-                                                    <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
-                                                    <input type="search" x-model="q" autocomplete="off" placeholder="Buscar archivo o empresa..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
-                                                </label>
-                                            @endif
                                         </div>
                                         @if ($monthBackups === [])
                                             <p class="sua-card-empty sua-muted" role="status" data-testid="sua-month-empty">Sin respaldos en {{ \Illuminate\Support\Str::lower($monthName($month)) }}. Elige otro mes o año para ver los anteriores.</p>
