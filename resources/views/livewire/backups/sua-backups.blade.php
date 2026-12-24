@@ -130,18 +130,21 @@
         [data-sua-backups] .sua-users-bar > .sua-pickers { flex-wrap: nowrap; }
         [data-sua-backups] .sua-users-bar > .sua-pickers .sua-picker-year { flex: 0 1 140px; }
         [data-sua-backups] .sua-users-bar > .sua-pickers .sua-picker-month { flex: 1 1 200px; }
+        /* Si en una barra no hay desplegable, el buscador conserva el mismo ancho que en las otras */
+        [data-sua-backups] .sua-users-bar > .sua-users-search:only-child { flex: 0 1 calc(100% - 375px); }
         /* Si no caben en un renglón (300 + 20 + 355 = 675px), lo de la derecha baja y ocupa todo el ancho */
         [data-sua-backups] .sua-users-bar { container-type: inline-size; }
         @container (max-width: 674.98px) {
             [data-sua-backups] .sua-users-bar > .sua-users-areas,
             [data-sua-backups] .sua-users-bar > .sua-pickers { flex-basis: 100%; margin-left: 0; }
+            [data-sua-backups] .sua-users-bar > .sua-users-search:only-child { flex-basis: 100%; }
         }
         [data-sua-backups] .sua-users-areas .sua-picker { width: 100%; }
         [data-sua-backups] .sua-users tfoot td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         [data-sua-backups] .sua-users-search { flex: 1 1 300px; min-width: 0; }
-        /* Respaldos del usuario elegido: encabezado y pie con 20px arriba y abajo (van más abajo, junto a los de Usuarios, para
+        /* Tablas con barra de búsqueda (respaldos del usuario y sueltos): encabezado y pie con 20px arriba y abajo (van más abajo, junto a los de Usuarios, para
            ganarle a los 40px generales); la fila de «ninguno coincide» y el mes sin respaldos, dentro de la tarjeta */
-        [data-sua-backups] .sua-user-files tbody tr.sua-files-none td { padding-top: 40px; padding-bottom: 40px; text-align: center; }
+        [data-sua-backups] .sua-barred tbody tr.sua-files-none td { padding-top: 40px; padding-bottom: 40px; text-align: center; }
         [data-sua-backups] .sua-card-empty { padding: 40px 20px; line-height: calc(.7em + 20px); text-align: center; }
         @container sua-users (max-width: 939px) {
             [data-sua-backups] .sua-users .sua-wide { display: none; }
@@ -198,8 +201,8 @@
         /* En Usuarios, 20px (la barra de búsqueda ya le da aire arriba) */
         [data-sua-backups] .sua-users th,
         [data-sua-backups] .sua-users tfoot td,
-        [data-sua-backups] .sua-user-files th,
-        [data-sua-backups] .sua-user-files tfoot td { padding-top: 20px; padding-bottom: 20px; }
+        [data-sua-backups] .sua-barred th,
+        [data-sua-backups] .sua-barred tfoot td { padding-top: 20px; padding-bottom: 20px; }
         /* Pie de Usuarios: una línea lo separa de las filas */
         [data-sua-backups] .sua-users tfoot td { border-top: 1px solid var(--panel-border); }
         [data-sua-backups] .sua-files tfoot td { border-top: 1px solid var(--panel-border); font-weight: 600; }
@@ -663,7 +666,7 @@
                                             <p class="sua-card-empty sua-muted" role="status" data-testid="sua-month-empty">Sin respaldos en {{ \Illuminate\Support\Str::lower($monthName($month)) }}. Elige otro mes o año para ver los anteriores.</p>
                                         @else
                                         <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit="4" x-data x-init="$nextTick(() => window.suaFit?.($el, 4))">
-                                            <table class="sua-table sua-files sua-user-files">
+                                            <table class="sua-table sua-files sua-barred">
                                                 <colgroup><col style="width: 20%;"><col><col style="width: 14%;"><col style="width: 25%;"></colgroup>
                                                 <thead>
                                                     <tr><th scope="col">Fecha</th><th scope="col">Archivo/Empresa</th><th scope="col">Peso</th><th scope="col">Acción</th></tr>
@@ -741,9 +744,55 @@
                                     <p class="dash-muted">{{ $looseOne ? 'Está fuera de las carpetas de las personas: muévelo a la carpeta de quien lo hizo para verlo aquí.' : 'Están fuera de las carpetas de las personas: muévelos a la carpeta de quien los hizo para verlos aquí.' }}</p>
                                 </div>
                             </div>
-                            <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
-                                <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit x-data x-init="$nextTick(() => window.suaFit?.($el))">
-                                    <table class="sua-table sua-files sua-loose">
+                            @php
+                                // Dónde está cada suelto: en la raíz o dentro de un área (Nóminas, Contabilidad…)
+                                $placeOf = fn (array $file): string => $file['folder'] === '' ? 'Raíz' : (config('sua-backups.areas.'.mb_strtoupper($file['folder'])) ?? $file['folder']);
+                                $loosePlaces = collect($looseFiles)->map($placeOf)->unique()->values()->all();
+                                $placeOptions = collect([['value' => '', 'label' => 'Todas las ubicaciones · '.count($looseFiles)]])
+                                    ->merge(collect($loosePlaces)->map(fn (string $place): array => ['value' => $place, 'label' => $place.' · '.collect($looseFiles)->filter(fn ($file) => $placeOf($file) === $place)->count()]))
+                                    ->all();
+                            @endphp
+                            {{-- Igual que Usuarios y los respaldos del usuario: arriba, dentro de la tarjeta, el buscador a la izquierda y
+                                 (si hay sueltos en más de un lugar) la ubicación a la derecha; 4 filas a la vez y el Total de lo que coincide --}}
+                            <div class="dash-card sua-table-card min-w-0 !p-0" data-testid="sua-loose-card" x-data="{
+                                q: '',
+                                place: '',
+                                norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
+                                match(row) {
+                                    if (this.place !== '' && row.dataset.place !== this.place) return false;
+                                    const words = this.norm(this.q).split(/\s+/).filter(Boolean);
+                                    return words.every(word => this.norm(row.dataset.search).includes(word));
+                                },
+                                found() { this.q; this.place; return [...this.$root.querySelectorAll('tbody tr[data-search]')].filter(row => this.match(row)); },
+                                get totals() { const rows = this.found(); return { files: rows.length, bytes: rows.reduce((sum, row) => sum + Number(row.dataset.bytes || 0), 0) }; },
+                                pickPlace(event, wrap) {
+                                    const select = wrap.querySelector('[x-data]');
+                                    const list = event.target.closest?.('[data-panel-select-list]');
+                                    if (select && (select.contains(event.target) || (list && list.getAttribute('data-panel-select-list') === Alpine.$data(select).uid))) this.place = event.detail.value;
+                                },
+                                size(value) {
+                                    if (value <= 0) return '0 B';
+                                    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+                                    const power = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
+                                    return (value / 1024 ** power).toLocaleString('en-US', { minimumFractionDigits: power ? 1 : 0, maximumFractionDigits: power ? 1 : 0 }) + ' ' + units[power];
+                                },
+                                dg(text) { return '<span class=&quot;sua-num&quot;>' + String(text).replace(/\d/g, '<span class=&quot;sua-dg&quot;>$&</span>') + '</span>'; },
+                                plural(count, one, many) { return count + ' ' + (count === 1 ? one : many); },
+                            }">
+                                <div class="sua-users-bar" data-testid="sua-loose-bar">
+                                    <label class="sua-users-search relative block">
+                                        <span class="sr-only">Buscar respaldo suelto</span>
+                                        <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                                        <input type="search" x-model="q" autocomplete="off" placeholder="Buscar archivo o fecha..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                                    </label>
+                                    @if (count($loosePlaces) > 1)
+                                        <div class="sua-users-areas" data-testid="sua-loose-places" @panel-select.window="pickPlace($event, $el)">
+                                            <x-panel-select id="sua-loose-place" label="Ubicación" :selected="''" :options="$placeOptions" marked floating class="sua-picker" />
+                                        </div>
+                                    @endif
+                                </div>
+                                <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit="4" x-data x-init="$nextTick(() => window.suaFit?.($el, 4))">
+                                    <table class="sua-table sua-files sua-loose sua-barred">
                                         <colgroup><col style="width: 22%;"><col><col style="width: 28%;"></colgroup>
                                         <thead>
                                             <tr><th scope="col">Fecha</th><th scope="col">Archivo/Peso</th><th scope="col">Acción</th></tr>
@@ -754,7 +803,7 @@
                                                     $fullPath = $root.DIRECTORY_SEPARATOR.($file['folder'] !== '' ? $file['folder'].DIRECTORY_SEPARATOR : '').$file['name'];
                                                     $tip = ['path' => $fullPath, 'note' => 'Se guardó el '.$dateTime($file['modified_at']).' · '.$bytes($file['bytes'])];
                                                 @endphp
-                                                <tr wire:key="sua-loose-{{ $file['token'] }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
+                                                <tr wire:key="sua-loose-{{ $file['token'] }}" data-search="{{ $file['name'] }} {{ $dateTime($file['modified_at']) }} {{ $placeOf($file) }}" data-place="{{ $placeOf($file) }}" data-bytes="{{ $file['bytes'] }}" x-show="match($el)" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                                     <td>{{ $digits($dateTime($file['modified_at'])) }}</td>
                                                     {{-- Arriba el archivo y abajo lo que pesa --}}
                                                     <td>
@@ -772,11 +821,15 @@
                                                     </td>
                                                 </tr>
                                             @endforeach
+                                            <tr class="sua-files-none" x-show="totals.files === 0" x-cloak data-testid="sua-loose-none">
+                                                <td colspan="3" class="sua-muted">Ningún respaldo suelto coincide con la búsqueda.</td>
+                                            </tr>
                                         </tbody>
+                                        {{-- Pie: totales (con una búsqueda, de lo que coincide) --}}
                                         <tfoot>
                                             <tr>
                                                 <td>Total</td>
-                                                <td>{{ $digits($plural(count($looseFiles), 'archivo', 'archivos')) }} · {{ $digits($bytes((int) collect($looseFiles)->sum('bytes'))) }}</td>
+                                                <td x-html="dg(plural(totals.files, 'archivo', 'archivos')) + ' · ' + dg(size(totals.bytes))">{{ $digits($plural(count($looseFiles), 'archivo', 'archivos')) }} · {{ $digits($bytes((int) collect($looseFiles)->sum('bytes'))) }}</td>
                                                 <td></td>
                                             </tr>
                                         </tfoot>
