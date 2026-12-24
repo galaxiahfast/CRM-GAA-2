@@ -11,11 +11,8 @@
     $folderCount = count($browse['folders']);
     $fileCount = count($browse['files']);
     $folderBytes = (int) collect($browse['files'])->sum('bytes');
-    $totalText = collect([
-        $folderCount ? $plural($folderCount, 'carpeta', 'carpetas') : null,
-        $fileCount ? $plural($fileCount, 'archivo', 'archivos') : null,
-        $fileCount ? $bytes($folderBytes) : null,
-    ])->filter()->implode(' · ');
+    // Lo más reciente de la carpeta abierta (para el pie, abajo de «Modificado»)
+    $folderLatest = collect($browse['folders'])->merge($browse['files'])->pluck('modified_at')->filter()->max();
     $uploadFailed = 'No se pudo subir. Vuelve a intentarlo; si sigue fallando, revisa la conexión con el servidor.';
     $backIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0 6-6m-6 6 6 6" /></svg>';
     $upIcon = '<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5m0 0-6 6m6-6 6 6" /></svg>';
@@ -59,7 +56,6 @@
     [data-sua-backups] .sua-browser :is(th, td):not(:first-child) { text-align: center; }
     /* «Nombre» arriba de los nombres (después del icono de 40px y sus 20px), no flotando en medio de la columna */
     [data-sua-backups] .sua-browser th:first-child { padding-left: 80px; text-align: left; }
-    /* Pie (.sua-ex-foot): una línea lo separa de las filas; «Total» a la izquierda y la cuenta a la derecha, bajo los iconos */
     [data-sua-backups] .sua-browser td:not(:first-child) .sua-stack { align-items: center; }
     [data-sua-backups] .sua-browser .sua-actions { justify-content: center; }
     [data-sua-backups] .sua-browser tbody tr { cursor: pointer; }
@@ -80,7 +76,13 @@
     [data-sua-backups] .sua-ex-list { --sua-ex-height: 403px; --sua-head: 55px; }
     [data-sua-backups] .sua-ex-scroll { height: var(--sua-ex-height); overflow: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scroll-padding-top: var(--sua-head); }
     [data-sua-backups] .sua-ex-scroll tbody tr { scroll-snap-align: start; }
-    [data-sua-backups] .sua-ex-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px; line-height: 15px; }
+    /* El pie es una tabla con las mismas columnas que la de arriba, así cada dato queda bajo la suya: el total junto a «Nombre»
+       (después del icono), lo más reciente bajo «Modificado» y el peso bajo «Acción». La de arriba siempre reserva el lugar de su barra de
+       desplazamiento (3px) y el pie deja esos mismos 3px a la derecha, para que las columnas no se corran */
+    [data-sua-backups] .sua-ex-scroll { scrollbar-gutter: stable; }
+    [data-sua-backups] .sua-ex-foot { overflow: hidden; padding-right: 3px; }
+    [data-sua-backups] .sua-ex-foot .sua-browser td { padding-top: 20px; padding-bottom: 20px; border-top: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    [data-sua-backups] .sua-ex-foot .sua-browser td:first-child { padding-left: 80px; }
     /* Carpeta vacía: el aviso en lugar de la tabla, del mismo alto */
     [data-sua-backups] .sua-folder-empty { display: flex; height: var(--sua-ex-height); align-items: center; justify-content: center; padding: 20px; line-height: calc(.7em + 20px); text-align: center; }
     /* Mientras se abre otra carpeta, la tabla se aclara y no se puede presionar (así se nota que el clic sí se tomó) */
@@ -283,8 +285,19 @@
                 </div>
             @endif
             </div>
-            {{-- Pie: siempre al fondo de la tarjeta, haya una fila o muchas --}}
-            <div class="sua-ex-foot" data-testid="sua-folder-total"><span>Total</span><span>{{ $folderCount + $fileCount === 0 ? 'Vacía' : $digits($totalText) }}</span></div>
+            {{-- Pie: siempre al fondo de la tarjeta, haya una fila o muchas, alineado a las columnas de la tabla --}}
+            <div class="sua-ex-foot" data-testid="sua-folder-total">
+                <table class="sua-table sua-browser" role="presentation">
+                    <colgroup><col><col style="width: 190px;"><col style="width: 260px;"></colgroup>
+                    <tfoot>
+                        <tr>
+                            <td>Total: {{ $folderCount + $fileCount === 0 ? 'Vacía' : $digits(collect([$folderCount ? $plural($folderCount, 'carpeta', 'carpetas') : null, $fileCount ? $plural($fileCount, 'archivo', 'archivos') : null])->filter()->implode(' · ')) }}</td>
+                            <td title="Lo más reciente de la carpeta">{{ $folderLatest ? $digits($dateTime($folderLatest)) : '—' }}</td>
+                            <td title="Lo que pesan los archivos de esta carpeta">{{ $fileCount ? $digits($bytes($folderBytes)) : '—' }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
 
 
             {{-- Menú del icono de agregar de una carpeta --}}
