@@ -87,7 +87,8 @@
         /* Tablas: 20px en cada celda; en pantallas angostas se desplazan a los lados, nunca se cortan */
         [data-sua-backups] .sua-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; line-height: 15px; }
         [data-sua-backups] .sua-table :is(th, td) { padding: 20px; text-align: left; vertical-align: middle; }
-        [data-sua-backups] .sua-table th { font-weight: 400; color: var(--dash-muted); white-space: nowrap; }
+        /* El encabezado siempre en un renglón: si no cabe, se corta con «…» */
+        [data-sua-backups] .sua-table th { font-weight: 400; color: var(--dash-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         [data-sua-backups] .sua-table tbody td { border-top: 1px solid var(--panel-border); }
         /* Las tablas son solo blancas (o negras en el tema oscuro): ni el encabezado, ni las filas, ni el paso del cursor
            llevan gris. La fila elegida se marca con el nombre y las iniciales en azul fuerte. */
@@ -114,6 +115,8 @@
            Coincidencia se reparten lo que queda. (En columnas de tabla Chrome no respeta max() con porcentajes.) */
         [data-sua-backups] .sua-users .sua-w-user { width: 370px; }
         [data-sua-backups] .sua-users .sua-w-date { width: 190px; }
+        /* Lo que mide «Coincidencia» con sus 20px a cada lado, para que el encabezado quepa en un renglón */
+        [data-sua-backups] .sua-users .sua-w-coin { width: 150px; }
         /* Si la tabla mide menos de 940px (pantallas angostas, o con el Resumen a un lado) se esconden Respaldos y Peso: ya
            aparecen arriba de la tabla de respaldos del usuario elegido. Así nada se sale de su celda */
         [data-sua-backups] .sua-users-box { container: sua-users / inline-size; }
@@ -126,7 +129,7 @@
             [data-sua-backups] .sua-users .sua-wide { display: none; }
             [data-sua-backups] .sua-users .sua-w-user { width: auto; }
             [data-sua-backups] .sua-users .sua-w-date { width: 26%; }
-            [data-sua-backups] .sua-users .sua-w-coin { width: 20%; }
+            [data-sua-backups] .sua-users .sua-w-coin { width: 150px; }
         }
         /* Todo centrado menos el nombre, para que las filas queden alineadas en columna; el título Usuario sí va en medio */
         [data-sua-backups] .sua-users :is(th, td):not(:first-child),
@@ -164,13 +167,10 @@
         [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll)::-webkit-scrollbar-track { margin-top: var(--sua-head, 0px); margin-bottom: max(var(--sua-foot, 0px), 20px); }
         [data-sua-backups] [data-sua-fit].is-scrolling { overflow-y: auto; scroll-snap-type: y mandatory; scroll-padding-top: var(--sua-head, 0px); scroll-padding-bottom: var(--sua-foot, 0px); }
         [data-sua-backups] [data-sua-fit].is-scrolling tbody tr { scroll-snap-align: start; }
-        /* La línea del encabezado va justo debajo de él y tapa 1px más: si al desplazar la línea de una fila queda a medio
-           píxel del encabezado, se esconde detrás y no se ve doble */
-        [data-sua-backups] :is([data-sua-fit].is-scrolling, .sua-ex-scroll) thead th { position: sticky; top: 0; z-index: 2; background: var(--panel-surface); box-shadow: 0 1px 0 var(--panel-border), 0 2px 0 var(--panel-surface); }
-        /* Una sola línea bajo el encabezado: la del encabezado; cada fila lleva su línea abajo (no arriba), así la fila
-           que queda pegada al encabezado al desplazar no suma otra */
-        [data-sua-backups] :is([data-sua-fit].is-scrolling, .sua-ex-scroll) tbody td { border-top: 0; border-bottom: 1px solid var(--panel-border); }
-        [data-sua-backups] :is([data-sua-fit].is-scrolling, .sua-ex-scroll) tbody tr:last-child td { border-bottom: 0; }
+        /* Las líneas son bordes de verdad (una sombra se ve borrosa y a veces de 2px): cada fila lleva la suya arriba. Al
+           desplazar, las filas se acomodan justo debajo del encabezado, así la línea de la primera que se ve es la del
+           encabezado; la de la fila que queda debajo del Total se esconde detrás de la línea del pie, en el mismo lugar */
+        [data-sua-backups] :is([data-sua-fit].is-scrolling, .sua-ex-scroll) thead th { position: sticky; top: 0; z-index: 2; background: var(--panel-surface); }
         [data-sua-backups] [data-sua-fit].is-scrolling tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--panel-surface); }
         /* Encabezado y pie con 40px arriba y abajo */
         [data-sua-backups] .sua-table th,
@@ -910,8 +910,9 @@
                 frame = null;
                 const table = box.querySelector('table');
                 if (! table) return;
-                const head = table.tHead?.offsetHeight ?? 0;
-                const foot = table.tFoot?.offsetHeight ?? 0;
+                // (con decimales: así las filas se acomodan exactas bajo el encabezado y no asoma media línea)
+                const head = table.tHead?.getBoundingClientRect().height ?? 0;
+                const foot = table.tFoot?.getBoundingClientRect().height ?? 0;
                 const rows = [...(table.tBodies[0]?.rows ?? [])].filter(row => row.getClientRects().length > 0);
                 const more = rows.length > visible;
                 box.style.setProperty('--sua-head', head + 'px');
@@ -921,7 +922,7 @@
                 const shown = rows.slice(0, visible).reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
                 // (más lo que ocupa la barra horizontal, si la hay)
                 const bar = box.offsetHeight - box.clientHeight;
-                box.style.maxHeight = Math.ceil(head + shown + foot + Math.max(0, bar)) + 'px';
+                box.style.maxHeight = (head + shown + foot + Math.max(0, bar)) + 'px';
             };
             // (en cuanto termina el cambio, sin esperar al siguiente cuadro de la pantalla)
             const later = () => { frame ??= setTimeout(fit, 0); };

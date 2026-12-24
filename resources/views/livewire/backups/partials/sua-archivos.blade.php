@@ -76,7 +76,7 @@
        86px; las demás 87px). Con más de 5, las filas se desplazan dentro (y se acomodan de fila en fila) y el encabezado se
        queda fijo; el Total va abajo, fuera del scroll, siempre en el mismo lugar */
     [data-sua-backups] .sua-ex-list { --sua-ex-height: 529px; --sua-head: 95px; }
-    [data-sua-backups] .sua-ex-scroll { height: var(--sua-ex-height); overflow: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scroll-padding-top: 95px; }
+    [data-sua-backups] .sua-ex-scroll { height: var(--sua-ex-height); overflow: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scroll-padding-top: var(--sua-head); }
     [data-sua-backups] .sua-ex-scroll tbody tr { scroll-snap-align: start; }
     [data-sua-backups] .sua-ex-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 40px 20px; line-height: 15px; }
     /* Carpeta vacía: el aviso en lugar de la tabla, del mismo alto */
