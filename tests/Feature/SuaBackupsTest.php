@@ -120,6 +120,8 @@ class SuaBackupsTest extends TestCase
         $this->file('NOMINAS/SUELTO.TBK', 'suelto', '2026-12-19 10:00:00');
         $this->file('RESPSUA.TBK', 'raiz', '2026-12-18 10:00:00');
         $this->file('EQUIPO SIN AREA/RESPSUA.TBK', 'otro', '2026-12-17 10:00:00');
+        // Un área recién creada, todavía sin personas
+        File::ensureDirectoryExists($this->root.'/AUDITORIA');
 
         $catalog = app(SuaBackupCatalog::class);
         $data = $catalog->catalog(true);
@@ -127,6 +129,8 @@ class SuaBackupsTest extends TestCase
         // Las áreas no son personas: cada carpeta de adentro sí (y una carpeta de la raíz que no es área sigue siendo una)
         $this->assertSame(['ANASTACIO MAY KU', 'AXEL BLADIMIR DZUL PAT', 'EQUIPO SIN AREA', 'LIZET NAYELI POOL CHIN'], array_column($data['machines'], 'name'));
         $this->assertSame(['Contabilidad', 'Nóminas', null, 'Contabilidad'], array_column($data['machines'], 'area'));
+        // El área sin personas también se anota (para poder elegirla en el filtro), pero no es una persona
+        $this->assertEqualsCanonicalizing(['Nóminas', 'Contabilidad', 'Auditoría'], $data['areas']);
         $this->assertSame(['CONTABILIDAD/ANASTACIO MAY KU', 'NOMINAS/AXEL BLADIMIR DZUL PAT', 'EQUIPO SIN AREA', 'CONTABILIDAD/LIZET NAYELI POOL CHIN'], array_column($data['machines'], 'owner'));
         // (el área se reconoce sin importar mayúsculas)
         $this->assertSame('Nóminas', $catalog->areaOf('nominas'));
@@ -156,7 +160,7 @@ class SuaBackupsTest extends TestCase
         Livewire::actingAs($admin)->test(SuaBackups::class)
             ->assertSee(['AXEL BLADIMIR DZUL PAT', 'ANASTACIO MAY KU', 'Nóminas', 'Contabilidad'])
             // El filtro de área es una lista desplegable (sus opciones van en el código de la página)
-            ->assertSeeHtml(['data-testid="sua-areas"', 'id="sua-user-area"', 'Todas las \\\\u00e1reas \\\\u00b7 4', 'Contabilidad \\\\u00b7 2', 'N\\\\u00f3minas \\\\u00b7 1'])
+            ->assertSeeHtml(['data-testid="sua-areas"', 'id="sua-user-area"', 'Todas las \\\\u00e1reas \\\\u00b7 4', 'Contabilidad \\\\u00b7 2', 'N\\\\u00f3minas \\\\u00b7 1', 'Auditor\\\\u00eda \\\\u00b7 0', 'data-testid="sua-users-none"'])
             ->assertSee('Una carpeta por persona. Elige una para ver sus respaldos.')
             ->assertSeeHtml('Total de usuarios: <span class="sua-num"><span class="sua-dg">4</span></span>')
             ->assertSee('respaldos sueltos fuera de la carpeta de una persona');

@@ -143,6 +143,8 @@
         [data-sua-backups] .sua-files .sua-stack > span { max-width: 100%; }
         [data-sua-backups] .sua-files .sua-actions { justify-content: center; }
         [data-sua-backups] .sua-users tbody tr { cursor: pointer; }
+        [data-sua-backups] .sua-users tbody tr.sua-users-none { cursor: default; }
+        [data-sua-backups] .sua-users tbody tr.sua-users-none td { padding-top: 40px; padding-bottom: 40px; text-align: center; white-space: normal; line-height: calc(.7em + 20px); }
         [data-sua-backups] .sua-users tbody tr:focus { outline: none; }
         /* La fila elegida se marca con un fondo apenas distinto (en las celdas: así no tapa las esquinas de la tarjeta) */
         [data-sua-backups] .sua-users tbody td { transition: background-color 150ms ease; }
@@ -420,10 +422,10 @@
                 @elseif ($machines === [])
                     <section class="dash-card sua-message" role="status" data-testid="sua-empty">
                         <p class="dash-h2">Todavía no hay equipos</p>
-                        <p class="sua-muted">Cada equipo debe tener su propia carpeta, con el nombre de la persona, dentro de {{ $root }}\NOMINAS o {{ $root }}\CONTABILIDAD.</p>
+                        <p class="sua-muted">Cada equipo debe tener su propia carpeta, con el nombre de la persona, dentro de su área: {{ collect(config('sua-backups.areas', []))->keys()->map(fn ($folder) => $root.'\\'.$folder)->implode(', ') }}.</p>
                     </section>
                 @else
-                    @php $userAreas = collect($machines)->pluck('area')->filter()->unique()->sort()->values()->all(); @endphp
+                    @php $userAreas = collect($areas ?? [])->merge(collect($machines)->pluck('area'))->filter()->unique()->sort(fn (string $a, string $b): int => strcoll(\Illuminate\Support\Str::ascii($a), \Illuminate\Support\Str::ascii($b)))->values()->all(); @endphp
                     <section aria-label="Usuarios" class="min-w-0" x-data="{
                         q: '', area: '',
                         names: @js(array_map(fn (array $item): string => trim($item['name'].' '.($item['area'] ?? '')), $machines)),
@@ -549,6 +551,10 @@
                                                     </td>
                                                 </tr>
                                             @endforeach
+                                            {{-- Un área sin personas todavía (como Auditoría al crearla) o una búsqueda sin resultados --}}
+                                            <tr class="sua-users-none" x-show="totals.users === 0" x-cloak data-testid="sua-users-none">
+                                                <td colspan="5" class="sua-muted" x-text="q.trim() !== '' ? 'Nadie coincide con la búsqueda.' : 'Todavía no hay personas en esta área. Crea su carpeta dentro de la del área en el servidor.'"></td>
+                                            </tr>
                                         </tbody>
                                         {{-- Total de las filas que se ven: cambia al elegir un área o buscar --}}
                                         <tfoot data-testid="sua-users-total">

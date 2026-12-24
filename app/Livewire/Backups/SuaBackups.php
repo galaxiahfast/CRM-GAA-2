@@ -791,6 +791,8 @@ class SuaBackups extends Component
             'root' => $data['root'],
             'scannedAt' => $data['scanned_at'],
             'machines' => $machines,
+            // Áreas que hay en la carpeta compartida (también las que todavía no tienen personas)
+            'areas' => collect($data['areas'] ?? [])->unique()->values()->all(),
             'current' => $current,
             'years' => $years->all(),
             'months' => $months->all(),

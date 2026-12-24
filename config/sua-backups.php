@@ -6,12 +6,14 @@ return [
     // pueda leer y, para renombrar los respaldos (ver «watch»), cambiar de nombre. El CRM nunca borra, mueve a otra
     // carpeta ni sustituye archivos.
     'root' => env('SUA_BACKUP_ROOT', '\\\\Win-8i52fe1nc9l\\SUA'),
-    // Áreas: carpetas de la raíz que agrupan a las personas (SUA\NOMINAS\<persona>, SUA\CONTABILIDAD\<persona>). Cada
+    // Áreas: carpetas de la raíz que agrupan a las personas (SUA\NOMINAS\<persona>, SUA\CONTABILIDAD\<persona>,
+    // SUA\AUDITORIA\<persona>). Para agregar otra, crea su carpeta en la raíz y ponla aquí. Cada
     // persona es una carpeta dentro de su área; una carpeta de la raíz que no sea un área se sigue leyendo como persona.
     // Nombre de la carpeta (sin distinguir mayúsculas) => nombre que se muestra.
     'areas' => [
         'NOMINAS' => 'Nóminas',
         'CONTABILIDAD' => 'Contabilidad',
+        'AUDITORIA' => 'Auditoría',
     ],
     // Se respalda una vez al mes. Un equipo está «Al día» si su último respaldo es de este mes o de los «stale_months»
     // anteriores; «Atrasado» cuando pasó un mes completo sin respaldo (con 1: el 1 de enero, si el último fue de noviembre).

@@ -62,7 +62,7 @@ class SuaBackupCatalog
     private function cacheKey(): string
     {
         // (v2: con áreas; así no se usa una lectura guardada antes de que existieran)
-        return 'sua-backups:catalog:v2:'.hash('sha256', $this->normalize($this->root()));
+        return 'sua-backups:catalog:v3:'.hash('sha256', $this->normalize($this->root()));
     }
 
     /** Nombre con el que se descarga: el renombrado «2026-12-22_F00015_RESPSUA.TBK» vuelve a «RESPSUA.TBK», como lo espera SUA para restaurar. */
@@ -172,7 +172,7 @@ class SuaBackupCatalog
     private function scan(): array
     {
         $root = $this->root();
-        $result = ['connected' => false, 'root' => $root, 'scanned_at' => now()->toIso8601String(), 'machines' => [], 'loose' => []];
+        $result = ['connected' => false, 'root' => $root, 'scanned_at' => now()->toIso8601String(), 'machines' => [], 'loose' => [], 'areas' => []];
         if (! is_dir($root) || ! is_readable($root)) {
             return $result;
         }
@@ -206,7 +206,9 @@ class SuaBackupCatalog
 
                 continue;
             }
-            // Un área (NOMINAS, CONTABILIDAD): cada carpeta de adentro es una persona; un archivo suelto en el área va con los sueltos
+            // Un área (NOMINAS, CONTABILIDAD, AUDITORIA): cada carpeta de adentro es una persona; un archivo suelto en el área va
+            // con los sueltos. El área se anota aunque todavía no tenga a nadie, para poder elegirla en el filtro
+            $result['areas'][] = $area;
             foreach ($this->entries($folder->getPathname()) ?? [] as $entry) {
                 if ($this->hidden($entry->getFilename())) {
                     continue;
