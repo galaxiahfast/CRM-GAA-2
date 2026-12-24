@@ -51,6 +51,7 @@
         .signature-space { position: relative; width: 200pt; height: 63pt; margin: 0 auto; overflow: hidden; }
         .signature-image { position: absolute; top: -32pt; left: -22pt; width: 240pt; height: auto; }
         .signature-name { margin-top: 0; }
+        .signature-unsigned { margin-top: 20pt; }
     </style>
 </head>
 <body @if (data_get($details, 'report_kind') === 'hardware_inventory') class="inventory-mode" @endif>
@@ -111,10 +112,17 @@
             @if (data_get($details, 'report_kind') !== 'hardware_inventory' && ! data_get($details, 'omit_closing_paragraph'))
                 <p class="body-copy">En espera de que el presente sea de su interés y responda a sus expectativas, quedamos a sus órdenes para cualquier comentario adicional y esperamos poder servirles ahora o en un futuro.</p>
             @endif
-            <div class="signature">
-                <div class="signature-space">@if ($signatureImage)<img class="signature-image" src="{{ $signatureImage }}" alt="Firma">@endif</div>
-                <div class="signature-name">{{ $responsible }} · Soporte técnico</div>
-            </div>
+            {{-- Sin firma ni nombre de quien lo hizo: solo «Soporte técnico» (responsable «Soporte técnico» o details.unsigned) --}}
+            @if (data_get($details, 'unsigned') || $responsible === 'Soporte técnico')
+                <div class="signature signature-unsigned">
+                    <div class="signature-name">Soporte técnico</div>
+                </div>
+            @else
+                <div class="signature">
+                    <div class="signature-space">@if ($signatureImage)<img class="signature-image" src="{{ $signatureImage }}" alt="Firma">@endif</div>
+                    <div class="signature-name">{{ $responsible }} · Soporte técnico</div>
+                </div>
+            @endif
         </div>
     </main>
 
