@@ -956,7 +956,7 @@
                     </div>
                 </div>
                 {{-- Como las tablas de Respaldos: dentro de la tarjeta, arriba el buscador a la izquierda y el usuario a la derecha;
-                     encabezado y pie con 20px, 4 filas a la vez y en el pie los totales de lo que se ve (con una búsqueda, de lo que coincide) --}}
+                     encabezado y pie con 20px, hasta 10 filas a la vez y en el pie los totales de lo que se ve (con una búsqueda, de lo que coincide) --}}
                 @php $showUser = $historyMachine === ''; @endphp
                 <div class="flex flex-col gap-[20px]">
                     <div class="dash-card sua-table-card min-w-0 !p-0" wire:key="sua-history-card-{{ md5($historyMachine.'|'.$from.'|'.$to) }}" data-testid="sua-history-card" x-data="{
@@ -989,7 +989,7 @@
                         @if ($history->isEmpty())
                             <p class="sua-card-empty sua-muted" role="status">No hubo movimientos en este periodo{{ $historyMachine !== '' ? ' para '.$historyMachine : '' }}. Elige otras fechas y presiona Consultar historial.</p>
                         @else
-                            <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit="4" x-data x-init="$nextTick(() => window.suaFit?.($el, 4))">
+                            <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit="10" x-data x-init="$nextTick(() => window.suaFit?.($el, 10))">
                                 <table class="sua-table sua-history sua-barred {{ $showUser ? 'is-all' : '' }}">
                                     <colgroup><col style="width: 175px;">@if ($showUser)<col style="width: 25%;">@endif<col style="width: 20%;"><col></colgroup>
                                     <thead>
