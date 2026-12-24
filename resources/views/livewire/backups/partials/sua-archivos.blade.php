@@ -79,7 +79,6 @@
     [data-sua-backups] .sua-ex-scroll { height: var(--sua-ex-height); overflow: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scroll-padding-top: 95px; }
     [data-sua-backups] .sua-ex-scroll tbody tr { scroll-snap-align: start; }
     [data-sua-backups] .sua-ex-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--panel-surface); box-shadow: inset 0 -1px 0 var(--panel-border); }
-    [data-sua-backups] .sua-ex-scroll tbody tr:first-child td { border-top: 0; }
     [data-sua-backups] .sua-ex-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 40px 20px; line-height: 15px; }
     /* Carpeta vacía: el aviso en lugar de la tabla, del mismo alto */
     [data-sua-backups] .sua-folder-empty { display: flex; height: var(--sua-ex-height); align-items: center; justify-content: center; padding: 20px; line-height: calc(.7em + 20px); text-align: center; }

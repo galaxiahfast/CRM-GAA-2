@@ -147,11 +147,16 @@
            oscuro) de .attendance-scrollbar —sin las propiedades estándar, que en Chrome la cambian por la del sistema— y
            corre solo junto a las filas: empieza debajo del encabezado y termina arriba del Total */
         [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll).attendance-scrollbar { scrollbar-width: auto; scrollbar-color: auto; }
-        [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll)::-webkit-scrollbar-track { margin-top: var(--sua-head, 0px); margin-bottom: var(--sua-foot, 0px); }
+        [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll)::-webkit-scrollbar { width: 3px; height: 3px; }
+        /* (sin pie, termina antes de la esquina redondeada de la tarjeta) */
+        [data-sua-backups] :is([data-sua-fit], .sua-ex-scroll)::-webkit-scrollbar-track { margin-top: var(--sua-head, 0px); margin-bottom: max(var(--sua-foot, 0px), 20px); }
         [data-sua-backups] [data-sua-fit].is-scrolling { overflow-y: auto; scroll-snap-type: y mandatory; scroll-padding-top: var(--sua-head, 0px); scroll-padding-bottom: var(--sua-foot, 0px); }
         [data-sua-backups] [data-sua-fit].is-scrolling tbody tr { scroll-snap-align: start; }
         [data-sua-backups] [data-sua-fit].is-scrolling thead th { position: sticky; top: 0; z-index: 2; background: var(--panel-surface); box-shadow: inset 0 -1px 0 var(--panel-border); }
-        [data-sua-backups] [data-sua-fit].is-scrolling tbody tr:first-child td { border-top-color: transparent; }
+        /* Una sola línea bajo el encabezado: la del encabezado; cada fila lleva su línea abajo (no arriba), así la fila
+           que queda pegada al encabezado al desplazar no suma otra */
+        [data-sua-backups] :is([data-sua-fit].is-scrolling, .sua-ex-scroll) tbody td { border-top: 0; border-bottom: 1px solid var(--panel-border); }
+        [data-sua-backups] :is([data-sua-fit].is-scrolling, .sua-ex-scroll) tbody tr:last-child td { border-bottom: 0; }
         [data-sua-backups] [data-sua-fit].is-scrolling tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--panel-surface); }
         /* Encabezado y pie con 40px arriba y abajo */
         [data-sua-backups] .sua-table th,
