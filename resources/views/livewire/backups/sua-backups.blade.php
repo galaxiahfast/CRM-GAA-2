@@ -127,6 +127,10 @@
         [data-sua-backups] .sua-users-areas .sua-picker { width: 100%; }
         [data-sua-backups] .sua-users tfoot td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         [data-sua-backups] .sua-users-search { flex: 1 1 260px; min-width: 0; }
+        /* Respaldos del usuario elegido: encabezado y pie con 20px arriba y abajo (van más abajo, junto a los de Usuarios, para
+           ganarle a los 40px generales); la fila de «ninguno coincide» y el mes sin respaldos, dentro de la tarjeta */
+        [data-sua-backups] .sua-user-files tbody tr.sua-files-none td { padding-top: 40px; padding-bottom: 40px; text-align: center; }
+        [data-sua-backups] .sua-card-empty { padding: 40px 20px; line-height: calc(.7em + 20px); text-align: center; }
         @container sua-users (max-width: 939px) {
             [data-sua-backups] .sua-users .sua-wide { display: none; }
             [data-sua-backups] .sua-users .sua-w-user { width: auto; }
@@ -181,7 +185,9 @@
         [data-sua-backups] .sua-table tfoot td { padding-top: 40px; padding-bottom: 40px; }
         /* En Usuarios, 20px (la barra de búsqueda ya le da aire arriba) */
         [data-sua-backups] .sua-users th,
-        [data-sua-backups] .sua-users tfoot td { padding-top: 20px; padding-bottom: 20px; }
+        [data-sua-backups] .sua-users tfoot td,
+        [data-sua-backups] .sua-user-files th,
+        [data-sua-backups] .sua-user-files tfoot td { padding-top: 20px; padding-bottom: 20px; }
         /* Pie de Usuarios: una línea lo separa de las filas */
         [data-sua-backups] .sua-users tfoot td { border-top: 1px solid var(--panel-border); }
         [data-sua-backups] .sua-files tfoot td { border-top: 1px solid var(--panel-border); font-weight: 600; }
@@ -581,15 +587,6 @@
                                     <h2 class="dash-h2">{{ $current['name'] }}</h2>
                                     <p class="dash-muted">{{ $current['last_date'] ? 'Último respaldo el '.$periodDate($current['last_date']) : 'Sin respaldos' }}</p>
                                 </div>
-                                {{-- Año y mes por separado: por omisión los actuales; con los menús se navega hacia atrás --}}
-                                <div class="dash-meta sua-pickers">
-                                    <x-panel-select id="sua-year" label="Año de los respaldos" property="year" marked floating
-                                        :options="collect($years)->map(fn ($item) => ['value' => $item['value'], 'label' => $item['value']])->all()"
-                                        class="sua-picker-year" />
-                                    <x-panel-select id="sua-month" label="Mes de los respaldos" property="month" marked floating
-                                        :options="collect($months)->map(fn ($item) => ['value' => $item['value'], 'label' => $monthOnly($item['value'])])->all()"
-                                        class="sua-picker-month" />
-                                </div>
                             </div>
                             <div class="flex flex-col gap-[20px]">
                                 @if ($notice)
@@ -602,18 +599,57 @@
                                 @endif
                                 @if ($current['access'] !== 'none' && $current['backups'] === [])
                                     <p class="dash-card sua-muted" role="status">Esta carpeta todavía no tiene respaldos.</p>
-                                @elseif ($current['backups'] !== [] && $monthBackups === [])
-                                    <p class="dash-card sua-muted" role="status" data-testid="sua-month-empty">Sin respaldos en {{ \Illuminate\Support\Str::lower($monthName($month)) }}. Elige otro mes o año para ver los anteriores.</p>
                                 @elseif ($current['backups'] !== [])
                                     @php
                                         $monthCompanies = collect($monthBackups)->pluck('company')->filter()->unique()->count();
                                         $monthBytes = (int) collect($monthBackups)->sum('bytes');
                                     @endphp
                                     {{-- Al pasar el puntero por una fila aparece un globo con la ruta completa del archivo; con un clic en la fila
-                                         (fuera de los iconos) se copia esa ruta. El globo es uno solo para toda la página (ver @script al final) --}}
-                                    <div class="dash-card sua-table-card min-w-0 !p-0" x-data>
-                                        <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit x-data x-init="$nextTick(() => window.suaFit?.($el))">
-                                            <table class="sua-table sua-files">
+                                         (fuera de los iconos) se copia esa ruta. El globo es uno solo para toda la página (ver @script al final).
+                                         Arriba, dentro de la tarjeta: el año, el mes y un buscador (busca en lo que se ve del mes; al cambiar de
+                                         mes o año la tarjeta se dibuja de nuevo y la búsqueda se limpia) --}}
+                                    <div class="dash-card sua-table-card min-w-0 !p-0" wire:key="sua-files-card-{{ $current['key'] }}-{{ $month }}" data-testid="sua-files-card" x-data="{
+                                        q: '',
+                                        norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
+                                        match(text) { const words = this.norm(this.q).split(/\s+/).filter(Boolean); return words.every(word => this.norm(text).includes(word)); },
+                                        // Las filas que coinciden con la búsqueda (se leen de la tabla: así siempre son las del mes que se ve)
+                                        found() { this.q; return [...this.$root.querySelectorAll('tbody tr[data-search]')].filter(row => this.match(row.dataset.search)); },
+                                        get totals() {
+                                            const rows = this.found();
+                                            return { files: rows.length, companies: new Set(rows.map(row => row.dataset.company).filter(Boolean)).size, bytes: rows.reduce((sum, row) => sum + Number(row.dataset.bytes || 0), 0) };
+                                        },
+                                        size(value) {
+                                            if (value <= 0) return '0 B';
+                                            const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+                                            const power = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
+                                            return (value / 1024 ** power).toLocaleString('en-US', { minimumFractionDigits: power ? 1 : 0, maximumFractionDigits: power ? 1 : 0 }) + ' ' + units[power];
+                                        },
+                                        dg(text) { return '<span class=&quot;sua-num&quot;>' + String(text).replace(/\d/g, '<span class=&quot;sua-dg&quot;>$&</span>') + '</span>'; },
+                                        plural(count, one, many) { return count + ' ' + (count === 1 ? one : many); },
+                                    }">
+                                        {{-- Año y mes por separado (por omisión los actuales; con los menús se navega hacia atrás) y el buscador --}}
+                                        <div class="sua-users-bar" data-testid="sua-files-bar">
+                                            <div class="sua-pickers">
+                                                <x-panel-select id="sua-year" label="Año de los respaldos" property="year" marked floating
+                                                    :options="collect($years)->map(fn ($item) => ['value' => $item['value'], 'label' => $item['value']])->all()"
+                                                    class="sua-picker-year" />
+                                                <x-panel-select id="sua-month" label="Mes de los respaldos" property="month" marked floating
+                                                    :options="collect($months)->map(fn ($item) => ['value' => $item['value'], 'label' => $monthOnly($item['value'])])->all()"
+                                                    class="sua-picker-month" />
+                                            </div>
+                                            @if ($monthBackups !== [])
+                                                <label class="sua-users-search relative block">
+                                                    <span class="sr-only">Buscar respaldo</span>
+                                                    <svg class="pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2 text-[var(--dash-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/></svg>
+                                                    <input type="search" x-model="q" autocomplete="off" placeholder="Buscar archivo o empresa..." class="dash-field w-full pl-[50px] pr-[20px] leading-none focus:ring-0">
+                                                </label>
+                                            @endif
+                                        </div>
+                                        @if ($monthBackups === [])
+                                            <p class="sua-card-empty sua-muted" role="status" data-testid="sua-month-empty">Sin respaldos en {{ \Illuminate\Support\Str::lower($monthName($month)) }}. Elige otro mes o año para ver los anteriores.</p>
+                                        @else
+                                        <div class="attendance-scrollbar sua-scroll overflow-x-auto" data-sua-fit="4" x-data x-init="$nextTick(() => window.suaFit?.($el, 4))">
+                                            <table class="sua-table sua-files sua-user-files">
                                                 <colgroup><col style="width: 20%;"><col><col style="width: 14%;"><col style="width: 25%;"></colgroup>
                                                 <thead>
                                                     <tr><th scope="col">Fecha</th><th scope="col">Archivo/Empresa</th><th scope="col">Peso</th><th scope="col">Acción</th></tr>
@@ -625,7 +661,7 @@
                                                             $fullPath = $current['path'].DIRECTORY_SEPARATOR.($backup['folder'] !== '' ? str_replace('/', DIRECTORY_SEPARATOR, $backup['folder']).DIRECTORY_SEPARATOR : '').$backup['name'];
                                                             $tip = ['path' => $fullPath, 'note' => ($sameDay ? 'Se guardó el ' : 'La fecha sale del nombre · se guardó el ').$dateTime($backup['modified_at']).' · '.$bytes($backup['bytes'])];
                                                         @endphp
-                                                        <tr wire:key="sua-file-{{ $backup['token'] }}" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
+                                                        <tr wire:key="sua-file-{{ $backup['token'] }}" data-search="{{ $backup['name'] }} {{ $backup['company'] ?? 'Sin empresa' }} {{ $dateTime($backup['modified_at']) }}" data-company="{{ $backup['company'] }}" data-bytes="{{ $backup['bytes'] }}" x-show="match($el.dataset.search)" @mouseenter="suaTip.show($event, @js($tip))" @mousemove="suaTip.move($event)" @mouseleave="suaTip.hide()" @click="suaTip.copy($event, @js($fullPath))">
                                                             {{-- Fecha y hora en que se guardó; si el nombre trae otra fecha, manda la del nombre --}}
                                                             <td>{{ $digits($sameDay ? $dateTime($backup['modified_at']) : $shortDate($backup['date'])) }}</td>
                                                             {{-- Arriba el archivo y abajo la empresa --}}
@@ -651,18 +687,22 @@
                                                             </td>
                                                         </tr>
                                                     @endforeach
+                                                    <tr class="sua-files-none" x-show="totals.files === 0" x-cloak data-testid="sua-files-none">
+                                                        <td colspan="4" class="sua-muted">Ningún respaldo de este mes coincide con la búsqueda.</td>
+                                                    </tr>
                                                 </tbody>
-                                                {{-- Pie: totales del mes que se ve --}}
+                                                {{-- Pie: totales del mes que se ve (con una búsqueda, de lo que coincide) --}}
                                                 <tfoot>
                                                     <tr>
                                                         <td>Total</td>
-                                                        <td>{{ $digits($plural(count($monthBackups), 'archivo', 'archivos')) }} · {{ $digits($plural($monthCompanies, 'empresa', 'empresas')) }}</td>
-                                                        <td>{{ $digits($bytes($monthBytes)) }}</td>
+                                                        <td x-html="dg(plural(totals.files, 'archivo', 'archivos')) + ' · ' + dg(plural(totals.companies, 'empresa', 'empresas'))">{{ $digits($plural(count($monthBackups), 'archivo', 'archivos')) }} · {{ $digits($plural($monthCompanies, 'empresa', 'empresas')) }}</td>
+                                                        <td x-html="dg(size(totals.bytes))">{{ $digits($bytes($monthBytes)) }}</td>
                                                         <td></td>
                                                     </tr>
                                                 </tfoot>
                                             </table>
                                         </div>
+                                        @endif
                                     </div>
                                     @if ($current['truncated'])
                                         <p class="dash-muted">Se muestran los primeros {{ count($current['backups']) }} archivos de esta carpeta.</p>
