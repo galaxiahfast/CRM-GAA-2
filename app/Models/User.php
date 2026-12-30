@@ -239,6 +239,9 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->belongsToMany(User::class, 'user_interns', 'intern_id', 'created_by');
     }
 
+    /** Vista de becario: un administrador con el rol Becario solo en memoria (ver App\Services\RoleView\RoleView). */
+    public bool $previewingRole = false;
+
     /**
      * El rol Administrador está excluido del registro operativo de tiempos
      * (reglas 4.1, 8.8): solo supervisa, reporta y corrige.

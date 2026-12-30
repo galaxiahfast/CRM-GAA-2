@@ -28,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(prepend: [
             \App\Http\Middleware\CompressResponse::class,
         ], append: [
+            // Vista de becario: solo para ver (va antes de la presencia para que tampoco quede marcada)
+            \App\Http\Middleware\RoleViewReadOnly::class,
             \App\Http\Middleware\TrackUserPresence::class,
         ]);
     })

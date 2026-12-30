@@ -87,7 +87,8 @@ class PermissionAccessService
                 ->map(fn ($allowed): bool => (bool) $allowed)
                 ->all();
 
-        if (array_key_exists($permissionKey, $userOverrides)) {
+        // En la vista de becario no cuentan las excepciones del administrador: ve exactamente lo que ve un becario
+        if (! $user->previewingRole && array_key_exists($permissionKey, $userOverrides)) {
             return $userOverrides[$permissionKey];
         }
 

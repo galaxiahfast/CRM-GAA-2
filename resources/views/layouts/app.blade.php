@@ -82,6 +82,7 @@
     @auth
         @include('livewire.chat.direct-chat-styles')
         @livewire('chat.direct-chat')
+        <x-role-view-bar />
     @endauth
 
     @livewireScripts

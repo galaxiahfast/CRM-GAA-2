@@ -913,6 +913,20 @@
                     <svg class="h-5 w-5 shrink-0 transition-colors {{ request()->routeIs('profile.show') ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 21a8 8 0 0 0-16 0m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg>
                     <span class="truncate">Mi Cuenta</span>
                 </a>
+                @php $roleView = app(\App\Services\RoleView\RoleView::class); @endphp
+                @if ($roleView->canToggle(Auth::user()))
+                    {{-- Modo becario: interruptor solo para administradores (cambia la vista, no la cuenta) --}}
+                    <form method="POST" action="{{ route('role-view.toggle') }}">
+                        @csrf
+                        <button type="submit" role="switch" aria-checked="{{ $roleView->active() ? 'true' : 'false' }}" class="group mt-[15px] flex w-full items-center gap-[15px] rounded-xl p-[15px] text-left text-[15px] font-medium text-black transition-all duration-200 hover:bg-gray-100 focus:outline-none focus:ring-0 {{ $roleView->active() ? 'bg-gray-100' : 'bg-gray-50' }}">
+                            <svg class="h-5 w-5 shrink-0 transition-colors {{ $roleView->active() ? 'text-green-600' : 'text-gray-400 group-hover:text-gray-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.26 10.15A50.6 50.6 0 0 0 1.75 9.5 59.9 59.9 0 0 1 12 3.5a59.9 59.9 0 0 1 10.25 6 50.6 50.6 0 0 0-2.5.65m-15.49 0a50.6 50.6 0 0 1 7.74 3.42 50.6 50.6 0 0 1 7.75-3.42m-15.49 0v5.1a2.25 2.25 0 0 0 1.35 2.06 50 50 0 0 0 6.39 2.49 50 50 0 0 0 6.39-2.49 2.25 2.25 0 0 0 1.36-2.06v-5.1"/></svg>
+                            <span class="min-w-0 flex-1 truncate">Modo becario</span>
+                            <span class="relative h-[22px] w-[38px] shrink-0 rounded-full border transition-colors {{ $roleView->active() ? 'border-blue-600 bg-blue-600' : 'border-zinc-300 bg-zinc-200' }}" aria-hidden="true">
+                                <span class="absolute top-[2px] h-4 w-4 rounded-full bg-white shadow-sm {{ $roleView->active() ? 'translate-x-[18px]' : 'translate-x-[2px]' }}"></span>
+                            </span>
+                        </button>
+                    </form>
+                @endif
                 <button type="button" @click="toggleDarkMode()" class="group mt-[15px] flex w-full items-center gap-[15px] rounded-xl p-[15px] text-left text-[15px] font-medium text-black transition-all duration-200 hover:bg-gray-100 focus:outline-none focus:ring-0" :class="darkMode ? 'bg-gray-100' : 'bg-gray-50'" :title="darkMode ? 'Cambiar a Tema Claro' : 'Cambiar a Tema Oscuro'">
                     <svg x-show="!darkMode" class="h-5 w-5 shrink-0 text-gray-400 transition-colors group-hover:text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></svg>
                     <svg x-show="darkMode" x-cloak class="h-5 w-5 shrink-0 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" stroke-width="1.8" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
