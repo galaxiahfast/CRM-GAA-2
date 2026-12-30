@@ -733,9 +733,9 @@ html:has(.auth-shell) body { height: 100%; overflow: hidden; }
     .auth-shell .auth-legal-bottom { bottom: 40px; }
 }
 
-/* Temporada de Navidad: gorro navideño ladeado sobre el logo. */
+/* Temporada de Año Nuevo: gorro de fiesta ladeado sobre el logo. */
 .auth-shell .auth-brand { position: relative; }
-.auth-shell .auth-xmas-hat {
+.auth-shell .auth-party-hat {
     /* 1 unidad del dibujo = 1 píxel de la imagen del logo (228 px de ancho mostrada a 66 px): así queda exacto sobre la g. */
     --u: calc(66px / 228);
     position: absolute;
@@ -749,7 +749,7 @@ html:has(.auth-shell) body { height: 100%; overflow: hidden; }
     filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
 }
 
-/* Dos pinos adornados sobre montículos de nieve, a la misma distancia del centro. */
+/* Copas que brindan (izquierda) y el año nuevo en dorado (derecha), a la misma distancia del centro. */
 .auth-shell .auth-oasis {
     position: absolute;
     bottom: 0;
@@ -758,72 +758,129 @@ html:has(.auth-shell) body { height: 100%; overflow: hidden; }
     height: 130px;
 }
 .auth-shell .auth-oasis-left { left: max(30px, calc(50% - 520px)); }
-.auth-shell .auth-oasis-right { right: max(30px, calc(50% - 520px)); }
-.auth-shell .auth-mound {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 30px;
-    pointer-events: none;
-    border-radius: 60px 60px 8px 8px / 30px 30px 8px 8px;
-    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.95), rgba(226, 232, 240, 0.75));
-    border-top: 1px solid #ffffff;
-}
+.auth-shell .auth-oasis-right { right: max(30px, calc(50% - 520px)); width: 160px; }
 .auth-shell .auth-shadow {
     position: absolute;
-    left: 28px;
-    bottom: 22px;
-    width: 64px;
+    left: 50%;
+    bottom: 14px;
+    width: 76px;
     height: 12px;
+    margin-left: -38px;
     border-radius: 50%;
     background: rgba(0, 0, 0, 0.28);
     filter: blur(3px);
     pointer-events: none;
 }
-.auth-shell .auth-rock { position: absolute; bottom: 4px; border-radius: 50% 50% 40% 40%; background: rgba(255, 255, 255, 0.9); pointer-events: none; }
-.auth-shell .auth-rock-a { left: 14px; width: 12px; height: 8px; }
-.auth-shell .auth-rock-b { left: 92px; width: 9px; height: 6px; bottom: 7px; }
-.auth-shell .auth-rock-c { left: 100px; width: 5px; height: 4px; bottom: 3px; }
-.auth-shell .auth-tree {
+.auth-shell .auth-toast {
     position: absolute;
-    left: 25px;
-    bottom: 18px;
-    width: 70px;
-    height: 100px;
+    left: 5px;
+    bottom: 16px;
+    width: 110px;
+    height: 110px;
     pointer-events: none;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
 }
-.auth-shell .auth-tree svg { width: 100%; height: 100%; overflow: visible; }
-/* Las esferas del pino brillan suavemente, una tras otra */
-.auth-shell .auth-tree circle { animation: auth-twinkle 2.4s ease-in-out infinite; }
-.auth-shell .auth-tree circle:nth-of-type(2) { animation-delay: .5s; }
-.auth-shell .auth-tree circle:nth-of-type(3) { animation-delay: 1s; }
-.auth-shell .auth-tree circle:nth-of-type(4) { animation-delay: 1.5s; }
-.auth-shell .auth-tree circle:nth-of-type(5) { animation-delay: 2s; }
-@keyframes auth-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.auth-shell .auth-toast svg { width: 100%; height: 100%; overflow: visible; }
+/* Las burbujas suben dentro de la copa; las chispas del brindis brillan */
+.auth-shell .auth-bubbles circle { animation: auth-bubble 2.6s ease-in infinite; }
+.auth-shell .auth-bubbles circle:nth-of-type(2) { animation-delay: .7s; }
+.auth-shell .auth-bubbles circle:nth-of-type(3) { animation-delay: 1.3s; }
+.auth-shell .auth-bubbles circle:nth-of-type(4) { animation-delay: 1.9s; }
+@keyframes auth-bubble { 0% { transform: translateY(8px); opacity: 0; } 30% { opacity: .9; } 100% { transform: translateY(-14px); opacity: 0; } }
+.auth-shell .auth-sparks path { animation: auth-twinkle 1.8s ease-in-out infinite; }
+.auth-shell .auth-sparks path:nth-of-type(2) { animation-delay: .6s; }
+.auth-shell .auth-sparks path:nth-of-type(3) { animation-delay: 1.2s; }
+@keyframes auth-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 
-/* Copos de nieve: caen despacio y se mecen; solo transform y opacity, así no frenan la página */
-.auth-shell .auth-snow { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
-.auth-shell .auth-snow i {
+.auth-shell .auth-year {
     position: absolute;
-    top: -12px;
+    left: 0;
+    right: 0;
+    bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    line-height: 1;
+}
+.auth-shell .auth-year-hi {
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: .3em;
+    text-transform: uppercase;
+    color: #ffffff;
+    opacity: .9;
+}
+.auth-shell .auth-year-num {
+    font-size: 52px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+    background: linear-gradient(180deg, #fef3c7 0%, #facc15 45%, #ca8a04 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+/* Estrellitas alrededor del año, que brillan una tras otra */
+.auth-shell .auth-star {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: #fde68a;
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    animation: auth-twinkle 2.2s ease-in-out infinite;
+}
+.auth-shell .auth-star-a { left: 8px; top: 6px; }
+.auth-shell .auth-star-b { right: 6px; top: 24px; width: 9px; height: 9px; animation-delay: .7s; }
+.auth-shell .auth-star-c { right: 22px; bottom: -8px; width: 7px; height: 7px; animation-delay: 1.4s; }
+
+/* Confeti: tiras doradas y plateadas que caen despacio girando; solo transform y opacity, así no frenan la página */
+.auth-shell .auth-confetti { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
+.auth-shell .auth-confetti i {
+    position: absolute;
+    top: -14px;
     left: var(--x);
-    width: var(--s);
-    height: var(--s);
-    border-radius: 9999px;
-    background: #ffffff;
+    width: var(--w);
+    height: var(--h);
+    border-radius: 1px;
+    background: var(--c);
     opacity: var(--o);
-    animation: auth-snow-fall var(--t) linear var(--d) infinite;
+    animation: auth-confetti-fall var(--t) linear var(--d) infinite;
     will-change: transform;
 }
-@keyframes auth-snow-fall {
-    0% { transform: translate3d(0, -12px, 0); }
-    50% { transform: translate3d(18px, 50vh, 0); }
-    100% { transform: translate3d(-10px, 105vh, 0); }
+@keyframes auth-confetti-fall {
+    0% { transform: translate3d(0, -14px, 0) rotate(0deg); }
+    50% { transform: translate3d(18px, 50vh, 0) rotate(calc(var(--r) / 2)); }
+    100% { transform: translate3d(-10px, 105vh, 0) rotate(var(--r)); }
+}
+
+/* Fuegos artificiales: cada uno se abre en 12 rayos, se desvanece y vuelve a empezar */
+.auth-shell .auth-fireworks { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
+.auth-shell .auth-burst { position: absolute; left: var(--x); top: var(--y); width: 0; height: 0; }
+.auth-shell .auth-burst i {
+    position: absolute;
+    left: -1.5px;
+    top: 0;
+    width: 3px;
+    height: 16px;
+    border-radius: 3px;
+    background: var(--c);
+    box-shadow: 0 0 6px var(--c);
+    transform-origin: 50% 0;
+    opacity: 0;
+    animation: auth-burst 6s ease-out var(--d) infinite;
+}
+@keyframes auth-burst {
+    0% { transform: rotate(var(--a)) translateY(0) scaleY(.2); opacity: 0; }
+    4% { opacity: 1; }
+    18% { transform: rotate(var(--a)) translateY(44px) scaleY(1); opacity: .9; }
+    30%, 100% { transform: rotate(var(--a)) translateY(62px) scaleY(.3); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .auth-shell .auth-snow { display: none; }
-    .auth-shell .auth-tree circle { animation: none; }
+    .auth-shell .auth-confetti,
+    .auth-shell .auth-fireworks { display: none; }
+    .auth-shell :is(.auth-bubbles circle, .auth-sparks path, .auth-star) { animation: none; }
 }
 @media (max-width: 999px) {
     .auth-shell .auth-oasis { display: none; }
