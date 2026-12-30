@@ -1,9 +1,10 @@
 <x-app-layout>
-    {{-- Reportes de soporte: mismo diseño que Gestión de Respaldos, Panel general y Administración
-         (tarjetas con cabecera gris, líneas de 1px, texto de 15px, separaciones de 20px, escala de vista al 90%
-         ajustable, pantalla completa y tema oscuro con fondo negro). Solo cambia la presentación; la lógica vive en
-         App\Http\Controllers\TechnicalSupportReportController. --}}
+    {{-- Reportes de soporte con el diseño de administración de Cronómetro, Reloj Checador y Respaldos de SUA: título de
+         30px, secciones como etiquetas (chips) de 50px, títulos de 18px con descripción gris, tarjetas con borde gris de 1px
+         y esquinas de 18px, tablas solo blancas (o negras) y 20px entre todo; 50px entre bloques. Solo cambia la
+         presentación; la lógica vive en App\Http\Controllers\TechnicalSupportReportController. --}}
     <x-panel-styles />
+    @include('livewire.time-control.admin.partials.dash-styles')
 
     <style>
         [data-panel] { --support-hover: var(--panel-subtle); }
@@ -151,10 +152,41 @@
         .support-pagination a[class*="border"]:hover { background-color: var(--support-hover); color: var(--panel-accent); }
         .support-pagination [aria-current="page"] > span { background-color: var(--panel-header); color: var(--panel-accent); }
         .support-pagination [aria-disabled="true"] > span { color: var(--panel-muted); opacity: .6; }
+
+        /* ===== Diseño de administración (Cronómetro, Reloj Checador, Respaldos de SUA) ===== */
+        [data-support-reports] a.dash-chip:hover:not(.is-on) { background: var(--panel-hover); }
+        [data-support-reports] .dash-meta .dash-primary { width: auto; }
+        [data-support-reports] .dash-primary:disabled { opacity: .4; cursor: not-allowed; }
+        [data-support-reports] .support-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+        [data-support-reports] .support-head > .dash-meta { margin-top: 0; }
+        [data-support-reports] .support-head-count { color: var(--dash-muted); font-weight: 400; }
+        [data-support-reports] .support-chip-count { white-space: nowrap; }
+        /* Tablas y listas solo blancas (o negras en el tema oscuro): sin gris en los encabezados y sin texto azul */
+        [data-support-reports] .dash-card :is(.panel-header, .panel-surface) { background: transparent; }
+        [data-support-reports] .dash-card .panel-accent { color: var(--panel-text); }
+        [data-support-reports] .dash-card .support-head-row { color: var(--dash-muted); }
+        /* Sin líneas verticales entre columnas (como las tablas de Respaldos de SUA): solo las horizontales entre filas */
+        [data-support-reports] .dash-card :is(.support-service-grid, .support-service-head, .support-head-row, article) > * { border-right-width: 0 !important; }
+        [data-support-reports] .support-row:not(.is-selected):hover,
+        [data-support-reports] .support-row.is-selected,
+        [data-support-reports] .support-row.is-selected:hover,
+        [data-support-reports] .support-date:not(.is-selected):hover { background-color: var(--panel-hover); }
+        [data-support-reports] .support-date.is-selected { background-color: var(--panel-hover); color: var(--panel-text); }
+        [data-support-reports] .support-muted { color: var(--dash-muted); }
+        /* Campos con la forma de los de administración: 47px de alto y esquinas de 18px; al enfocar cambia el fondo, no el borde */
+        [data-support-reports] :is(.panel-field, .support-trigger):not(textarea) { height: 47px; border-radius: 18px; }
+        [data-support-reports] textarea.panel-field { border-radius: 18px; }
+        [data-support-reports] .panel-field:focus { background-color: var(--panel-hover); }
+        [data-support-reports] input[type="checkbox"].support-checkbox { accent-color: var(--panel-text); }
+        [data-support-reports] .support-search-icon { color: var(--dash-muted); }
+        /* Indicador de desplazamiento separado del borde de la tarjeta */
+        [data-support-reports] .dash-card .panel-scroll-thumb { right: 5px; }
     </style>
 
     <div
         data-panel
+        data-attendance-admin
+        data-support-reports
         class="support-report-page relative isolate min-h-[calc(var(--app-dvh)-123px)] w-full min-w-0 overflow-hidden text-[15px]"
         x-data="{
             viewScale: 100,
@@ -216,45 +248,28 @@
     >
         <div class="w-full" :style="(!isCompact && scaledHeight) ? 'height:' + scaledHeight + 'px' : null">
             <div x-ref="scaled" class="origin-top-left" :style="isCompact ? 'width:100%;transform:none' : 'width:' + (10000 / viewScale) + '%;transform:scale(' + (viewScale / 100) + ')'">
-                <main class="flex w-full flex-col gap-[20px] p-[20px] sm:p-[30px] xl:p-[50px]">
-                    <!-- Cabecera -->
-                    <section class="flex shrink-0 flex-wrap items-center justify-between gap-[20px]">
-                        <div class="flex min-w-0 max-w-full items-center gap-[15px]">
-                            <span class="panel-surface panel-border panel-text grid h-14 w-14 shrink-0 place-items-center rounded-xl border">
-                                <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M8 3h8l4 4v14H4V3h4Zm7 0v5h5M8 13h8m-8 4h8"/></svg>
-                            </span>
-                            <div class="min-w-0">
-                                <h1 class="panel-accent text-xl font-normal leading-none tracking-tight">Reportes de soporte</h1>
-                                <p class="mt-[15px] leading-none">Genera y consulta los documentos de los servicios técnicos realizados.</p>
-                            </div>
+                <main class="flex w-full flex-col gap-[50px] p-[20px] sm:p-[50px]">
+                    {{-- Cabecera como Reloj Checador: título y descripción a la izquierda; los apartados y la papelera a la derecha --}}
+                    <section class="dash-hero">
+                        <div class="min-w-0">
+                            <h1 class="dash-title">Reportes de soporte</h1>
+                            <p class="dash-sub">Genera y consulta los documentos de los servicios técnicos realizados.</p>
                         </div>
-                        <x-support-report-trash :reports="$trashedReports" class="support-report-header-action w-full lg:ml-auto lg:w-auto" />
+                        <nav class="dash-meta" aria-label="Secciones de reportes de soporte">
+                            <a href="{{ route('soporte.reportes-tecnicos') }}" @if ($activeTab === 'generate') aria-current="page" @endif class="dash-chip {{ $activeTab === 'generate' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Generar reporte</a>
+                            <a href="{{ route('soporte.reportes-tecnicos.history') }}" @if ($activeTab === 'history') aria-current="page" @endif class="dash-chip {{ $activeTab === 'history' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Historial</a>
+                            <a href="{{ route('soporte.reportes-tecnicos.movements') }}" @if ($activeTab === 'movements') aria-current="page" @endif class="dash-chip {{ $activeTab === 'movements' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Historial de movimientos</a>
+                            <x-support-report-trash :reports="$trashedReports" chip />
+                        </nav>
                     </section>
 
-                    <!-- Secciones -->
-                    <nav class="flex flex-wrap items-center gap-x-[20px] gap-y-[10px]" aria-label="Secciones de reportes de soporte">
-                        <a href="{{ route('soporte.reportes-tecnicos') }}" @if ($activeTab === 'generate') aria-current="page" @endif class="panel-tab flex min-h-[44px] items-center gap-[10px] leading-none">
-                            <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2m-6 9 2 2 4-4"/></svg>
-                            <span>Generar reporte</span>
-                        </a>
-                        <a href="{{ route('soporte.reportes-tecnicos.history') }}" @if ($activeTab === 'history') aria-current="page" @endif class="panel-tab flex min-h-[44px] items-center gap-[10px] leading-none">
-                            <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
-                            <span>Historial</span>
-                        </a>
-                        <a href="{{ route('soporte.reportes-tecnicos.movements') }}" @if ($activeTab === 'movements') aria-current="page" @endif class="panel-tab flex min-h-[44px] items-center gap-[10px] leading-none">
-                            <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4 4 4M17 8v12m0 0 4-4m-4 4-4-4"/></svg>
-                            <span>Historial de movimientos</span>
-                        </a>
-                    </nav>
-
                     @if (session('status'))
-                        <div class="panel-surface panel-border rounded-xl border p-[20px] leading-tight" role="status">{{ session('status') }}</div>
+                        <div class="dash-card leading-tight" role="status">{{ session('status') }}</div>
                     @endif
 
                     @if ($activeTab === 'generate')
                     <section
-                        class="panel-surface panel-border flex flex-col overflow-hidden rounded-xl border"
-                        data-fit-card data-fit-min="520" :style="listFit ? 'height:' + listFit + 'px' : null"
+                        class="flex min-w-0 flex-col"
                         @keydown.escape.window="summaryOpen = false"
                 x-data="{
                     query: '',
@@ -329,38 +344,31 @@
                         <form method="POST" action="{{ route('soporte.reportes-tecnicos.store') }}" class="flex min-h-0 flex-1 flex-col">
                             @csrf
 
-                            <header class="panel-header panel-border flex shrink-0 flex-col gap-[15px] border-b p-[20px] sm:flex-row sm:items-center sm:justify-between sm:gap-[20px]">
+                            <div class="support-head">
                                 <div class="min-w-0">
-                                    <div class="flex items-center gap-[10px]">
-                                        <h2 class="panel-accent leading-none">Generar reporte</h2>
-                                        <span class="panel-accent leading-none">(<span x-text="selected.length">0</span>)</span>
-                                    </div>
-                                    <p class="mt-[15px] leading-tight" :class="hasOverLimit() ? 'panel-tone-red' : ''" x-text="hasOverLimit() ? 'Hay servicios con más personas que su cantidad.' : (selected.length > 0 && ! hasPeople() ? 'Elige al menos una persona o cliente para generar el PDF.' : 'El folio y la fecha se asignarán automáticamente.')">El folio y la fecha se asignarán automáticamente.</p>
+                                    <h2 class="dash-h2">Generar reporte <span class="support-head-count">(<span x-text="selected.length">0</span>)</span></h2>
+                                    <p class="dash-muted" :class="hasOverLimit() ? 'panel-tone-red' : ''" x-text="hasOverLimit() ? 'Hay servicios con más personas que su cantidad.' : (selected.length > 0 && ! hasPeople() ? 'Elige al menos una persona o cliente para generar el PDF.' : 'El folio y la fecha se asignarán automáticamente.')">El folio y la fecha se asignarán automáticamente.</p>
                                 </div>
-                                <div class="no-print flex flex-col gap-[10px] sm:flex-row sm:items-center">
-                                    <button type="button" @click="summaryOpen = true" class="panel-button-secondary inline-flex h-11 w-full items-center justify-center gap-[10px] whitespace-nowrap rounded-xl px-[20px] leading-none focus:outline-none focus:ring-0 sm:w-auto">
-                                        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
-                                        <span>Ver resumen</span>
-                                    </button>
-                                    <button type="submit" :disabled="! canSubmit()" class="support-report-primary inline-flex h-11 w-full items-center justify-center gap-[10px] whitespace-nowrap rounded-xl px-[20px] leading-none focus:outline-none focus:ring-0 sm:w-auto">
-                                        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v4h16v-4M12 4v12m0 0 4-4m-4 4-4-4"/></svg>
-                                        <span>Generar PDF</span>
-                                    </button>
+                                <div class="no-print dash-meta">
+                                    <button type="button" @click="summaryOpen = true" class="dash-chip focus:outline-none focus:ring-0">Ver resumen</button>
+                                    <button type="submit" :disabled="! canSubmit()" class="dash-primary focus:outline-none focus:ring-0">Generar PDF</button>
                                 </div>
-                            </header>
-
-                            <div class="panel-header panel-border flex shrink-0 flex-col gap-[15px] border-b p-[20px] sm:flex-row sm:items-center sm:gap-[20px] min-[900px]:min-h-[85px]">
-                                <label class="relative block min-w-0 flex-1">
-                                    <span class="sr-only">Buscar servicios de soporte</span>
-                                    <input x-model="query" type="search" placeholder="Buscar instalación, CONTPAQi, correo, Office..." class="panel-field block h-11 w-full rounded-xl border px-[20px] focus:ring-0">
-                                </label>
-                                <span class="shrink-0 leading-none"><span x-text="selected.length">0</span> de 8 seleccionados</span>
                             </div>
 
-                            <div x-show="hasServerUpdate()" x-cloak class="support-versions-grid panel-surface panel-border shrink-0 border-b p-[20px]">
-                                <div>
-                                    <h2 class="panel-accent leading-none">Versiones aplicadas</h2>
-                                    <p class="mt-[10px] leading-tight">Solo aparece al seleccionar una actualización de servidor.</p>
+                            {{-- Buscador y, a su lado, cuántos servicios van marcados (como «1 de 23 marcadas» en Reloj Checador) --}}
+                            <div class="mb-[20px] flex flex-wrap items-center gap-[15px]">
+                                <label class="relative block min-w-0 flex-1 basis-[260px]">
+                                    <span class="sr-only">Buscar servicios de soporte</span>
+                                    <svg class="support-search-icon pointer-events-none absolute left-[20px] top-1/2 h-[15px] w-[15px] -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m21 21-4.35-4.35m1.6-4.4a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z"/></svg>
+                                    <input x-model="query" type="search" placeholder="Buscar instalación, CONTPAQi, correo, Office..." class="dash-field block w-full focus:ring-0">
+                                </label>
+                                <span class="dash-chip support-chip-count"><span x-text="`${selected.length} de 8 seleccionados`">0 de 8 seleccionados</span></span>
+                            </div>
+
+                            <div x-show="hasServerUpdate()" x-cloak class="support-versions-grid dash-card mb-[20px]">
+                                <div class="min-w-0">
+                                    <h2 class="dash-h2">Versiones aplicadas</h2>
+                                    <p class="dash-muted">Solo aparece al seleccionar una actualización de servidor.</p>
                                 </div>
                                 <label class="block min-w-0">
                                     <span class="sr-only">Todas las versiones utilizadas</span>
@@ -369,7 +377,9 @@
                                 </label>
                             </div>
 
-                            <div class="support-service-grid support-service-head panel-header panel-border panel-accent shrink-0 border-b leading-none">
+                            {{-- La tabla llena la pantalla y los servicios se desplazan por dentro --}}
+                            <div class="dash-card flex shrink-0 flex-col overflow-hidden !p-0" data-fit-card data-fit-min="420" :style="listFit ? 'height:' + listFit + 'px' : null">
+                            <div class="support-service-grid support-service-head support-head-row panel-border shrink-0 border-b leading-none">
                                 <div class="support-head-check p-[20px]"><span class="sr-only">Seleccionar</span></div>
                                 <div class="support-head-name p-[20px]">Servicio</div>
                                 <div class="support-head-people p-[20px]">Personas o equipos atendidos</div>
@@ -401,7 +411,7 @@
 
                                         <div class="support-name-cell flex min-w-0 flex-col justify-center p-[20px]">
                                             <span class="panel-accent block leading-none" x-text="item.title"></span>
-                                            <span class="mt-[10px] block leading-tight" x-text="item.description"></span>
+                                            <span class="support-muted mt-[10px] block leading-tight" x-text="item.description"></span>
                                         </div>
 
                                         <div class="support-people-cell flex min-w-0 items-center p-[20px]">
@@ -420,6 +430,7 @@
                                 </template>
                                 </div>
                                 <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+                            </div>
                             </div>
                         </form>
 
@@ -508,38 +519,29 @@
                             : [...this.selectedReports, folio];
                     }
                 }"
-                        class="panel-surface panel-border flex flex-col overflow-hidden rounded-xl border"
-                        data-fit-card data-fit-min="520" :style="listFit ? 'height:' + listFit + 'px' : null"
+                        class="flex min-w-0 flex-col"
                     >
-                        <header class="panel-header panel-border flex shrink-0 flex-col gap-[15px] border-b p-[20px] sm:flex-row sm:items-center sm:justify-between sm:gap-[20px]">
+                        <div class="support-head">
                             <div class="min-w-0">
-                                <div class="flex items-center gap-[10px]">
-                                    <h2 class="panel-accent leading-none">Historial de reportes</h2>
-                                    <span class="panel-accent leading-none">({{ $reports->total() }})</span>
-                                </div>
-                                <p class="mt-[15px] leading-tight">Consulta, filtra o descarga los documentos generados.</p>
+                                <h2 class="dash-h2">Historial de reportes <span class="support-head-count">({{ $reports->total() }})</span></h2>
+                                <p class="dash-muted">Consulta, filtra o descarga los documentos generados.</p>
                             </div>
-                            <div class="no-print flex flex-col gap-[10px] sm:flex-row sm:items-center">
-                                <button type="button" @click="viewSelection()" :disabled="selectedReports.length === 0" class="panel-button-secondary inline-flex h-11 w-full items-center justify-center gap-[10px] whitespace-nowrap rounded-xl px-[20px] leading-none focus:outline-none focus:ring-0 sm:w-auto">
-                                    <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>
-                                    <span>Ver selección (<span x-text="selectedReports.length">0</span>)</span>
-                                </button>
-                                <form method="POST" action="{{ route('soporte.reportes-tecnicos.download-selection') }}" class="w-full sm:w-auto">
+                            <div class="no-print dash-meta">
+                                <button type="button" @click="viewSelection()" :disabled="selectedReports.length === 0" class="dash-chip focus:outline-none focus:ring-0"><span x-text="`Ver selección (${selectedReports.length})`">Ver selección (0)</span></button>
+                                <form method="POST" action="{{ route('soporte.reportes-tecnicos.download-selection') }}">
                                     @csrf
                                     <template x-for="folio in selectedReports" :key="folio">
                                         <input type="hidden" name="report_folios[]" :value="folio">
                                     </template>
-                                    <button type="submit" :disabled="selectedReports.length === 0" class="support-report-primary inline-flex h-11 w-full items-center justify-center gap-[10px] whitespace-nowrap rounded-xl px-[20px] leading-none focus:outline-none focus:ring-0 sm:w-auto">
-                                        <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v4h16v-4M12 4v12m0 0 4-4m-4 4-4-4"/></svg>
-                                        <span>Descargar selección (<span x-text="selectedReports.length">0</span>)</span>
-                                    </button>
+                                    <button type="submit" :disabled="selectedReports.length === 0" class="dash-primary focus:outline-none focus:ring-0"><span x-text="`Descargar selección (${selectedReports.length})`">Descargar selección (0)</span></button>
                                 </form>
                             </div>
-                        </header>
+                        </div>
 
-                        <div class="grid min-h-0 flex-1 min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:grid-rows-[minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
-                            <aside class="panel-surface panel-border flex h-[230px] flex-col overflow-hidden border-b min-[900px]:h-auto min-[900px]:border-b-0 min-[900px]:border-r" aria-label="Fechas de reportes de soporte">
-                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="panel-header panel-border flex h-[85px] shrink-0 items-center border-b px-[20px]">
+                        {{-- Fechas y tabla en dos tarjetas que llenan la pantalla; sus listas se desplazan por dentro --}}
+                        <div class="grid shrink-0 gap-[20px] min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:grid-rows-[minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]" data-fit-card data-fit-min="420" :style="listFit ? 'height:' + listFit + 'px' : null">
+                            <aside class="dash-card flex h-[230px] flex-col overflow-hidden !p-0 min-[900px]:h-auto" aria-label="Fechas de reportes de soporte">
+                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="panel-border flex h-[85px] shrink-0 items-center border-b px-[20px]">
                                     @foreach (['q' => $filters['search'], 'recipient' => $filters['recipient'], 'target' => $filters['target']] as $field => $fieldValue)
                                         @if ($fieldValue !== '')
                                             <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
@@ -555,7 +557,7 @@
                                         @foreach ($dateOptions as $day)
                                             <a href="{{ route('soporte.reportes-tecnicos.history', array_merge($dateQuery, ['date' => $day['date']])) }}" @if ($filters['date'] === $day['date']) aria-current="true" @endif class="support-date panel-border flex min-h-[90px] w-full flex-col justify-center border-b px-[20px] py-[20px] {{ $filters['date'] === $day['date'] ? 'is-selected' : '' }}">
                                                 <span class="support-date-label block w-full truncate leading-none" title="{{ $day['label'] }}">{{ $day['label'] }}</span>
-                                                <span class="mt-[15px] leading-none">{{ $day['count'] }} {{ $day['count'] === 1 ? 'reporte' : 'reportes' }}</span>
+                                                <span class="support-muted mt-[15px] leading-none">{{ $day['count'] }} {{ $day['count'] === 1 ? 'reporte' : 'reportes' }}</span>
                                             </a>
                                         @endforeach
                                     </div>
@@ -563,8 +565,8 @@
                                 </div>
                             </aside>
 
-                            <div class="flex min-h-0 min-w-0 flex-col">
-                                <div class="panel-header panel-border flex shrink-0 items-center border-b p-[20px] min-[900px]:min-h-[85px]">
+                            <div class="dash-card flex min-h-0 min-w-0 flex-col overflow-hidden !p-0">
+                                <div class="panel-border flex shrink-0 items-center border-b p-[20px] min-[900px]:min-h-[85px]">
                                     <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="flex w-full min-w-0 flex-col gap-[15px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[20px]">
                                         @if ($filters['date'] !== '')
                                             <input type="hidden" name="date" value="{{ $filters['date'] }}">
@@ -591,7 +593,7 @@
                                     </label>
                                 </div>
 
-                                <div class="panel-header panel-border panel-accent hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
+                                <div class="support-head-row panel-border hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
                                     <label class="panel-border flex cursor-pointer items-center justify-center border-r p-[20px]" title="Seleccionar página">
                                         <input type="checkbox" :checked="allPageSelected()" @change="togglePage()" class="support-checkbox" aria-label="Seleccionar página">
                                     </label>
@@ -618,14 +620,14 @@
                                                 <input type="checkbox" value="{{ $report->folio }}" x-model="selectedReports" @click.stop class="support-checkbox" aria-label="Seleccionar {{ $report->folio }}">
                                             </div>
                                             <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:text-center">
-                                                <p class="panel-accent leading-none">{{ $report->folio }}</p>
-                                                <p class="mt-[10px] leading-none">{{ $report->issued_at->timezone(config('support.timezone', 'America/Mexico_City'))->translatedFormat('d M Y · H:i') }}</p>
+                                                <span class="panel-accent block leading-none">{{ $report->folio }}</span>
+                                                <span class="support-muted mt-[10px] block leading-none">{{ $report->issued_at->timezone(config('support.timezone', 'America/Mexico_City'))->translatedFormat('d M Y · H:i') }}</span>
                                             </div>
                                             <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r">
-                                                <p class="panel-accent break-words leading-tight min-[900px]:truncate" title="{{ $supportSummary }}">{{ $supportSummary }}</p>
-                                                <p class="mt-[10px] break-words leading-tight min-[900px]:truncate" title="Departamento o cliente: {{ $report->service_recipient }}">Departamento o cliente: {{ $report->service_recipient }}</p>
+                                                <span class="panel-accent block break-words leading-tight min-[900px]:truncate" title="{{ $supportSummary }}">{{ $supportSummary }}</span>
+                                                <span class="support-muted mt-[10px] block break-words leading-tight min-[900px]:truncate" title="Departamento o cliente: {{ $report->service_recipient }}">Departamento o cliente: {{ $report->service_recipient }}</span>
                                                 @if ($targetSummary !== '')
-                                                    <p class="mt-[10px] break-words leading-tight min-[900px]:truncate" title="Personas o equipos: {{ $targetSummary }}">Personas o equipos: {{ $targetSummary }}</p>
+                                                    <span class="support-muted mt-[10px] block break-words leading-tight min-[900px]:truncate" title="Personas o equipos: {{ $targetSummary }}">Personas o equipos: {{ $targetSummary }}</span>
                                                 @endif
                                             </div>
                                             <div class="col-start-2 flex items-center justify-start gap-[10px] px-[20px] py-[10px] min-[900px]:col-start-auto min-[900px]:justify-center min-[900px]:gap-[5px] min-[900px]:px-[10px] lg:gap-[10px] lg:p-[20px]">
@@ -702,20 +704,18 @@
                         </template>
                     </section>
                     @else
-                    <section class="panel-surface panel-border flex flex-col overflow-hidden rounded-xl border" data-fit-card data-fit-min="520" :style="listFit ? 'height:' + listFit + 'px' : null">
-                        <header class="panel-header panel-border flex shrink-0 flex-col gap-[15px] border-b p-[20px] sm:flex-row sm:items-center sm:justify-between sm:gap-[20px]">
+                    <section class="flex min-w-0 flex-col">
+                        <div class="support-head">
                             <div class="min-w-0">
-                                <div class="flex items-center gap-[10px]">
-                                    <h2 class="panel-accent leading-none">Historial de movimientos</h2>
-                                    <span class="panel-accent leading-none">({{ $movements->total() }})</span>
-                                </div>
-                                <p class="mt-[15px] leading-tight">Registro permanente de reportes generados y eliminados.</p>
+                                <h2 class="dash-h2">Historial de movimientos <span class="support-head-count">({{ $movements->total() }})</span></h2>
+                                <p class="dash-muted">Registro permanente de reportes generados y eliminados.</p>
                             </div>
-                        </header>
+                        </div>
 
-                        <div class="grid min-h-0 flex-1 min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:grid-rows-[minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]">
-                            <aside class="panel-surface panel-border flex h-[230px] flex-col overflow-hidden border-b min-[900px]:h-auto min-[900px]:border-b-0 min-[900px]:border-r" aria-label="Fechas de movimientos de reportes de soporte">
-                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="panel-header panel-border flex h-[85px] shrink-0 items-center border-b px-[20px]">
+                        {{-- Fechas y tabla en dos tarjetas que llenan la pantalla; sus listas se desplazan por dentro --}}
+                        <div class="grid shrink-0 gap-[20px] min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:grid-rows-[minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]" data-fit-card data-fit-min="420" :style="listFit ? 'height:' + listFit + 'px' : null">
+                            <aside class="dash-card flex h-[230px] flex-col overflow-hidden !p-0 min-[900px]:h-auto" aria-label="Fechas de movimientos de reportes de soporte">
+                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="panel-border flex h-[85px] shrink-0 items-center border-b px-[20px]">
                                     @foreach (['q' => $filters['search'], 'action' => $filters['action'], 'user' => $filters['user']] as $field => $fieldValue)
                                         @if ($fieldValue !== '')
                                             <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
@@ -731,7 +731,7 @@
                                         @foreach ($dateOptions as $day)
                                             <a href="{{ route('soporte.reportes-tecnicos.movements', array_merge($dateQuery, ['date' => $day['date']])) }}" @if ($filters['date'] === $day['date']) aria-current="true" @endif class="support-date panel-border flex min-h-[90px] w-full flex-col justify-center border-b px-[20px] py-[20px] {{ $filters['date'] === $day['date'] ? 'is-selected' : '' }}">
                                                 <span class="support-date-label block w-full truncate leading-none" title="{{ $day['label'] }}">{{ $day['label'] }}</span>
-                                                <span class="mt-[15px] leading-none">{{ $day['count'] }} {{ $day['count'] === 1 ? 'movimiento' : 'movimientos' }}</span>
+                                                <span class="support-muted mt-[15px] leading-none">{{ $day['count'] }} {{ $day['count'] === 1 ? 'movimiento' : 'movimientos' }}</span>
                                             </a>
                                         @endforeach
                                     </div>
@@ -739,8 +739,8 @@
                                 </div>
                             </aside>
 
-                            <div class="flex min-h-0 min-w-0 flex-col">
-                                <div class="panel-header panel-border flex shrink-0 items-center border-b p-[20px] min-[900px]:min-h-[85px]">
+                            <div class="dash-card flex min-h-0 min-w-0 flex-col overflow-hidden !p-0">
+                                <div class="panel-border flex shrink-0 items-center border-b p-[20px] min-[900px]:min-h-[85px]">
                                     <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="flex w-full min-w-0 flex-col gap-[15px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[20px]">
                                         @if ($filters['date'] !== '')
                                             <input type="hidden" name="date" value="{{ $filters['date'] }}">
@@ -760,7 +760,7 @@
                                     </form>
                                 </div>
 
-                                <div class="panel-header panel-border panel-accent hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[190px_220px_minmax(0,1fr)_120px]">
+                                <div class="support-head-row panel-border hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[190px_220px_minmax(0,1fr)_120px]">
                                     <div class="panel-border border-r p-[20px]">Movimiento</div>
                                     <div class="panel-border border-r p-[20px]">Folio</div>
                                     <div class="panel-border border-r p-[20px]">Usuario</div>
@@ -789,9 +789,9 @@
                                                 <span class="panel-accent block min-w-0 truncate whitespace-nowrap leading-none tabular-nums" title="{{ $movement->folio }}">{{ $movement->folio }}</span>
                                             </div>
                                             <div class="panel-border flex min-w-0 flex-col justify-center border-b p-[20px] min-[640px]:border-b-0 min-[640px]:border-r">
-                                                <p class="panel-accent truncate leading-none" title="{{ $actorName }}">{{ $actorName }}</p>
+                                                <span class="panel-accent block truncate leading-none" title="{{ $actorName }}">{{ $actorName }}</span>
                                                 @if ($actorEmail)
-                                                    <p class="panel-muted mt-[10px] truncate lowercase leading-none" title="{{ $actorEmail }}">{{ $actorEmail }}</p>
+                                                    <span class="support-muted mt-[10px] block truncate lowercase leading-none" title="{{ $actorEmail }}">{{ $actorEmail }}</span>
                                                 @endif
                                             </div>
                                             <div class="flex items-center justify-start p-[20px] leading-none tabular-nums min-[900px]:justify-center min-[900px]:text-center">{{ $movement->occurred_at->timezone(config('support.timezone', 'America/Mexico_City'))->format('H:i:s') }}</div>

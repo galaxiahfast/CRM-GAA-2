@@ -14,6 +14,17 @@ class TechnicalSupportReportTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Solo los administradores entran a los reportes de soporte. */
+    private function administrator(): User
+    {
+        $role = Role::query()->firstOrCreate(
+            ['role' => 'Administrador'],
+            ['permission_profile' => Role::PROFILE_ADMINISTRATOR],
+        );
+
+        return User::factory()->create(['role_id' => $role->id]);
+    }
+
     public function test_tulum_accounting_performance_and_excel_report_is_available(): void
     {
         $report = TechnicalSupportReport::query()->where('folio', 'ST-20261106-0023')->firstOrFail();
@@ -153,7 +164,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_authenticated_user_can_open_report_section_and_pdf(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
         $report = TechnicalSupportReport::query()->firstOrFail();
 
         $this->actingAs($user)
@@ -190,7 +201,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_history_can_be_searched_and_filtered(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
 
         $searchResponse = $this->actingAs($user)
             ->get(route('soporte.reportes-tecnicos.history', ['q' => 'Crystal Reports', 'date' => '2026-10-28']))
@@ -225,7 +236,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_date_list_can_be_grouped_by_day_week_or_year(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
 
         $day = $this->actingAs($user)
             ->get(route('soporte.reportes-tecnicos.history'))
@@ -305,7 +316,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_a_deleted_report_is_counted_and_can_be_restored(): void
     {
-        $creator = User::factory()->create();
+        $creator = $this->administrator();
         $report = TechnicalSupportReport::query()->where('folio', 'ST-20261028-0012')->firstOrFail();
         $report->update(['created_by' => $creator->id]);
 
@@ -340,7 +351,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_a_trashed_report_can_be_deleted_permanently(): void
     {
-        $creator = User::factory()->create();
+        $creator = $this->administrator();
         $report = TechnicalSupportReport::query()->where('folio', 'ST-20261028-0012')->firstOrFail();
         $report->update(['created_by' => $creator->id]);
         $report->delete();
@@ -359,7 +370,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_selected_reports_can_be_downloaded_in_one_zip(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
         $reports = TechnicalSupportReport::query()
             ->whereIn('folio', ['ST-20261028-0011', 'ST-20261028-0012'])
             ->get()
@@ -386,7 +397,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_authenticated_user_can_generate_a_report_from_selected_supports(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
 
         $response = $this->actingAs($user)->post(route('soporte.reportes-tecnicos.store'), [
             'service_recipient' => 'Cliente Externo Ejemplo',
@@ -434,7 +445,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_versions_are_only_saved_for_server_updates(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
 
         $this->actingAs($user)->post(route('soporte.reportes-tecnicos.store'), [
             'service_recipient' => 'Nóminas',
@@ -457,7 +468,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_microsoft_365_and_claude_services_can_be_reported(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
 
         $this->actingAs($user)->post(route('soporte.reportes-tecnicos.store'), [
             'service_recipient' => 'Contabilidad',
@@ -490,7 +501,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_sql_and_intern_email_services_can_be_reported(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
 
         $this->actingAs($user)->post(route('soporte.reportes-tecnicos.store'), [
             'service_recipient' => 'Auditoría',
@@ -529,7 +540,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_computer_printer_connection_can_be_reported(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
 
         $this->actingAs($user)
             ->post(route('soporte.reportes-tecnicos.store'), [
@@ -553,7 +564,7 @@ class TechnicalSupportReportTest extends TestCase
 
     public function test_audit_email_backup_and_migration_services_can_be_reported(): void
     {
-        $user = User::factory()->create();
+        $user = $this->administrator();
 
         $this->actingAs($user)
             ->post(route('soporte.reportes-tecnicos.store'), [
@@ -775,7 +786,7 @@ class TechnicalSupportReportTest extends TestCase
             'action' => TechnicalSupportReportMovement::ACTION_CREATED,
         ]);
 
-        $user = User::factory()->create();
+        $user = $this->administrator();
 
         $this->actingAs($user)
             ->get(route('soporte.reportes-tecnicos.history', ['date' => '2026-10-30']))

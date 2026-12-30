@@ -114,6 +114,10 @@
 
     <template x-teleport="body">
         <div x-ref="list" data-panel data-support-dropdown x-cloak x-show="open" :style="listStyle" class="panel-surface panel-border overflow-hidden rounded-xl border" role="listbox" aria-multiselectable="true">
+            {{-- La lista (buscador, pestañas y hasta 100 personas) solo se arma al abrirse: con un selector por servicio, armarlas
+                 todas desde el inicio eran casi 18 000 elementos ocultos y la página tardaba en abrir --}}
+            <template x-if="open">
+            <div>
             <div class="panel-border flex items-center border-b" style="height: 62px;">
                 <input x-ref="search" x-model="q" @input="$nextTick(() => { if (open) position(); })" type="search" autocomplete="off" :placeholder="tab === 'user' ? 'Buscar colaborador...' : 'Buscar o agregar...'" @keydown.enter.prevent="enter()" class="panel-field block h-full min-w-0 flex-1 border-0 px-[20px] outline-none focus:outline-none focus:ring-0" style="box-shadow: none !important; outline: none !important;">
                 <div class="flex shrink-0 items-center gap-[20px] pr-[20px]">
@@ -142,6 +146,8 @@
                 </div>
                 <span x-show="visible" x-cloak class="panel-scroll-thumb" style="right: 5px;" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
             </div>
+            </div>
+            </template>
         </div>
     </template>
 </div>

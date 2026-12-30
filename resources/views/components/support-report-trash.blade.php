@@ -1,4 +1,4 @@
-@props(['reports'])
+@props(['reports', 'chip' => false])
 
 @php
     $timezone = config('support.timezone', 'America/Mexico_City');
@@ -25,8 +25,11 @@
     @keydown.escape.window="if (purge) { purge = null } else { open = false }"
     {{ $attributes->class(['shrink-0']) }}
 >
-    <button type="button" @click="open = true" class="panel-tab flex items-center gap-[10px] bg-transparent leading-none focus:outline-none focus:ring-0" title="Papelera de reciclaje">
-        <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $iconTrash }}"/></svg>
+    {{-- Con `chip` toma la forma de las etiquetas de la cabecera (diseño de administración) --}}
+    <button type="button" @click="open = true" class="{{ $chip ? 'dash-chip' : 'panel-tab flex items-center gap-[10px] bg-transparent leading-none' }} focus:outline-none focus:ring-0" title="Papelera de reciclaje">
+        @unless ($chip)
+            <svg class="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $iconTrash }}"/></svg>
+        @endunless
         <span>Papelera de reciclaje ({{ $reports->count() }})</span>
     </button>
 
