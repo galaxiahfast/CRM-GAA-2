@@ -537,6 +537,9 @@ document.addEventListener('alpine:init', () => {
                                 afterFit: (scale) => {
                                     scale.width = widestLabel(scale, c.font, true) + TICK_GAP;
                                     scale.paddingTop = 6;
+                                    // Abajo solo cabe la mitad de «0h» (Chart.js dejaba 24px vacíos bajo la línea): así de la
+                                    // etiqueta al borde de la tarjeta quedan los 20px de la tarjeta, como en lo demás
+                                    scale.paddingBottom = 8;
                                 },
                             },
                         },
