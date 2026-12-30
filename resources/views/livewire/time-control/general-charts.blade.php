@@ -315,11 +315,14 @@
                     </div>
                 </div>
 
-                <div class="mb-[20px] grid items-end gap-[20px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_220px]">
+                {{-- «Desde» y «Hasta» a un lado de su fecha (no encima), para que el periodo ocupe un solo renglón --}}
+                <div class="mb-[20px] grid items-center gap-[20px] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_220px]">
                     @foreach (['from' => 'Desde', 'to' => 'Hasta'] as $dateProp => $dateLabel)
-                        <div class="flex min-w-0 flex-col gap-[20px]" wire:key="gc-date-{{ $dateProp }}">
-                            <label for="gc-{{ $dateProp }}" class="dash-label">{{ $dateLabel }}</label>
-                            <x-date-picker input-id="gc-{{ $dateProp }}" model="{{ $dateProp }}" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
+                        <div class="flex min-w-0 items-center gap-[20px]" wire:key="gc-date-{{ $dateProp }}">
+                            <label for="gc-{{ $dateProp }}" class="dash-label shrink-0 whitespace-nowrap">{{ $dateLabel }}</label>
+                            <div class="min-w-0 flex-1">
+                                <x-date-picker input-id="gc-{{ $dateProp }}" model="{{ $dateProp }}" min="2000-01-01" :max="now()->addYear()->format('Y-m-d')" placeholder="Elige la fecha" />
+                            </div>
                         </div>
                     @endforeach
                     <button type="button" wire:click="apply" wire:loading.attr="disabled" wire:target="apply" class="dash-primary focus:outline-none focus:ring-0">Consultar periodo</button>
