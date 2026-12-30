@@ -37,6 +37,10 @@
         [data-general-charts] .prod-dg { display: inline-block; width: 0.64em; text-align: center; }
         [data-general-charts] .attn-people-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
         @media (max-width: 1100px) { [data-general-charts] .attn-people-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        /* Colaboradores: las 3 filas miden lo mismo que una tarjeta (20 + foto de 40 o dos renglones de 15 con 20 entre ellos + 20 + bordes),
+           también las de recuadros vacíos; en el teléfono (una columna) los vacíos se esconden */
+        [data-general-charts] #gc-user .attn-people-grid { grid-auto-rows: minmax(92px, 1fr); }
+        [data-general-charts] #gc-user .attn-people-grid .attn-person-card.is-empty { min-height: 92px; }
         [data-general-charts] .gc-card { display: flex; flex-direction: column; }
         /* Los botones de los apartados (Cronómetro, Reloj Checador…) al mismo nivel que el título y el subtítulo; solo en
            pantallas angostas bajan */
@@ -147,11 +151,24 @@
                 <div class="attn-people" wire:key="gc-people-{{ count($users) }}" x-data="{
                     q: '',
                     people: @js($users),
-                    page: {{ intdiv((int) collect($users)->search(fn ($person) => $person['value'] === $userId), 8) }},
+                    page: 0,
+                    // 3 filas por página: 4 columnas (12 personas), o 2 columnas en pantallas angostas (6)
+                    cols: 4,
+                    get perPage() { return this.cols * 3; },
+                    fit() { this.cols = window.matchMedia('(max-width: 1100px)').matches ? 2 : 4; },
+                    init() {
+                        this.fit();
+                        // Empieza en la página de la persona elegida
+                        const at = this.people.findIndex(person => person.value === @js($userId));
+                        this.page = at > 0 ? Math.floor(at / this.perPage) : 0;
+                        window.matchMedia('(max-width: 1100px)').addEventListener('change', () => { const first = this.page * this.perPage; this.fit(); this.page = Math.min(Math.floor(first / this.perPage), this.pages - 1); });
+                    },
                     norm(text) { return String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); },
                     get matches() { const words = this.norm(this.q).split(/\s+/).filter(Boolean); return this.people.filter(person => words.every(word => this.norm(person.label + ' ' + person.code).includes(word))); },
-                    get pages() { return Math.max(1, Math.ceil(this.matches.length / 8)); },
-                    get shown() { return this.matches.slice(this.page * 8, this.page * 8 + 8); },
+                    get pages() { return Math.max(1, Math.ceil(this.matches.length / this.perPage)); },
+                    get shown() { return this.matches.slice(this.page * this.perPage, this.page * this.perPage + this.perPage); },
+                    // Recuadros vacíos para completar las 3 filas: así la lista mide siempre lo mismo, aunque solo coincida una persona
+                    get blanks() { return Math.max(0, this.perPage - this.shown.length); },
                     {{ view('livewire.time-control.admin.partials.people-page-list')->render() }}
                 }">
                     <label class="relative block">
@@ -168,6 +185,9 @@
                                     <span class="attn-person-current-id truncate" x-text="person.code"></span>
                                 </span>
                             </button>
+                        </template>
+                        <template x-for="blank in blanks" :key="'gc-blank-' + blank">
+                            <span class="attn-person-card is-empty" aria-hidden="true"></span>
                         </template>
                     </div>
                     @include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de colaboradores'])
