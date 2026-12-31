@@ -50,7 +50,7 @@ return [
         ],
 
         'backup_reports' => [
-            'transport' => 'smtp',
+            'transport' => env('BACKUP_MAIL_TRANSPORT', 'smtp'),
             'scheme' => env('BACKUP_MAIL_SCHEME', 'smtps'),
             'host' => env('BACKUP_MAIL_HOST', 'mail.datamid.com.mx'),
             'port' => env('BACKUP_MAIL_PORT', 465),
