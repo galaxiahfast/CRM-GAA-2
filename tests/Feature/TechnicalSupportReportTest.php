@@ -234,6 +234,23 @@ class TechnicalSupportReportTest extends TestCase
         );
     }
 
+    public function test_history_goes_first_and_uses_the_app_pager(): void
+    {
+        $base = TechnicalSupportReport::query()->firstOrFail();
+        for ($number = TechnicalSupportReport::query()->count(); $number < 210; $number++) {
+            $base->replicate()->fill(['folio' => sprintf('ST-20260101-%04d', 9000 + $number)])->save();
+        }
+
+        $this->actingAs($this->administrator())
+            ->get(route('soporte.reportes-tecnicos.history', ['page' => 6, 'from' => '2020-01-01']))
+            ->assertOk()
+            ->assertSeeInOrder(['>Historial</a>', '>Generar reporte</a>'], false)
+            ->assertDontSee('>Movimientos</a>', false)
+            ->assertSeeInOrder(['Páginas del historial', 'Anterior', 'Página 1"', '…', 'Página 5"', 'aria-current="page"', 'Página 6"', 'Página 7"', '…', 'Página 11"', 'Siguiente'], false)
+            ->assertSee('from=2020-01-01&amp;page=7', false)
+            ->assertDontSee('Showing');
+    }
+
     public function test_history_can_be_filtered_by_a_from_and_to_period(): void
     {
         $user = $this->administrator();

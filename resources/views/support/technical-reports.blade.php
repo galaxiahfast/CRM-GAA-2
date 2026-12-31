@@ -138,20 +138,10 @@
             .support-versions-grid { grid-template-columns: 300px minmax(0, 1fr); }
         }
 
-        /* Paginación de Laravel (usa sus propias clases claras): mismos colores que el resto del panel */
-        .support-pagination nav { gap: 15px; }
-        .support-pagination p { color: var(--panel-muted); }
-        .support-pagination :is(a, span)[class*="border"] {
-            border-color: var(--panel-border);
-            background-color: var(--panel-surface);
-            color: var(--panel-text);
-        }
-        .support-pagination a[class*="border"]:hover { background-color: var(--support-hover); color: var(--panel-accent); }
-        .support-pagination [aria-current="page"] > span { background-color: var(--panel-header); color: var(--panel-accent); }
-        .support-pagination [aria-disabled="true"] > span { color: var(--panel-muted); opacity: .6; }
-
         /* ===== Diseño de administración (Cronómetro, Reloj Checador, Respaldos de SUA) ===== */
         [data-support-reports] a.dash-chip:hover:not(.is-on) { background: var(--panel-hover); }
+        /* En celular, «Anterior» y «Siguiente» pasan a flechas para que el paginador quepa completo */
+        @media (max-width: 479px) { [data-support-reports] .attn-page-word { display: none; } [data-support-reports] .attn-page-arrow { display: inline; } }
         [data-support-reports] .dash-meta .dash-primary { width: auto; }
         [data-support-reports] .dash-primary:disabled { opacity: .4; cursor: not-allowed; }
         [data-support-reports] .support-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
@@ -595,10 +585,8 @@
                                             <div class="panel-muted grid h-full min-h-[260px] place-items-center p-[20px] text-center leading-tight">No hay reportes que coincidan con los filtros.</div>
                                         @endforelse
                                     </div>
-                                    @if ($reports->hasPages())
-                                        <div class="support-pagination panel-border relative border-t p-[20px]">{{ $reports->links() }}</div>
-                                    @endif
                                 </div>
+                                @include('support.partials.pager', ['paginator' => $reports, 'pagerLabel' => 'Páginas del historial'])
                             </section>
 
                             {{-- Como «Periodo» de Reloj Checador: atajos, «Desde» y «Hasta» con el calendario de la app y el botón --}}
@@ -795,10 +783,8 @@
                                             <div class="panel-muted grid h-full min-h-[260px] place-items-center p-[20px] text-center leading-tight">No hay movimientos que coincidan con los filtros.</div>
                                         @endforelse
                                     </div>
-                                    @if ($movements->hasPages())
-                                        <div class="support-pagination panel-border relative border-t p-[20px]">{{ $movements->links() }}</div>
-                                    @endif
                                 </div>
+                                @include('support.partials.pager', ['paginator' => $movements, 'pagerLabel' => 'Páginas de movimientos'])
                             </section>
 
                             {{-- Como «Periodo» de Reloj Checador: atajos, «Desde» y «Hasta» con el calendario de la app y el botón --}}
