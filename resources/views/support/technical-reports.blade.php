@@ -263,12 +263,11 @@
                     <section class="dash-hero">
                         <div class="min-w-0">
                             <h1 class="dash-title">Reportes de soporte</h1>
-                            <p class="dash-sub">Reportes de servicios técnicos, historial y movimientos</p>
+                            <p class="dash-sub">Historial y generación de reportes de servicios técnicos</p>
                         </div>
                         <nav class="dash-meta" aria-label="Secciones de reportes de soporte">
-                            <a href="{{ route('soporte.reportes-tecnicos') }}" @if ($activeTab === 'generate') aria-current="page" @endif class="dash-chip {{ $activeTab === 'generate' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Generar reporte</a>
                             <a href="{{ route('soporte.reportes-tecnicos.history') }}" @if ($activeTab === 'history') aria-current="page" @endif class="dash-chip {{ $activeTab === 'history' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Historial</a>
-                            <a href="{{ route('soporte.reportes-tecnicos.movements') }}" @if ($activeTab === 'movements') aria-current="page" @endif class="dash-chip {{ $activeTab === 'movements' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Movimientos</a>
+                            <a href="{{ route('soporte.reportes-tecnicos') }}" @if ($activeTab === 'generate') aria-current="page" @endif class="dash-chip {{ $activeTab === 'generate' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Generar reporte</a>
                             <x-support-report-trash :reports="$trashedReports" chip />
                         </nav>
                     </section>
