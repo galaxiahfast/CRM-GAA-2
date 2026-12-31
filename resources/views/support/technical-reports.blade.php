@@ -127,14 +127,11 @@
         }
 
         @media (min-width: 900px) {
-            .support-service-grid { grid-template-columns: 60px minmax(0, 1fr) 340px 150px; }
+            .support-service-grid { grid-template-columns: 60px minmax(0, 1fr) minmax(0, 1fr) 150px; }
             .support-service-grid > .support-people-cell { grid-column: auto; order: 0; border-top: 0; border-right: 1px solid var(--panel-border); }
             .support-service-head > .support-head-people { display: block; border-right: 1px solid var(--panel-border); }
         }
 
-        @media (min-width: 1280px) {
-            .support-service-grid { grid-template-columns: 60px minmax(0, 1fr) 480px 170px; }
-        }
 
         .support-versions-grid { display: grid; gap: 20px; }
         @media (min-width: 900px) {
@@ -179,6 +176,19 @@
         [data-support-reports] .panel-field:focus { background-color: var(--panel-hover); }
         [data-support-reports] input[type="checkbox"].support-checkbox { accent-color: var(--panel-text); }
         [data-support-reports] .support-search-icon { color: var(--dash-muted); }
+        /* Acomodo de los demás apartados (Reloj Checador, Respaldos de SUA): la lista a la izquierda y, a la derecha (360px),
+           las fechas o el resumen. Si no caben juntos, la columna derecha baja debajo de la lista. */
+        [data-support-reports] main { container: support / inline-size; }
+        [data-support-reports] .support-layout { display: grid; min-width: 0; gap: 50px; align-items: stretch; }
+        [data-support-reports] .support-main,
+        [data-support-reports] .support-side { display: flex; min-width: 0; flex-direction: column; }
+        [data-support-reports] .support-side-card { height: 360px; }
+        [data-support-reports] .support-summary-list { height: 240px; }
+        @container support (min-width: 1100px) {
+            [data-support-reports] .support-layout { grid-template-columns: minmax(0, 1fr) 360px; }
+            [data-support-reports] .support-side-card { height: auto; flex: 1 1 0; min-height: 300px; }
+            [data-support-reports] .support-summary-list { height: auto; flex: 1 1 0; min-height: 0; }
+        }
         /* Indicador de desplazamiento separado del borde de la tarjeta */
         [data-support-reports] .dash-card .panel-scroll-thumb { right: 5px; }
     </style>
@@ -270,10 +280,8 @@
                     @if ($activeTab === 'generate')
                     <section
                         class="flex min-w-0 flex-col"
-                        @keydown.escape.window="summaryOpen = false"
                 x-data="{
                     query: '',
-                    summaryOpen: false,
                     selected: @js(old('supports', [])),
                     quantities: @js(old('support_quantities', [])),
                     targets: @js(old('support_targets', [])),
@@ -344,14 +352,13 @@
                         <form method="POST" action="{{ route('soporte.reportes-tecnicos.store') }}" class="flex min-h-0 flex-1 flex-col">
                             @csrf
 
+                            {{-- Como Reloj Checador: la lista de servicios a la izquierda y el resumen con «Generar PDF» a la derecha --}}
+                            <div class="support-layout">
+                            <div class="support-main">
                             <div class="support-head">
                                 <div class="min-w-0">
                                     <h2 class="dash-h2">Generar reporte <span class="support-head-count">(<span x-text="selected.length">0</span>)</span></h2>
                                     <p class="dash-muted" :class="hasOverLimit() ? 'panel-tone-red' : ''" x-text="hasOverLimit() ? 'Hay servicios con más personas que su cantidad.' : (selected.length > 0 && ! hasPeople() ? 'Elige al menos una persona o cliente para generar el PDF.' : 'El folio y la fecha se asignarán automáticamente.')">El folio y la fecha se asignarán automáticamente.</p>
-                                </div>
-                                <div class="no-print dash-meta">
-                                    <button type="button" @click="summaryOpen = true" class="dash-chip focus:outline-none focus:ring-0">Ver resumen</button>
-                                    <button type="submit" :disabled="! canSubmit()" class="dash-primary focus:outline-none focus:ring-0">Generar PDF</button>
                                 </div>
                             </div>
 
@@ -410,7 +417,7 @@
                                         </label>
 
                                         <div class="support-name-cell flex min-w-0 flex-col justify-center p-[20px]">
-                                            <span class="panel-accent block leading-none" x-text="item.title"></span>
+                                            <span class="panel-accent block leading-tight" x-text="item.title"></span>
                                             <span class="support-muted mt-[10px] block leading-tight" x-text="item.description"></span>
                                         </div>
 
@@ -432,58 +439,41 @@
                                 <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                             </div>
                             </div>
-                        </form>
+                            </div>
 
-                        {{-- Resumen del reporte: destinatario calculado y servicios elegidos, antes de generar el PDF. --}}
-                        <template x-teleport="body">
-                            <div data-support-modal x-cloak x-show="summaryOpen" class="fixed inset-0 z-[200001] flex items-center justify-center bg-black/50 p-[20px]" role="dialog" aria-modal="true" aria-labelledby="support-summary-title">
-                                <div data-panel :style="{ transform: `scale(${effScale / 100})` }" @click.outside="summaryOpen = false" class="panel-surface panel-border flex w-full max-w-[620px] flex-col overflow-hidden rounded-xl border shadow-2xl" style="height: min(620px, calc(100dvh - 40px));">
-                                    <header class="panel-header panel-border flex shrink-0 items-center justify-between gap-[15px] border-b p-[20px]">
-                                        <div class="flex min-w-0 items-center gap-[15px]">
-                                            <span class="panel-surface panel-border panel-text grid h-10 w-10 shrink-0 place-items-center rounded-xl border">
-                                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6M9 16h6M9 8h6M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></svg>
-                                            </span>
-                                            <div class="min-w-0">
-                                                <h3 id="support-summary-title" class="panel-accent truncate leading-none">Resumen del reporte</h3>
-                                                <p class="mt-[10px] leading-tight sm:truncate">Revisa el destinatario y los servicios antes de generar el PDF.</p>
-                                            </div>
-                                        </div>
-                                        <button type="button" @click="summaryOpen = false" aria-label="Cerrar" class="panel-icon-button inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg focus:outline-none focus:ring-0">
-                                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12"/></svg>
-                                        </button>
-                                    </header>
-
-                                    <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="summaryOpen; selected.length; $nextTick(() => update())" class="relative min-h-0 flex-1">
+                            <div class="support-side">
+                                <div class="support-head">
+                                    <div class="min-w-0">
+                                        <h2 class="dash-h2">Resumen</h2>
+                                        <p class="dash-muted">Revisa a quién va y qué servicios lleva.</p>
+                                    </div>
+                                </div>
+                                <div class="dash-card support-side-card support-summary-card flex flex-col overflow-hidden !p-0">
+                                    <div class="panel-border shrink-0 border-b p-[20px]">
+                                        <span class="support-muted block leading-none">Destinatario del reporte</span>
+                                        <span x-show="recipient() !== ''" x-cloak class="mt-[15px] block leading-tight" x-text="recipient()"></span>
+                                        <span x-show="recipient() === ''" class="mt-[15px] block leading-tight">Se llenará al elegir personas.</span>
+                                    </div>
+                                    <div class="support-muted panel-border shrink-0 border-b p-[20px] leading-none">Servicios seleccionados (<span x-text="selected.length">0</span>)</div>
+                                    <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="selected.length; listFit; $nextTick(() => update())" class="support-summary-list relative">
                                         <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
-                                            <div class="panel-border border-b p-[20px]">
-                                                <span class="block leading-none">Destinatario del reporte</span>
-                                                <span x-show="recipient() !== ''" x-cloak class="panel-accent mt-[10px] block leading-tight" x-text="recipient()"></span>
-                                                <span x-show="recipient() === ''" class="panel-muted mt-[10px] block leading-tight">Se llenará al elegir personas.</span>
-                                                <span class="panel-muted mt-[15px] block leading-tight">Se toma del departamento de cada colaborador elegido o del nombre del cliente externo.</span>
-                                            </div>
-
-                                            <div class="panel-header panel-border panel-accent flex items-center gap-[10px] border-b p-[20px] leading-none">
-                                                <span>Servicios seleccionados (<span x-text="selected.length">0</span>)</span>
-                                            </div>
-
-                                            <p x-show="selected.length === 0" class="panel-muted p-[20px] leading-tight">Aún no hay servicios seleccionados. Marca los de la tabla y aquí verás cuántos y para quién.</p>
+                                            <p x-show="selected.length === 0" class="support-muted p-[20px] leading-tight">Marca los servicios de la lista y aquí verás cuántos y para quién.</p>
                                             <template x-for="key in selected" :key="key">
                                                 <div class="panel-border border-b p-[20px]">
-                                                    <span class="panel-accent block truncate leading-none" x-text="itemFor(key).title"></span>
-                                                    <span class="mt-[10px] block truncate leading-none" x-text="`Cantidad: ${quantities[key] || 1}`"></span>
-                                                    <span class="mt-[10px] block leading-tight" :class="overLimit(key) ? 'panel-tone-red' : ''" x-text="people(key).length ? (overLimit(key) ? `Personas: ${people(key).length} de ${maxPeople(key)} permitidas` : `Personas: ${people(key).join(', ')}`) : 'Personas: sin elegir'"></span>
+                                                    <span class="block truncate leading-none" x-text="itemFor(key).title"></span>
+                                                    <span class="support-muted mt-[10px] block leading-tight" :class="overLimit(key) ? 'panel-tone-red' : ''" x-text="people(key).length ? (overLimit(key) ? `${people(key).length} de ${maxPeople(key)} personas permitidas` : `Cantidad ${quantities[key] || 1} · ${people(key).join(', ')}`) : `Cantidad ${quantities[key] || 1} · sin personas`"></span>
                                                 </div>
                                             </template>
                                         </div>
                                         <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                                     </div>
-
-                                    <footer class="panel-border flex shrink-0 justify-end gap-[10px] border-t p-[20px]">
-                                        <button type="button" @click="summaryOpen = false" class="panel-button-secondary inline-flex h-11 items-center justify-center rounded-xl px-[20px] leading-none focus:outline-none focus:ring-0">Cerrar</button>
-                                    </footer>
+                                    <div class="no-print panel-border shrink-0 border-t p-[20px]">
+                                        <button type="submit" :disabled="! canSubmit()" class="dash-primary focus:outline-none focus:ring-0">Generar PDF</button>
+                                    </div>
                                 </div>
                             </div>
-                        </template>
+                            </div>
+                        </form>
                     </section>
                     @elseif ($activeTab === 'history')
                     <section
@@ -521,133 +511,144 @@
                 }"
                         class="flex min-w-0 flex-col"
                     >
-                        <div class="support-head">
-                            <div class="min-w-0">
-                                <h2 class="dash-h2">Historial de reportes <span class="support-head-count">({{ $reports->total() }})</span></h2>
-                                <p class="dash-muted">Consulta, filtra o descarga los documentos generados.</p>
-                            </div>
-                            <div class="no-print dash-meta">
-                                <button type="button" @click="viewSelection()" :disabled="selectedReports.length === 0" class="dash-chip focus:outline-none focus:ring-0"><span x-text="`Ver selección (${selectedReports.length})`">Ver selección (0)</span></button>
-                                <form method="POST" action="{{ route('soporte.reportes-tecnicos.download-selection') }}">
-                                    @csrf
-                                    <template x-for="folio in selectedReports" :key="folio">
-                                        <input type="hidden" name="report_folios[]" :value="folio">
-                                    </template>
-                                    <button type="submit" :disabled="selectedReports.length === 0" class="dash-primary focus:outline-none focus:ring-0"><span x-text="`Descargar selección (${selectedReports.length})`">Descargar selección (0)</span></button>
-                                </form>
-                            </div>
-                        </div>
+                        {{-- Como Reloj Checador y Respaldos de SUA: la lista a la izquierda y las fechas a la derecha --}}
+                        <div class="support-layout">
+                            <div class="support-main">
+                                <div class="support-head">
+                                    <div class="min-w-0">
+                                        <h2 class="dash-h2">Historial de reportes <span class="support-head-count">({{ $reports->total() }})</span></h2>
+                                        <p class="dash-muted">Consulta, filtra o descarga los documentos generados.</p>
+                                    </div>
+                                </div>
 
-                        {{-- Fechas y tabla en dos tarjetas que llenan la pantalla; sus listas se desplazan por dentro --}}
-                        <div class="grid shrink-0 gap-[20px] min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:grid-rows-[minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]" data-fit-card data-fit-min="420" :style="listFit ? 'height:' + listFit + 'px' : null">
-                            <aside class="dash-card flex h-[230px] flex-col overflow-hidden !p-0 min-[900px]:h-auto" aria-label="Fechas de reportes de soporte">
-                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="panel-border flex h-[85px] shrink-0 items-center border-b px-[20px]">
-                                    @foreach (['q' => $filters['search'], 'recipient' => $filters['recipient'], 'target' => $filters['target']] as $field => $fieldValue)
-                                        @if ($fieldValue !== '')
-                                            <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
-                                        @endif
-                                    @endforeach
-                                    <x-support-select name="period" label="Fecha de soportes" :value="$filters['period'] === 'day' ? '' : $filters['period']" :options="[['value' => 'week', 'label' => 'Por semana'], ['value' => 'year', 'label' => 'Por año']]" all-label="Por día" class="w-full" />
-                                </form>
-                                <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="listFit; isCompact; $nextTick(() => update())" class="support-date-scroll support-flush relative min-h-0 flex-1">
-                                    <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
-                                        @php
-                                            $dateQuery = request()->except('page', 'date');
-                                        @endphp
-                                        @foreach ($dateOptions as $day)
-                                            <a href="{{ route('soporte.reportes-tecnicos.history', array_merge($dateQuery, ['date' => $day['date']])) }}" @if ($filters['date'] === $day['date']) aria-current="true" @endif class="support-date panel-border flex min-h-[90px] w-full flex-col justify-center border-b px-[20px] py-[20px] {{ $filters['date'] === $day['date'] ? 'is-selected' : '' }}">
-                                                <span class="support-date-label block w-full truncate leading-none" title="{{ $day['label'] }}">{{ $day['label'] }}</span>
-                                                <span class="support-muted mt-[15px] leading-none">{{ $day['count'] }} {{ $day['count'] === 1 ? 'reporte' : 'reportes' }}</span>
-                                            </a>
+                                <div class="dash-card flex min-w-0 shrink-0 flex-col overflow-hidden !p-0" data-fit-card data-fit-min="420" :style="listFit ? 'height:' + listFit + 'px' : null">
+                                    <div class="panel-border flex shrink-0 items-center border-b p-[20px] min-[900px]:min-h-[85px]">
+                                        <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="flex w-full min-w-0 flex-col gap-[15px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[20px]">
+                                            @if ($filters['date'] !== '')
+                                                <input type="hidden" name="date" value="{{ $filters['date'] }}">
+                                            @endif
+                                            @if ($filters['period'] !== 'day')
+                                                <input type="hidden" name="period" value="{{ $filters['period'] }}">
+                                            @endif
+                                            <x-support-folio-search name="q" :value="$filters['search']" :options="$folioOptions" placeholder="Buscar folio o servicio..." class="w-full sm:min-w-[220px] sm:flex-1" />
+                                            <x-support-select name="recipient" :value="$filters['recipient']" :options="$recipientOptions" all-label="Todos los departamentos" class="w-full sm:w-[220px]" />
+                                            <x-support-select name="target" :value="$filters['target']" :options="$targetOptions" all-label="Todas las personas" class="w-full sm:w-[220px]" />
+                                            @if ($filters['search'] !== '' || $filters['recipient'] !== '' || $filters['target'] !== '')
+                                                <a href="{{ route('soporte.reportes-tecnicos.history', array_filter(['date' => $filters['date'], 'period' => $filters['period'] !== 'day' ? $filters['period'] : ''], fn ($value) => $value !== '')) }}" class="panel-action inline-flex h-11 items-center gap-[10px] leading-none focus:outline-none focus:ring-0">
+                                                    <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
+                                                    <span>Limpiar</span>
+                                                </a>
+                                            @endif
+                                        </form>
+                                    </div>
+
+                                    <div class="panel-surface panel-border flex shrink-0 items-center border-b px-[20px] min-[900px]:hidden">
+                                        <label class="inline-flex cursor-pointer items-center gap-[10px] py-[20px] leading-none">
+                                            <input type="checkbox" :checked="allPageSelected()" @change="togglePage()" class="support-checkbox">
+                                            <span>Seleccionar página</span>
+                                        </label>
+                                    </div>
+
+                                    <div class="support-head-row panel-border hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
+                                        <label class="panel-border flex cursor-pointer items-center justify-center border-r p-[20px]" title="Seleccionar página">
+                                            <input type="checkbox" :checked="allPageSelected()" @change="togglePage()" class="support-checkbox" aria-label="Seleccionar página">
+                                        </label>
+                                        <div class="panel-border border-r p-[20px] text-center">Folio y fecha</div>
+                                        <div class="panel-border border-r p-[20px]">Servicios y destinatario</div>
+                                        <div class="p-[20px] text-center">Acciones</div>
+                                    </div>
+
+                                    <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="listFit; isCompact; $nextTick(() => update())" class="relative min-h-[260px] flex-1 {{ $reports->hasPages() ? '' : 'support-flush' }}" :style="isCompact ? 'flex: none; height: min(560px, 70dvh)' : null">
+                                        <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
+                                        @forelse ($reports as $report)
+                                            @php
+                                                $supportSummary = collect($report->supports)
+                                                    ->map(fn ($support) => $support['title'].' ('.((int) ($support['quantity'] ?? 1)).')')
+                                                    ->join(', ');
+                                                $targetSummary = collect($report->supports)
+                                                    ->flatMap(fn ($support) => $support['targets'] ?? [])
+                                                    ->filter()
+                                                    ->unique()
+                                                    ->join(', ');
+                                            @endphp
+                                            <article @click="if (!$event.target.closest('a, button, input, label')) toggleReport('{{ $report->folio }}')" :class="selectedReports.includes(@js($report->folio)) ? 'is-selected' : ''" class="support-row panel-border grid min-h-[77px] cursor-pointer grid-cols-[60px_minmax(0,1fr)] border-b min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
+                                                <div class="panel-border row-span-3 flex items-start justify-center border-r p-[20px] min-[900px]:row-span-1 min-[900px]:items-center">
+                                                    <input type="checkbox" value="{{ $report->folio }}" x-model="selectedReports" @click.stop class="support-checkbox" aria-label="Seleccionar {{ $report->folio }}">
+                                                </div>
+                                                <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:text-center">
+                                                    <span class="panel-accent block leading-none">{{ $report->folio }}</span>
+                                                    <span class="support-muted mt-[10px] block leading-none">{{ $report->issued_at->timezone(config('support.timezone', 'America/Mexico_City'))->translatedFormat('d M Y · H:i') }}</span>
+                                                </div>
+                                                <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r">
+                                                    <span class="panel-accent block break-words leading-tight min-[900px]:truncate" title="{{ $supportSummary }}">{{ $supportSummary }}</span>
+                                                    <span class="support-muted mt-[10px] block break-words leading-tight min-[900px]:truncate" title="Departamento o cliente: {{ $report->service_recipient }}">Departamento o cliente: {{ $report->service_recipient }}</span>
+                                                    @if ($targetSummary !== '')
+                                                        <span class="support-muted mt-[10px] block break-words leading-tight min-[900px]:truncate" title="Personas o equipos: {{ $targetSummary }}">Personas o equipos: {{ $targetSummary }}</span>
+                                                    @endif
+                                                </div>
+                                                <div class="col-start-2 flex items-center justify-start gap-[10px] px-[20px] py-[10px] min-[900px]:col-start-auto min-[900px]:justify-center min-[900px]:gap-[5px] min-[900px]:px-[10px] lg:gap-[10px] lg:p-[20px]">
+                                                    <a @click.stop href="{{ route('soporte.reportes-tecnicos.pdf', $report) }}" target="_blank" rel="noopener" class="panel-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus:outline-none focus:ring-0" aria-label="Ver {{ $report->folio }}" title="Ver"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg></a>
+                                                    <a @click.stop href="{{ route('soporte.reportes-tecnicos.pdf', ['report' => $report, 'download' => 1]) }}" class="panel-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus:outline-none focus:ring-0" aria-label="Descargar {{ $report->folio }}" title="Descargar"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v4h16v-4M12 4v12m0 0 4-4m-4 4-4-4"/></svg></a>
+                                                    @if (auth()->user()?->isAdmin() || (int) $report->created_by === (int) auth()->id())
+                                                        <button type="button" @click.stop="deleteFolioText = ''; deleteWordText = ''; confirmDelete = { folio: @js($report->folio), url: @js(route('soporte.reportes-tecnicos.destroy', $report)) }" class="panel-icon-button support-icon-danger flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus:outline-none focus:ring-0" aria-label="Eliminar {{ $report->folio }}" title="Eliminar"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 7h14M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"/></svg></button>
+                                                    @endif
+                                                </div>
+                                            </article>
+                                        @empty
+                                            <div class="panel-muted grid h-full min-h-[260px] place-items-center p-[20px] text-center leading-tight">No hay reportes que coincidan con los filtros.</div>
+                                        @endforelse
+                                        </div>
+                                        <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+                                    </div>
+
+                                    @if ($reports->hasPages())
+                                        <div class="support-pagination panel-surface panel-border relative shrink-0 border-t p-[20px]">{{ $reports->links() }}</div>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="support-side">
+                                <div class="support-head">
+                                    <div class="min-w-0">
+                                        <h2 class="dash-h2">Fechas</h2>
+                                        <p class="dash-muted">Elige un día, una semana o un año.</p>
+                                    </div>
+                                </div>
+                                <aside class="dash-card support-side-card flex flex-col overflow-hidden !p-0" aria-label="Fechas de reportes de soporte">
+                                    <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="panel-border flex h-[85px] shrink-0 items-center border-b px-[20px]">
+                                        @foreach (['q' => $filters['search'], 'recipient' => $filters['recipient'], 'target' => $filters['target']] as $field => $fieldValue)
+                                            @if ($fieldValue !== '')
+                                                <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
+                                            @endif
                                         @endforeach
-                                    </div>
-                                    <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
-                                </div>
-                            </aside>
-
-                            <div class="dash-card flex min-h-0 min-w-0 flex-col overflow-hidden !p-0">
-                                <div class="panel-border flex shrink-0 items-center border-b p-[20px] min-[900px]:min-h-[85px]">
-                                    <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="flex w-full min-w-0 flex-col gap-[15px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[20px]">
-                                        @if ($filters['date'] !== '')
-                                            <input type="hidden" name="date" value="{{ $filters['date'] }}">
-                                        @endif
-                                        @if ($filters['period'] !== 'day')
-                                            <input type="hidden" name="period" value="{{ $filters['period'] }}">
-                                        @endif
-                                        <x-support-folio-search name="q" :value="$filters['search']" :options="$folioOptions" placeholder="Buscar folio o servicio..." class="w-full sm:min-w-[220px] sm:flex-1" />
-                                        <x-support-select name="recipient" :value="$filters['recipient']" :options="$recipientOptions" all-label="Todos los departamentos" class="w-full sm:w-[220px]" />
-                                        <x-support-select name="target" :value="$filters['target']" :options="$targetOptions" all-label="Todas las personas" class="w-full sm:w-[220px]" />
-                                        @if ($filters['search'] !== '' || $filters['recipient'] !== '' || $filters['target'] !== '')
-                                            <a href="{{ route('soporte.reportes-tecnicos.history', array_filter(['date' => $filters['date'], 'period' => $filters['period'] !== 'day' ? $filters['period'] : ''], fn ($value) => $value !== '')) }}" class="panel-action inline-flex h-11 items-center gap-[10px] leading-none focus:outline-none focus:ring-0">
-                                                <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
-                                                <span>Limpiar</span>
-                                            </a>
-                                        @endif
+                                        <x-support-select name="period" label="Fecha de soportes" :value="$filters['period'] === 'day' ? '' : $filters['period']" :options="[['value' => 'week', 'label' => 'Por semana'], ['value' => 'year', 'label' => 'Por año']]" all-label="Por día" class="w-full" />
                                     </form>
-                                </div>
-
-                                <div class="panel-surface panel-border flex shrink-0 items-center border-b px-[20px] min-[900px]:hidden">
-                                    <label class="inline-flex cursor-pointer items-center gap-[10px] py-[20px] leading-none">
-                                        <input type="checkbox" :checked="allPageSelected()" @change="togglePage()" class="support-checkbox">
-                                        <span>Seleccionar página</span>
-                                    </label>
-                                </div>
-
-                                <div class="support-head-row panel-border hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
-                                    <label class="panel-border flex cursor-pointer items-center justify-center border-r p-[20px]" title="Seleccionar página">
-                                        <input type="checkbox" :checked="allPageSelected()" @change="togglePage()" class="support-checkbox" aria-label="Seleccionar página">
-                                    </label>
-                                    <div class="panel-border border-r p-[20px] text-center">Folio y fecha</div>
-                                    <div class="panel-border border-r p-[20px]">Servicios y destinatario</div>
-                                    <div class="p-[20px] text-center">Acciones</div>
-                                </div>
-
-                                <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="listFit; isCompact; $nextTick(() => update())" class="relative min-h-[260px] flex-1 {{ $reports->hasPages() ? '' : 'support-flush' }}" :style="isCompact ? 'flex: none; height: min(560px, 70dvh)' : null">
-                                    <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
-                                    @forelse ($reports as $report)
-                                        @php
-                                            $supportSummary = collect($report->supports)
-                                                ->map(fn ($support) => $support['title'].' ('.((int) ($support['quantity'] ?? 1)).')')
-                                                ->join(', ');
-                                            $targetSummary = collect($report->supports)
-                                                ->flatMap(fn ($support) => $support['targets'] ?? [])
-                                                ->filter()
-                                                ->unique()
-                                                ->join(', ');
-                                        @endphp
-                                        <article @click="if (!$event.target.closest('a, button, input, label')) toggleReport('{{ $report->folio }}')" :class="selectedReports.includes(@js($report->folio)) ? 'is-selected' : ''" class="support-row panel-border grid min-h-[77px] cursor-pointer grid-cols-[60px_minmax(0,1fr)] border-b min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
-                                            <div class="panel-border row-span-3 flex items-start justify-center border-r p-[20px] min-[900px]:row-span-1 min-[900px]:items-center">
-                                                <input type="checkbox" value="{{ $report->folio }}" x-model="selectedReports" @click.stop class="support-checkbox" aria-label="Seleccionar {{ $report->folio }}">
-                                            </div>
-                                            <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:text-center">
-                                                <span class="panel-accent block leading-none">{{ $report->folio }}</span>
-                                                <span class="support-muted mt-[10px] block leading-none">{{ $report->issued_at->timezone(config('support.timezone', 'America/Mexico_City'))->translatedFormat('d M Y · H:i') }}</span>
-                                            </div>
-                                            <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r">
-                                                <span class="panel-accent block break-words leading-tight min-[900px]:truncate" title="{{ $supportSummary }}">{{ $supportSummary }}</span>
-                                                <span class="support-muted mt-[10px] block break-words leading-tight min-[900px]:truncate" title="Departamento o cliente: {{ $report->service_recipient }}">Departamento o cliente: {{ $report->service_recipient }}</span>
-                                                @if ($targetSummary !== '')
-                                                    <span class="support-muted mt-[10px] block break-words leading-tight min-[900px]:truncate" title="Personas o equipos: {{ $targetSummary }}">Personas o equipos: {{ $targetSummary }}</span>
-                                                @endif
-                                            </div>
-                                            <div class="col-start-2 flex items-center justify-start gap-[10px] px-[20px] py-[10px] min-[900px]:col-start-auto min-[900px]:justify-center min-[900px]:gap-[5px] min-[900px]:px-[10px] lg:gap-[10px] lg:p-[20px]">
-                                                <a @click.stop href="{{ route('soporte.reportes-tecnicos.pdf', $report) }}" target="_blank" rel="noopener" class="panel-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus:outline-none focus:ring-0" aria-label="Ver {{ $report->folio }}" title="Ver"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg></a>
-                                                <a @click.stop href="{{ route('soporte.reportes-tecnicos.pdf', ['report' => $report, 'download' => 1]) }}" class="panel-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus:outline-none focus:ring-0" aria-label="Descargar {{ $report->folio }}" title="Descargar"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v4h16v-4M12 4v12m0 0 4-4m-4 4-4-4"/></svg></a>
-                                                @if (auth()->user()?->isAdmin() || (int) $report->created_by === (int) auth()->id())
-                                                    <button type="button" @click.stop="deleteFolioText = ''; deleteWordText = ''; confirmDelete = { folio: @js($report->folio), url: @js(route('soporte.reportes-tecnicos.destroy', $report)) }" class="panel-icon-button support-icon-danger flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus:outline-none focus:ring-0" aria-label="Eliminar {{ $report->folio }}" title="Eliminar"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 7h14M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"/></svg></button>
-                                                @endif
-                                            </div>
-                                        </article>
-                                    @empty
-                                        <div class="panel-muted grid h-full min-h-[260px] place-items-center p-[20px] text-center leading-tight">No hay reportes que coincidan con los filtros.</div>
-                                    @endforelse
+                                    <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="listFit; isCompact; $nextTick(() => update())" class="support-date-scroll support-flush relative min-h-0 flex-1">
+                                        <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
+                                            @php
+                                                $dateQuery = request()->except('page', 'date');
+                                            @endphp
+                                            @foreach ($dateOptions as $day)
+                                                <a href="{{ route('soporte.reportes-tecnicos.history', array_merge($dateQuery, ['date' => $day['date']])) }}" @if ($filters['date'] === $day['date']) aria-current="true" @endif class="support-date panel-border flex min-h-[90px] w-full flex-col justify-center border-b px-[20px] py-[20px] {{ $filters['date'] === $day['date'] ? 'is-selected' : '' }}">
+                                                    <span class="support-date-label block w-full truncate leading-none" title="{{ $day['label'] }}">{{ $day['label'] }}</span>
+                                                    <span class="support-muted mt-[15px] leading-none">{{ $day['count'] }} {{ $day['count'] === 1 ? 'reporte' : 'reportes' }}</span>
+                                                </a>
+                                            @endforeach
+                                        </div>
+                                        <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                                     </div>
-                                    <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
-                                </div>
-
-                                @if ($reports->hasPages())
-                                    <div class="support-pagination panel-surface panel-border relative shrink-0 border-t p-[20px]">{{ $reports->links() }}</div>
-                                @endif
+                                    {{-- Como «Generar informe» en el Periodo de Reloj Checador: las acciones de los reportes marcados --}}
+                                    <div class="no-print panel-border flex shrink-0 flex-col gap-[15px] border-t p-[20px]">
+                                        <button type="button" @click="viewSelection()" :disabled="selectedReports.length === 0" class="dash-chip w-full focus:outline-none focus:ring-0"><span x-text="`Ver selección (${selectedReports.length})`">Ver selección (0)</span></button>
+                                        <form method="POST" action="{{ route('soporte.reportes-tecnicos.download-selection') }}">
+                                            @csrf
+                                            <template x-for="folio in selectedReports" :key="folio">
+                                                <input type="hidden" name="report_folios[]" :value="folio">
+                                            </template>
+                                            <button type="submit" :disabled="selectedReports.length === 0" class="dash-primary focus:outline-none focus:ring-0"><span x-text="`Descargar selección (${selectedReports.length})`">Descargar selección (0)</span></button>
+                                        </form>
+                                    </div>
+                                </aside>
                             </div>
                         </div>
 
@@ -705,107 +706,117 @@
                     </section>
                     @else
                     <section class="flex min-w-0 flex-col">
-                        <div class="support-head">
-                            <div class="min-w-0">
-                                <h2 class="dash-h2">Historial de movimientos <span class="support-head-count">({{ $movements->total() }})</span></h2>
-                                <p class="dash-muted">Registro permanente de reportes generados y eliminados.</p>
+                        {{-- Como Reloj Checador y Respaldos de SUA: la lista a la izquierda y las fechas a la derecha --}}
+                        <div class="support-layout">
+                            <div class="support-main">
+                                <div class="support-head">
+                                    <div class="min-w-0">
+                                        <h2 class="dash-h2">Historial de movimientos <span class="support-head-count">({{ $movements->total() }})</span></h2>
+                                        <p class="dash-muted">Registro permanente de reportes generados y eliminados.</p>
+                                    </div>
+                                </div>
+
+                                <div class="dash-card flex min-w-0 shrink-0 flex-col overflow-hidden !p-0" data-fit-card data-fit-min="420" :style="listFit ? 'height:' + listFit + 'px' : null">
+                                    <div class="panel-border flex shrink-0 items-center border-b p-[20px] min-[900px]:min-h-[85px]">
+                                        <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="flex w-full min-w-0 flex-col gap-[15px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[20px]">
+                                            @if ($filters['date'] !== '')
+                                                <input type="hidden" name="date" value="{{ $filters['date'] }}">
+                                            @endif
+                                            @if ($filters['period'] !== 'day')
+                                                <input type="hidden" name="period" value="{{ $filters['period'] }}">
+                                            @endif
+                                            <x-support-folio-search name="q" :value="$filters['search']" :options="$folioOptions" placeholder="Buscar folio o usuario..." class="w-full sm:min-w-[220px] sm:flex-1" />
+                                            <x-support-select name="action" :value="$filters['action']" :options="$actionOptions" all-label="Todos los movimientos" class="w-full sm:w-[220px]" />
+                                            <x-support-select name="user" :value="$filters['user']" :options="$userOptions" all-label="Todos los usuarios" class="w-full sm:w-[220px]" />
+                                            @if ($filters['search'] !== '' || $filters['action'] !== '' || $filters['user'] !== '')
+                                                <a href="{{ route('soporte.reportes-tecnicos.movements', array_filter(['date' => $filters['date'], 'period' => $filters['period'] !== 'day' ? $filters['period'] : ''], fn ($value) => $value !== '')) }}" class="panel-action inline-flex h-11 items-center gap-[10px] leading-none focus:outline-none focus:ring-0">
+                                                    <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
+                                                    <span>Limpiar</span>
+                                                </a>
+                                            @endif
+                                        </form>
+                                    </div>
+
+                                    <div class="support-head-row panel-border hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[190px_220px_minmax(0,1fr)_120px]">
+                                        <div class="panel-border border-r p-[20px]">Movimiento</div>
+                                        <div class="panel-border border-r p-[20px]">Folio</div>
+                                        <div class="panel-border border-r p-[20px]">Usuario</div>
+                                        <div class="p-[20px] text-center">Hora</div>
+                                    </div>
+
+                                    <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="listFit; isCompact; $nextTick(() => update())" class="relative min-h-[260px] flex-1 {{ $movements->hasPages() ? '' : 'support-flush' }}" :style="isCompact ? 'flex: none; height: min(560px, 70dvh)' : null">
+                                        <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
+                                        @forelse ($movements as $movement)
+                                            @php
+                                                $isDeleted = in_array($movement->action, [\App\Models\TechnicalSupportReportMovement::ACTION_DELETED, \App\Models\TechnicalSupportReportMovement::ACTION_PURGED], true);
+                                                $movementLabel = match ($movement->action) {
+                                                    \App\Models\TechnicalSupportReportMovement::ACTION_DELETED => 'Reporte eliminado',
+                                                    \App\Models\TechnicalSupportReportMovement::ACTION_RESTORED => 'Reporte restaurado',
+                                                    \App\Models\TechnicalSupportReportMovement::ACTION_PURGED => 'Borrado definitivo',
+                                                    default => 'Reporte generado',
+                                                };
+                                                $actorName = $movement->user_name ?: $movement->user?->name ?: 'Usuario no disponible';
+                                                $actorEmail = $movement->user_email ?: $movement->user?->email;
+                                            @endphp
+                                            <article class="panel-border grid min-h-[77px] grid-cols-1 border-b min-[640px]:grid-cols-2 min-[900px]:grid-cols-[190px_220px_minmax(0,1fr)_120px]">
+                                                <div class="panel-border flex min-w-0 items-center border-b p-[20px] min-[640px]:border-r min-[900px]:border-b-0">
+                                                    <span class="block min-w-0 truncate whitespace-nowrap leading-none {{ $isDeleted ? 'panel-tone-red' : 'panel-accent' }}" title="{{ $movementLabel }}">{{ $movementLabel }}</span>
+                                                </div>
+                                                <div class="panel-border flex min-w-0 items-center border-b p-[20px] min-[900px]:border-b-0 min-[900px]:border-r">
+                                                    <span class="panel-accent block min-w-0 truncate whitespace-nowrap leading-none tabular-nums" title="{{ $movement->folio }}">{{ $movement->folio }}</span>
+                                                </div>
+                                                <div class="panel-border flex min-w-0 flex-col justify-center border-b p-[20px] min-[640px]:border-b-0 min-[640px]:border-r">
+                                                    <span class="panel-accent block truncate leading-none" title="{{ $actorName }}">{{ $actorName }}</span>
+                                                    @if ($actorEmail)
+                                                        <span class="support-muted mt-[10px] block truncate lowercase leading-none" title="{{ $actorEmail }}">{{ $actorEmail }}</span>
+                                                    @endif
+                                                </div>
+                                                <div class="flex items-center justify-start p-[20px] leading-none tabular-nums min-[900px]:justify-center min-[900px]:text-center">{{ $movement->occurred_at->timezone(config('support.timezone', 'America/Mexico_City'))->format('H:i:s') }}</div>
+                                            </article>
+                                        @empty
+                                            <div class="panel-muted grid h-full min-h-[260px] place-items-center p-[20px] text-center leading-tight">No hay movimientos que coincidan con los filtros.</div>
+                                        @endforelse
+                                        </div>
+                                        <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
+                                    </div>
+
+                                    @if ($movements->hasPages())
+                                        <div class="support-pagination panel-surface panel-border relative shrink-0 border-t p-[20px]">{{ $movements->links() }}</div>
+                                    @endif
+                                </div>
                             </div>
-                        </div>
 
-                        {{-- Fechas y tabla en dos tarjetas que llenan la pantalla; sus listas se desplazan por dentro --}}
-                        <div class="grid shrink-0 gap-[20px] min-[900px]:grid-cols-[220px_minmax(0,1fr)] min-[900px]:grid-rows-[minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)]" data-fit-card data-fit-min="420" :style="listFit ? 'height:' + listFit + 'px' : null">
-                            <aside class="dash-card flex h-[230px] flex-col overflow-hidden !p-0 min-[900px]:h-auto" aria-label="Fechas de movimientos de reportes de soporte">
-                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="panel-border flex h-[85px] shrink-0 items-center border-b px-[20px]">
-                                    @foreach (['q' => $filters['search'], 'action' => $filters['action'], 'user' => $filters['user']] as $field => $fieldValue)
-                                        @if ($fieldValue !== '')
-                                            <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
-                                        @endif
-                                    @endforeach
-                                    <x-support-select name="period" label="Fecha de movimientos" :value="$filters['period'] === 'day' ? '' : $filters['period']" :options="[['value' => 'week', 'label' => 'Por semana'], ['value' => 'year', 'label' => 'Por año']]" all-label="Por día" class="w-full" />
-                                </form>
-                                <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="listFit; isCompact; $nextTick(() => update())" class="support-date-scroll support-flush relative min-h-0 flex-1">
-                                    <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
-                                        @php
-                                            $dateQuery = request()->except('page', 'date');
-                                        @endphp
-                                        @foreach ($dateOptions as $day)
-                                            <a href="{{ route('soporte.reportes-tecnicos.movements', array_merge($dateQuery, ['date' => $day['date']])) }}" @if ($filters['date'] === $day['date']) aria-current="true" @endif class="support-date panel-border flex min-h-[90px] w-full flex-col justify-center border-b px-[20px] py-[20px] {{ $filters['date'] === $day['date'] ? 'is-selected' : '' }}">
-                                                <span class="support-date-label block w-full truncate leading-none" title="{{ $day['label'] }}">{{ $day['label'] }}</span>
-                                                <span class="support-muted mt-[15px] leading-none">{{ $day['count'] }} {{ $day['count'] === 1 ? 'movimiento' : 'movimientos' }}</span>
-                                            </a>
+                            <div class="support-side">
+                                <div class="support-head">
+                                    <div class="min-w-0">
+                                        <h2 class="dash-h2">Fechas</h2>
+                                        <p class="dash-muted">Elige un día, una semana o un año.</p>
+                                    </div>
+                                </div>
+                                <aside class="dash-card support-side-card flex flex-col overflow-hidden !p-0" aria-label="Fechas de movimientos de reportes de soporte">
+                                    <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="panel-border flex h-[85px] shrink-0 items-center border-b px-[20px]">
+                                        @foreach (['q' => $filters['search'], 'action' => $filters['action'], 'user' => $filters['user']] as $field => $fieldValue)
+                                            @if ($fieldValue !== '')
+                                                <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
+                                            @endif
                                         @endforeach
-                                    </div>
-                                    <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
-                                </div>
-                            </aside>
-
-                            <div class="dash-card flex min-h-0 min-w-0 flex-col overflow-hidden !p-0">
-                                <div class="panel-border flex shrink-0 items-center border-b p-[20px] min-[900px]:min-h-[85px]">
-                                    <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="flex w-full min-w-0 flex-col gap-[15px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[20px]">
-                                        @if ($filters['date'] !== '')
-                                            <input type="hidden" name="date" value="{{ $filters['date'] }}">
-                                        @endif
-                                        @if ($filters['period'] !== 'day')
-                                            <input type="hidden" name="period" value="{{ $filters['period'] }}">
-                                        @endif
-                                        <x-support-folio-search name="q" :value="$filters['search']" :options="$folioOptions" placeholder="Buscar folio o usuario..." class="w-full sm:min-w-[220px] sm:flex-1" />
-                                        <x-support-select name="action" :value="$filters['action']" :options="$actionOptions" all-label="Todos los movimientos" class="w-full sm:w-[220px]" />
-                                        <x-support-select name="user" :value="$filters['user']" :options="$userOptions" all-label="Todos los usuarios" class="w-full sm:w-[220px]" />
-                                        @if ($filters['search'] !== '' || $filters['action'] !== '' || $filters['user'] !== '')
-                                            <a href="{{ route('soporte.reportes-tecnicos.movements', array_filter(['date' => $filters['date'], 'period' => $filters['period'] !== 'day' ? $filters['period'] : ''], fn ($value) => $value !== '')) }}" class="panel-action inline-flex h-11 items-center gap-[10px] leading-none focus:outline-none focus:ring-0">
-                                                <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 6l12 12M18 6 6 18"/></svg>
-                                                <span>Limpiar</span>
-                                            </a>
-                                        @endif
+                                        <x-support-select name="period" label="Fecha de movimientos" :value="$filters['period'] === 'day' ? '' : $filters['period']" :options="[['value' => 'week', 'label' => 'Por semana'], ['value' => 'year', 'label' => 'Por año']]" all-label="Por día" class="w-full" />
                                     </form>
-                                </div>
-
-                                <div class="support-head-row panel-border hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[190px_220px_minmax(0,1fr)_120px]">
-                                    <div class="panel-border border-r p-[20px]">Movimiento</div>
-                                    <div class="panel-border border-r p-[20px]">Folio</div>
-                                    <div class="panel-border border-r p-[20px]">Usuario</div>
-                                    <div class="p-[20px] text-center">Hora</div>
-                                </div>
-
-                                <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="listFit; isCompact; $nextTick(() => update())" class="relative min-h-[260px] flex-1 {{ $movements->hasPages() ? '' : 'support-flush' }}" :style="isCompact ? 'flex: none; height: min(560px, 70dvh)' : null">
-                                    <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
-                                    @forelse ($movements as $movement)
-                                        @php
-                                            $isDeleted = in_array($movement->action, [\App\Models\TechnicalSupportReportMovement::ACTION_DELETED, \App\Models\TechnicalSupportReportMovement::ACTION_PURGED], true);
-                                            $movementLabel = match ($movement->action) {
-                                                \App\Models\TechnicalSupportReportMovement::ACTION_DELETED => 'Reporte eliminado',
-                                                \App\Models\TechnicalSupportReportMovement::ACTION_RESTORED => 'Reporte restaurado',
-                                                \App\Models\TechnicalSupportReportMovement::ACTION_PURGED => 'Borrado definitivo',
-                                                default => 'Reporte generado',
-                                            };
-                                            $actorName = $movement->user_name ?: $movement->user?->name ?: 'Usuario no disponible';
-                                            $actorEmail = $movement->user_email ?: $movement->user?->email;
-                                        @endphp
-                                        <article class="panel-border grid min-h-[77px] grid-cols-1 border-b min-[640px]:grid-cols-2 min-[900px]:grid-cols-[190px_220px_minmax(0,1fr)_120px]">
-                                            <div class="panel-border flex min-w-0 items-center border-b p-[20px] min-[640px]:border-r min-[900px]:border-b-0">
-                                                <span class="block min-w-0 truncate whitespace-nowrap leading-none {{ $isDeleted ? 'panel-tone-red' : 'panel-accent' }}" title="{{ $movementLabel }}">{{ $movementLabel }}</span>
-                                            </div>
-                                            <div class="panel-border flex min-w-0 items-center border-b p-[20px] min-[900px]:border-b-0 min-[900px]:border-r">
-                                                <span class="panel-accent block min-w-0 truncate whitespace-nowrap leading-none tabular-nums" title="{{ $movement->folio }}">{{ $movement->folio }}</span>
-                                            </div>
-                                            <div class="panel-border flex min-w-0 flex-col justify-center border-b p-[20px] min-[640px]:border-b-0 min-[640px]:border-r">
-                                                <span class="panel-accent block truncate leading-none" title="{{ $actorName }}">{{ $actorName }}</span>
-                                                @if ($actorEmail)
-                                                    <span class="support-muted mt-[10px] block truncate lowercase leading-none" title="{{ $actorEmail }}">{{ $actorEmail }}</span>
-                                                @endif
-                                            </div>
-                                            <div class="flex items-center justify-start p-[20px] leading-none tabular-nums min-[900px]:justify-center min-[900px]:text-center">{{ $movement->occurred_at->timezone(config('support.timezone', 'America/Mexico_City'))->format('H:i:s') }}</div>
-                                        </article>
-                                    @empty
-                                        <div class="panel-muted grid h-full min-h-[260px] place-items-center p-[20px] text-center leading-tight">No hay movimientos que coincidan con los filtros.</div>
-                                    @endforelse
+                                    <div x-data="backupOverlayScroll()" x-init="$nextTick(() => update())" x-effect="listFit; isCompact; $nextTick(() => update())" class="support-date-scroll support-flush relative min-h-0 flex-1">
+                                        <div x-ref="scroller" @scroll="update()" @mouseenter="update()" class="panel-scroll absolute inset-0 overflow-y-auto">
+                                            @php
+                                                $dateQuery = request()->except('page', 'date');
+                                            @endphp
+                                            @foreach ($dateOptions as $day)
+                                                <a href="{{ route('soporte.reportes-tecnicos.movements', array_merge($dateQuery, ['date' => $day['date']])) }}" @if ($filters['date'] === $day['date']) aria-current="true" @endif class="support-date panel-border flex min-h-[90px] w-full flex-col justify-center border-b px-[20px] py-[20px] {{ $filters['date'] === $day['date'] ? 'is-selected' : '' }}">
+                                                    <span class="support-date-label block w-full truncate leading-none" title="{{ $day['label'] }}">{{ $day['label'] }}</span>
+                                                    <span class="support-muted mt-[15px] leading-none">{{ $day['count'] }} {{ $day['count'] === 1 ? 'movimiento' : 'movimientos' }}</span>
+                                                </a>
+                                            @endforeach
+                                        </div>
+                                        <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
                                     </div>
-                                    <span x-show="visible" x-cloak class="panel-scroll-thumb" :style="`height:${height}px; transform:translateY(${top}px)`" aria-hidden="true"></span>
-                                </div>
-
-                                @if ($movements->hasPages())
-                                    <div class="support-pagination panel-surface panel-border relative shrink-0 border-t p-[20px]">{{ $movements->links() }}</div>
-                                @endif
+                                </aside>
                             </div>
                         </div>
                     </section>
