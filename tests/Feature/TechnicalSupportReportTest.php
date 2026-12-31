@@ -272,6 +272,20 @@ class TechnicalSupportReportTest extends TestCase
         $this->assertSame(['', 'is-alt-day', 'is-alt-day', ''], $rows[2]);
     }
 
+    public function test_generate_lists_the_services_by_pages_with_a_topic_menu(): void
+    {
+        $response = $this->actingAs($this->administrator())
+            ->get(route('soporte.reportes-tecnicos'))
+            ->assertOk()
+            ->assertSeeInOrder(['Todos los temas', 'CONTPAQi', 'Windows y equipo'])
+            ->assertSee('Páginas de servicios');
+
+        // Todos los servicios siguen en la página, pero al abrir solo se ven los primeros 12
+        $tiles = preg_match_all('/<label x-show="shown\.includes[^\n]*/', $response->getContent(), $labels);
+        $this->assertSame($response->viewData('catalog')->count(), $tiles);
+        $this->assertCount(12, array_filter($labels[0], fn (string $label): bool => ! str_contains($label, 'display: none')));
+    }
+
     public function test_history_can_be_filtered_by_a_from_and_to_period(): void
     {
         $user = $this->administrator();

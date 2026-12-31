@@ -186,6 +186,7 @@
         /* Todas las filas miden lo mismo (tres líneas con 20px arriba y abajo), tengan o no «Personas o equipos» */
         @media (min-width: 900px) { [data-support-reports] .support-row { height: 108px; } [data-support-reports] .support-move { height: 81px; } }
         @media (min-width: 900px) { [data-support-reports] .support-moves-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        [data-support-reports] .support-topic-menu { left: 0; right: auto; width: max(100%, 300px); max-width: calc(100vw - 40px); }
         /* Indicador de desplazamiento separado del borde de la tarjeta */
         [data-support-reports] .dash-card .panel-scroll-thumb { right: 5px; }
     </style>
@@ -274,20 +275,41 @@
                     @endif
 
                     @if ($activeTab === 'generate')
+                    @php
+                        $servicesPerPage = 12;
+                        $firstServices = $catalogGroups->flatten(1)->take($servicesPerPage)->pluck('key')->all();
+                    @endphp
                     <section class="min-w-0"
                 x-data="{
                     query: '',
                     filter: 'all',
                     filterMenu: false,
-                    // Como en Reloj Checador: el buscador y el filtro deciden qué recuadros se ven
-                    visible(item) {
-                        return this.matches(item) && (this.filter === 'all' || (this.filter === 'on') === this.selected.includes(item.key));
+                    topic: '',
+                    topicMenu: false,
+                    // El buscador, el tema y el filtro deciden qué servicios quedan; se ven de 12 en 12
+                    perPage: {{ $servicesPerPage }},
+                    page: 0,
+                    pages: 1,
+                    total: 0,
+                    shown: [],
+                    @include('livewire.time-control.admin.partials.people-page-list')
+                    refreshShown() {
+                        const term = this.normalize(this.query.trim());
+                        const list = this.catalog.filter(item => (!this.topic || item.group === this.topic)
+                            && (this.filter === 'all' || (this.filter === 'on') === this.selected.includes(item.key))
+                            && (!term || item.norm.includes(term)));
+                        const pages = Math.max(1, Math.ceil(list.length / this.perPage));
+                        const page = Math.min(this.page, pages - 1);
+                        this.total = list.length;
+                        this.pages = pages;
+                        this.page = page;
+                        this.shown = list.slice(page * this.perPage, (page + 1) * this.perPage).map(item => item.key);
                     },
                     groupCount(keys) {
                         return keys.filter(key => this.selected.includes(key)).length;
                     },
                     groupVisible(keys) {
-                        return this.catalog.some(item => keys.includes(item.key) && this.visible(item));
+                        return keys.some(key => this.shown.includes(key));
                     },
                     peopleTotal() {
                         return new Set(this.selected.flatMap(key => this.people(key))).size;
@@ -295,22 +317,22 @@
                     selected: @js(old('supports', [])),
                     quantities: @js(old('support_quantities', [])),
                     targets: @js(old('support_targets', [])),
-                    catalog: @js($catalog),
+                    catalog: @js($catalogGroups->flatten(1)->values()),
                     directory: @js($peopleDirectory->values()->all()),
                     init() {
                         this.directory = this.directory.map(person => ({ ...person, norm: this.normalize(person.name) }));
                         this.quantities = Object.assign({}, this.quantities);
                         this.targets = Object.assign({}, this.targets);
                         this.catalog.forEach(item => {
+                            item.norm = this.normalize(item.title + ' ' + item.description);
                             if (! this.selected.includes(item.key)) this.quantities[item.key] = 0;
                         });
+                        ['query', 'topic', 'filter'].forEach(name => this.$watch(name, () => { this.page = 0; this.refreshShown(); }));
+                        ['page', 'selected'].forEach(name => this.$watch(name, () => this.refreshShown()));
+                        this.refreshShown();
                     },
                     normalize(value) {
                         return value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-                    },
-                    matches(item) {
-                        const term = this.normalize(this.query.trim());
-                        return !term || this.normalize(item.title + ' ' + item.description).includes(term);
                     },
                     syncRow(key) {
                         if (this.selected.includes(key)) {
@@ -367,7 +389,7 @@
                                 <div class="dash-head">
                                     <div class="min-w-0">
                                         <h2 class="dash-h2">Servicios</h2>
-                                        <p class="dash-muted">Marca los servicios que realizaste (hasta 8) buscando por su nombre o usando el filtro.</p>
+                                        <p class="dash-muted">Marca los servicios que realizaste (hasta 8) buscando por su nombre o eligiendo un tema.</p>
                                     </div>
                                 </div>
 
@@ -387,6 +409,18 @@
                                             <button type="button" @click="selected.forEach(key => { quantities[key] = 0; targets[key] = ''; }); selected = []; filterMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Quitar a todos</span></button>
                                         </div>
                                     </div>
+                                    <div class="relative w-full sm:w-[220px]" @click.outside="topicMenu = false" @keydown.escape.stop="topicMenu = false">
+                                        <button type="button" @click="topicMenu = ! topicMenu" :aria-expanded="topicMenu" aria-haspopup="listbox" aria-label="Elegir tema" class="panel-field support-trigger flex h-11 w-full items-center justify-between gap-[10px] rounded-xl border px-[20px] text-left leading-none outline-none focus:outline-none focus:ring-0">
+                                            <span class="min-w-0 flex-1 truncate" x-text="topic || 'Todos los temas'">Todos los temas</span>
+                                            <svg class="h-4 w-4 shrink-0 transition-transform" :class="topicMenu ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" /></svg>
+                                        </button>
+                                        <div x-show="topicMenu" x-cloak x-transition.opacity.duration.150ms class="attn-filter-menu support-topic-menu" role="listbox" aria-label="Temas">
+                                            <button type="button" role="option" :aria-selected="topic === ''" @click="topic = ''; topicMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>Todos los temas</span><span class="support-muted">{{ $catalog->count() }}</span></button>
+                                            @foreach ($catalogGroups as $groupName => $groupItems)
+                                                <button type="button" role="option" :aria-selected="topic === @js($groupName)" @click="topic = @js($groupName); topicMenu = false" class="attn-filter-option focus:outline-none focus:ring-0"><span>{{ $groupName }}</span><span class="support-muted">{{ $groupItems->count() }}</span></button>
+                                            @endforeach
+                                        </div>
+                                    </div>
                                     <span class="dash-chip shrink-0" x-text="`${selected.length} de 8 marcados`">0 de 8 marcados</span>
                                 </div>
 
@@ -395,7 +429,7 @@
                                         @php
                                             $groupKeys = $groupItems->pluck('key')->values()->all();
                                         @endphp
-                                        <div class="dash-feed" x-show="groupVisible(@js($groupKeys))">
+                                        <div class="dash-feed" x-show="groupVisible(@js($groupKeys))" @if (! array_intersect($groupKeys, $firstServices)) style="display: none" @endif>
                                             <div class="attn-area-row">
                                                 <span class="min-w-0 flex-1">
                                                     <span class="dash-t dash-card-title truncate">{{ $groupName }}</span>
@@ -404,7 +438,7 @@
                                             </div>
                                             <div class="attn-pair-grid support-service-tiles">
                                                 @foreach ($groupItems as $service)
-                                                    <label x-show="visible(@js(['key' => $service['key'], 'title' => $service['title'], 'description' => $service['description']]))"
+                                                    <label x-show="shown.includes(@js($service['key']))" @if (! in_array($service['key'], $firstServices, true)) style="display: none" @endif
                                                            :class="selected.length >= 8 && ! selected.includes(@js($service['key'])) ? 'is-disabled' : ''"
                                                            class="attendance-pick dash-feed-row support-service-tile cursor-pointer" title="{{ $service['title'] }}">
                                                         <span class="min-w-0 flex-1">
@@ -420,7 +454,8 @@
                                             </div>
                                         </div>
                                     @endforeach
-                                    <div class="dash-card" x-show="! catalog.some(item => visible(item))" x-cloak><span class="dash-t dash-card-text !mt-0">No hay servicios que coincidan con la búsqueda.</span></div>
+                                    <div class="dash-card" x-show="total === 0" x-cloak><span class="dash-t dash-card-text !mt-0">No hay servicios que coincidan con la búsqueda.</span></div>
+                                    <div x-show="pages > 1">@include('livewire.time-control.admin.partials.people-pager', ['pagerLabel' => 'Páginas de servicios'])</div>
                                 </div>
                             </section>
 
