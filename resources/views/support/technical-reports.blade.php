@@ -710,57 +710,7 @@
                             </section>
                         </div>
 
-                        <template x-teleport="body">
-                            <div data-support-modal x-cloak x-show="confirmDelete" @keydown.escape.window="confirmDelete = null" class="fixed inset-0 z-[200001] flex items-center justify-center bg-black/50 p-[20px]" role="dialog" aria-modal="true" aria-labelledby="support-delete-title">
-                                <div data-panel :style="{ transform: `scale(${effScale / 100})` }" @click.outside="confirmDelete = null" class="panel-surface panel-border flex w-full max-w-[620px] flex-col overflow-hidden rounded-xl border shadow-2xl" style="max-height: calc(100dvh - 40px);">
-                                    <header class="panel-header panel-border flex shrink-0 items-center justify-between gap-[15px] border-b p-[20px]">
-                                        <div class="flex min-w-0 items-center gap-[15px]">
-                                            <span class="panel-surface panel-border panel-text grid h-10 w-10 shrink-0 place-items-center rounded-xl border">
-                                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 7h14M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5"/></svg>
-                                            </span>
-                                            <div class="min-w-0">
-                                                <h3 id="support-delete-title" class="panel-accent truncate leading-none">Eliminar reporte</h3>
-                                                <p class="mt-[10px] leading-tight sm:truncate">Se enviará a la papelera de reciclaje.</p>
-                                            </div>
-                                        </div>
-                                        <button type="button" @click="confirmDelete = null" aria-label="Cerrar" class="panel-icon-button inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg focus:outline-none focus:ring-0">
-                                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12"/></svg>
-                                        </button>
-                                    </header>
-
-                                    <form method="POST" :action="confirmDelete?.url" @submit="if (! canDelete()) $event.preventDefault()" class="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                                        @csrf
-                                        @method('DELETE')
-
-                                        <div class="p-[20px]">
-                                            <section class="panel-border border-b pb-[20px]">
-                                                <h2 class="leading-none">Reporte seleccionado</h2>
-                                                <p class="panel-accent mt-[15px] leading-none" x-text="confirmDelete?.folio"></p>
-                                            </section>
-
-                                            <section class="pt-[20px]">
-                                                <h2 class="leading-none">Verificación</h2>
-
-                                                <label class="mt-[15px] block">
-                                                    <span class="block leading-none">Escribe el folio exacto del reporte</span>
-                                                    <input type="text" x-model="deleteFolioText" autocomplete="new-password" onpaste="return false" class="panel-field mt-[10px] block h-11 w-full rounded-xl border px-[20px] uppercase focus:ring-0" placeholder="Folio del reporte...">
-                                                </label>
-
-                                                <label class="mt-[20px] block">
-                                                    <span class="block leading-none">Escribe ELIMINAR</span>
-                                                    <input type="text" x-model="deleteWordText" autocomplete="new-password" onpaste="return false" class="panel-field mt-[10px] block h-11 w-full rounded-xl border px-[20px] uppercase focus:ring-0" placeholder="ELIMINAR">
-                                                </label>
-                                            </section>
-                                        </div>
-
-                                        <div class="panel-border mt-auto flex justify-end gap-[10px] border-t p-[20px]">
-                                            <button type="button" @click="confirmDelete = null" class="panel-button-secondary inline-flex h-11 items-center justify-center rounded-xl px-[20px] leading-none focus:outline-none focus:ring-0">Cancelar</button>
-                                            <button type="submit" :disabled="! canDelete()" class="panel-button inline-flex h-11 items-center justify-center rounded-xl px-[20px] leading-none focus:outline-none focus:ring-0">Eliminar</button>
-                                        </div>
-                                    </form>
-                                </div>
-                            </div>
-                        </template>
+                        <x-support-report-delete />
                     </section>
                     @else
                     <section class="min-w-0">
