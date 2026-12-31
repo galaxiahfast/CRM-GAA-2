@@ -202,6 +202,28 @@
             [data-support-reports] .support-actions { margin-left: -20px; }
             [data-support-reports] .support-stacked > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
         }
+        /* En celular, Historial, Generar reporte y la papelera caben en un solo renglón */
+        @media (max-width: 479px) {
+            [data-panel][data-support-reports] .dash-hero .dash-meta { gap: 10px; }
+            [data-panel][data-support-reports] .dash-hero .dash-meta > .dash-chip { padding-left: 12px !important; padding-right: 12px !important; }
+        }
+        /* Lista y periodo lado a lado solo cuando la lista conserva espacio para leerse */
+        @media (min-width: 1360px) {
+            [data-support-reports] .support-split { grid-template-columns: minmax(0, 1fr) 340px; }
+            [data-support-reports] .support-side { position: sticky; top: 20px; }
+        }
+        @media (min-width: 1360px) and (max-width: 1599px) {
+            [data-support-reports] .support-side .attn-range { padding: 20px 15px; }
+            [data-support-reports] .support-side .attn-range-title { white-space: nowrap; }
+            [data-panel][data-support-reports] .support-side .attn-range-note { line-height: 22px !important; text-box: none !important; margin: -5px 0; }
+        }
+        @media (min-width: 1600px) { [data-support-reports] .support-split { grid-template-columns: minmax(0, 1fr) 440px; } }
+        /* Filtros: en una fila cuando caben; si no, el buscador ocupa la primera y las listas se reparten la segunda */
+        @media (min-width: 640px) {
+            [data-support-reports] .support-filters > * { flex: 1 1 220px; }
+            [data-support-reports] .support-filters > .dash-chip { flex: none; }
+        }
+        @media (min-width: 640px) and (max-width: 1599px) { [data-support-reports] .support-filters > .support-search { flex-basis: 100%; } }
         [data-support-reports] .support-topic-menu { left: 0; right: auto; width: max(100%, 300px); max-width: calc(100vw - 40px); }
         /* Indicador de desplazamiento separado del borde de la tarjeta */
         [data-support-reports] .dash-card .panel-scroll-thumb { right: 5px; }
@@ -397,7 +419,7 @@
                     }
                 }"
                     >
-                        <form method="POST" action="{{ route('soporte.reportes-tecnicos.store') }}" class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_440px]">
+                        <form method="POST" action="{{ route('soporte.reportes-tecnicos.store') }}" class="support-split grid items-start gap-[50px]">
                             @csrf
 
                             {{-- Como «Personas» de Reloj Checador: los servicios por tema, en recuadros con su casilla --}}
@@ -476,7 +498,7 @@
                             </section>
 
                             {{-- Como «Periodo» de Reloj Checador: a quién se atendió en cada servicio marcado y el botón; debajo, el resumen --}}
-                            <section aria-label="Resumen del reporte" class="min-w-0 xl:sticky xl:top-[20px]">
+                            <section aria-label="Resumen del reporte" class="support-side min-w-0">
                                 <div class="dash-head dash-head-stack">
                                     <div class="min-w-0">
                                         <h2 class="dash-h2">Resumen</h2>
@@ -574,7 +596,7 @@
                     }
                 }"
                     >
-                        <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_440px]">
+                        <div class="support-split grid items-start gap-[50px]">
                             <section aria-label="Historial de reportes" class="min-w-0">
                                 <div class="dash-head">
                                     <div class="min-w-0">
@@ -582,13 +604,13 @@
                                         <p class="dash-muted">Consulta, filtra o descarga los documentos generados.</p>
                                     </div>
                                 </div>
-                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="mb-[20px] flex flex-wrap items-center gap-[15px]">
+                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="support-filters mb-[20px] flex flex-wrap items-center gap-[15px]">
                                     @foreach (['from' => $filters['from'], 'to' => $filters['to'], 'periodo' => $filters['from'].$filters['to'] === '' ? 'todo' : ''] as $field => $fieldValue)
                                         @if ($fieldValue !== '')
                                             <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
                                         @endif
                                     @endforeach
-                                    <x-support-folio-search name="q" :value="$filters['search']" :options="$folioOptions" placeholder="Buscar folio o servicio..." class="min-w-0 flex-1 basis-[220px]" />
+                                    <x-support-folio-search name="q" :value="$filters['search']" :options="$folioOptions" placeholder="Buscar folio o servicio..." class="support-search min-w-0 flex-1 basis-[260px]" />
                                     <x-support-select name="recipient" :value="$filters['recipient']" :options="$recipientOptions" all-label="Todos los departamentos" class="w-full sm:w-[220px]" />
                                     <x-support-select name="target" :value="$filters['target']" :options="$targetOptions" all-label="Todas las personas" class="w-full sm:w-[220px]" />
                                     @if ($filters['search'] !== '' || $filters['recipient'] !== '' || $filters['target'] !== '')
@@ -651,7 +673,7 @@
                             </section>
 
                             {{-- Como «Periodo» de Reloj Checador: atajos, «Desde» y «Hasta» con el calendario de la app y el botón --}}
-                            <section aria-label="Periodo" class="min-w-0 xl:sticky xl:top-[20px]">
+                            <section aria-label="Periodo" class="support-side min-w-0">
                                 <div class="dash-head dash-head-stack">
                                     <div class="min-w-0">
                                         <h2 class="dash-h2">Periodo</h2>
@@ -730,7 +752,7 @@
                     </section>
                     @else
                     <section class="min-w-0">
-                        <div class="grid items-start gap-[50px] xl:grid-cols-[minmax(0,1fr)_440px]">
+                        <div class="support-split grid items-start gap-[50px]">
                             <section aria-label="Historial de movimientos" class="min-w-0">
                                 <div class="dash-head">
                                     <div class="min-w-0">
@@ -738,13 +760,13 @@
                                         <p class="dash-muted">Registro permanente de reportes generados y eliminados.</p>
                                     </div>
                                 </div>
-                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="mb-[20px] flex flex-wrap items-center gap-[15px]">
+                                <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="support-filters mb-[20px] flex flex-wrap items-center gap-[15px]">
                                     @foreach (['from' => $filters['from'], 'to' => $filters['to'], 'periodo' => $filters['from'].$filters['to'] === '' ? 'todo' : ''] as $field => $fieldValue)
                                         @if ($fieldValue !== '')
                                             <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
                                         @endif
                                     @endforeach
-                                    <x-support-folio-search name="q" :value="$filters['search']" :options="$folioOptions" placeholder="Buscar folio o usuario..." class="min-w-0 flex-1 basis-[220px]" />
+                                    <x-support-folio-search name="q" :value="$filters['search']" :options="$folioOptions" placeholder="Buscar folio o usuario..." class="support-search min-w-0 flex-1 basis-[260px]" />
                                     <x-support-select name="action" :value="$filters['action']" :options="$actionOptions" all-label="Todos los movimientos" class="w-full sm:w-[220px]" />
                                     <x-support-select name="user" :value="$filters['user']" :options="$userOptions" all-label="Todos los usuarios" class="w-full sm:w-[220px]" />
                                     @if ($filters['search'] !== '' || $filters['action'] !== '' || $filters['user'] !== '')
@@ -801,7 +823,7 @@
                             </section>
 
                             {{-- Como «Periodo» de Reloj Checador: atajos, «Desde» y «Hasta» con el calendario de la app y el botón --}}
-                            <section aria-label="Periodo" class="min-w-0 xl:sticky xl:top-[20px]">
+                            <section aria-label="Periodo" class="support-side min-w-0">
                                 <div class="dash-head dash-head-stack">
                                     <div class="min-w-0">
                                         <h2 class="dash-h2">Periodo</h2>
