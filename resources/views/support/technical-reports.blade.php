@@ -656,8 +656,8 @@
                                                 <span class="attn-tile-label">Marcados</span>
                                                 <span class="attn-tile-value" x-text="selectedReports.length">0</span>
                                             </div>
-                                            <button type="button" @click="viewSelection()" :disabled="selectedReports.length === 0" class="dash-chip col-span-2 w-full focus:outline-none focus:ring-0"><span x-text="`Ver selección (${selectedReports.length})`">Ver selección (0)</span></button>
-                                            <form method="POST" action="{{ route('soporte.reportes-tecnicos.download-selection') }}" class="col-span-2">
+                                            <button type="button" x-cloak x-show="selectedReports.length > 0" @click="viewSelection()" class="dash-chip col-span-2 w-full focus:outline-none focus:ring-0"><span x-text="`Ver selección (${selectedReports.length})`">Ver selección (0)</span></button>
+                                            <form x-cloak x-show="selectedReports.length > 0" method="POST" action="{{ route('soporte.reportes-tecnicos.download-selection') }}" class="col-span-2">
                                                 @csrf
                                                 <template x-for="folio in selectedReports" :key="folio">
                                                     <input type="hidden" name="report_folios[]" :value="folio">
