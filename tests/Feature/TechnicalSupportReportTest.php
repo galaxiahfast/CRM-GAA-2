@@ -171,7 +171,7 @@ class TechnicalSupportReportTest extends TestCase
             ->get(route('soporte.reportes-tecnicos'))
             ->assertOk()
             ->assertSee('Reportes de soporte')
-            ->assertSee('Personas o equipos atendidos')
+            ->assertSee('Elige a quién atendiste en cada servicio y genera el PDF.')
             ->assertSee('Generar PDF')
             ->assertDontSee('Generar reporte de soporte')
             ->assertDontSee('Selecciona servicios e indica cuántas veces se realizó cada uno.')
@@ -226,7 +226,7 @@ class TechnicalSupportReportTest extends TestCase
         $dateResponse = $this->actingAs($user)
             ->get(route('soporte.reportes-tecnicos.history', ['date' => '2026-10-23']))
             ->assertOk()
-            ->assertSee('Fecha de soportes')
+            ->assertSee('Periodo')
             ->assertDontSee('N.º');
         $this->assertSame(
             ['ST-20261023-0007', 'ST-20261023-0006'],
@@ -234,44 +234,41 @@ class TechnicalSupportReportTest extends TestCase
         );
     }
 
-    public function test_date_list_can_be_grouped_by_day_week_or_year(): void
+    public function test_history_can_be_filtered_by_a_from_and_to_period(): void
     {
         $user = $this->administrator();
 
-        $day = $this->actingAs($user)
+        // Sin fechas se ven todos los reportes
+        $all = $this->actingAs($user)
             ->get(route('soporte.reportes-tecnicos.history'))
-            ->assertOk();
-        $this->assertSame('day', $day->viewData('filters')['period']);
-        $this->assertContains('2026-10-28', $day->viewData('dateOptions')->pluck('date'));
-
-        $week = $this->actingAs($user)
-            ->get(route('soporte.reportes-tecnicos.history', ['period' => 'week', 'date' => '2026-10-26']))
             ->assertOk()
-            ->assertSee('Semana del 26');
-        $this->assertSame('week', $week->viewData('filters')['period']);
-        $this->assertSame('2026-10-26', $week->viewData('filters')['date']);
-        $this->assertContains('2026-10-26', $week->viewData('dateOptions')->pluck('date'));
+            ->assertSee('Periodo')
+            ->assertSee('Filtrar historial');
+        $this->assertSame(['', ''], [$all->viewData('filters')['from'], $all->viewData('filters')['to']]);
+
+        // «Desde» y «Hasta», como en Reloj Checador: la semana del 26 de octubre
+        $week = $this->actingAs($user)
+            ->get(route('soporte.reportes-tecnicos.history', ['from' => '2026-10-26', 'to' => '2026-11-01']))
+            ->assertOk();
+        $this->assertSame('2026-10-26', $week->viewData('filters')['from']);
         $this->assertContains('ST-20261028-0012', $week->viewData('reports')->pluck('folio'));
         $this->assertNotContains('ST-20261023-0007', $week->viewData('reports')->pluck('folio'));
+        $this->assertGreaterThan($week->viewData('reports')->total(), $all->viewData('reports')->total());
 
-        $year = $this->actingAs($user)
-            ->get(route('soporte.reportes-tecnicos.history', ['period' => 'year', 'date' => '2026']))
-            ->assertOk()
-            ->assertSee('Año 2026');
-        $this->assertSame('2026', $year->viewData('filters')['date']);
-        $this->assertContains('ST-20261028-0012', $year->viewData('reports')->pluck('folio'));
-        // El año reúne más reportes que la semana (la lista va paginada, así que no depende de cuántos reportes nuevos se agreguen)
-        $this->assertGreaterThan($week->viewData('reports')->total(), $year->viewData('reports')->total());
-
-        $unknown = $this->actingAs($user)
-            ->get(route('soporte.reportes-tecnicos.history', ['period' => 'month']))
+        // Fechas al revés se acomodan solas; una fecha inválida se ignora
+        $swapped = $this->actingAs($user)
+            ->get(route('soporte.reportes-tecnicos.history', ['from' => '2026-11-01', 'to' => '2026-10-26']))
             ->assertOk();
-        $this->assertSame('day', $unknown->viewData('filters')['period']);
+        $this->assertSame(['2026-10-26', '2026-11-01'], [$swapped->viewData('filters')['from'], $swapped->viewData('filters')['to']]);
+        $invalid = $this->actingAs($user)
+            ->get(route('soporte.reportes-tecnicos.history', ['from' => 'mañana']))
+            ->assertOk();
+        $this->assertSame('', $invalid->viewData('filters')['from']);
 
         $this->actingAs($user)
-            ->get(route('soporte.reportes-tecnicos.movements', ['period' => 'week', 'date' => '2026-10-26']))
+            ->get(route('soporte.reportes-tecnicos.movements', ['from' => '2026-10-26', 'to' => '2026-11-01']))
             ->assertOk()
-            ->assertSee('Semana del 26')
+            ->assertSee('Filtrar movimientos')
             ->assertSee('ST-20261028-0012');
     }
 

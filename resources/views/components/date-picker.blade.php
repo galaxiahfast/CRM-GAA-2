@@ -1,5 +1,9 @@
 @props([
-    'model',
+    // Con Livewire: la propiedad que guarda la fecha. Sin Livewire (formulario normal): `name` del campo y su `value`;
+    // la página puede enlazarla con x-model (p. ej. atajos de periodo que cambian las fechas).
+    'model' => null,
+    'name' => null,
+    'value' => null,
     'inputId' => null,
     'min' => '1900-01-01',
     'max' => null,
@@ -9,8 +13,10 @@
 ])
 
 @php
-    $pickerId = $inputId ?: 'date-picker-'.str_replace(['.', '[', ']'], '-', $model);
+    $pickerId = $inputId ?: 'date-picker-'.str_replace(['.', '[', ']'], '-', $model ?? $name ?? 'fecha');
     $maxDate = $max ?: now()->subDay()->format('Y-m-d');
+    // Sin @if dentro del atributo: Livewire le mete marcas de bloque y rompía el código de Alpine
+    $valueExpression = $model ? '$wire.entangle('.\Illuminate\Support\Js::from($model).')' : \Illuminate\Support\Js::from($value ?: null);
 @endphp
 
 {{--
@@ -19,9 +25,10 @@
 --}}
 <div
     class="relative"
-    {{ $attributes->only('style') }}
+    {{ $attributes->only(['style', 'x-model']) }}
+    x-modelable="value"
     x-data="{
-        value: $wire.entangle(@js($model)),
+        value: {!! $valueExpression !!},
         open: false,
         view: 'days',
         month: 0,
@@ -94,10 +101,14 @@
     @scroll.window.capture="open && floatingScroll($event, $root, $refs.panel, () => hide(), () => place())"
     @resize.window="hide()"
 >
-    <button type="button" id="{{ $pickerId }}" x-ref="trigger" @click="open ? hide() : show()" {{ $attributes->except('style')->merge(['class' => 'app-date-trigger']) }} :aria-expanded="open" aria-haspopup="dialog">
+    <button type="button" id="{{ $pickerId }}" x-ref="trigger" @click="open ? hide() : show()" {{ $attributes->except(['style', 'x-model'])->merge(['class' => 'app-date-trigger']) }} :aria-expanded="open" aria-haspopup="dialog">
         <span x-text="label || @js($placeholder)" :class="label ? '' : 'app-date-placeholder'"></span>
         <svg class="app-date-chevron" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 9-7 7-7-7" /></svg>
     </button>
+
+    @if ($name)
+        <input type="hidden" name="{{ $name }}" :value="value || ''">
+    @endif
 
     <template x-teleport="body">
         <div x-ref="panel" x-cloak x-show="open" @click.outside="if (! $refs.trigger.contains($event.target)) hide()" :style="style" data-panel class="app-date-panel" role="dialog" aria-label="Elegir fecha">

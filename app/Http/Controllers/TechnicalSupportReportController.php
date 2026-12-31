@@ -8,11 +8,9 @@ use App\Models\TechnicalSupportReportMovement;
 use App\Models\User;
 use App\Services\Support\TechnicalSupportReportPdfService;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -28,14 +26,17 @@ class TechnicalSupportReportController extends Controller
     public function index(TechnicalSupportReportPdfService $pdf): View
     {
         $catalog = collect($pdf->catalog())
-            ->map(fn (array $item, string $key): array => ['key' => $key, ...$item])
+            ->map(fn (array $item, string $key): array => ['key' => $key, ...$item, 'group' => $this->catalogGroup($key)])
             ->values();
 
         return view('support.technical-reports', [
             'activeTab' => 'generate',
             'catalog' => $catalog,
+            // Como las áreas de Reloj Checador: los servicios se muestran por tema, en este orden
+            'catalogGroups' => $catalog->groupBy('group')->sortBy(fn ($items, string $group): int => array_search($group, self::CATALOG_GROUPS, true)),
             'peopleDirectory' => $this->peopleDirectory(),
             'trashedReports' => $this->trashedReports(),
+            'lastReportAt' => TechnicalSupportReport::query()->max('issued_at'),
         ]);
     }
 
@@ -44,21 +45,10 @@ class TechnicalSupportReportController extends Controller
         $search = trim((string) $request->query('q', ''));
         $recipient = trim((string) $request->query('recipient', ''));
         $target = trim((string) $request->query('target', ''));
-        $requestedDate = trim((string) $request->query('date', ''));
-        $period = $this->datePeriod($request);
-        $timezone = config('support.timezone', 'America/Mexico_City');
+        [$from, $to, $dateRange] = $this->requestedRange($request);
 
         $filterReports = TechnicalSupportReport::query()
             ->get(['service_recipient', 'supports', 'issued_at']);
-
-        $dateOptions = $this->groupByPeriod($filterReports, 'issued_at', $period, $timezone);
-
-        $date = preg_match('/^\d{4}(-\d{2}-\d{2})?$/', $requestedDate) === 1
-            && $dateOptions->contains('date', $requestedDate)
-                ? $requestedDate
-                : (string) ($dateOptions->first()['date'] ?? '');
-
-        $dateRange = $this->periodRange($date, $period, $timezone);
 
         $reportsQuery = TechnicalSupportReport::query()
             ->when($search !== '', function ($query) use ($search): void {
@@ -79,8 +69,8 @@ class TechnicalSupportReportController extends Controller
             'activeTab' => 'history',
             'trashedReports' => $this->trashedReports(),
             'reports' => $reportsQuery->paginate(20)->withQueryString(),
-            'filters' => compact('search', 'recipient', 'target', 'date', 'period'),
-            'dateOptions' => $dateOptions,
+            'filters' => compact('search', 'recipient', 'target', 'from', 'to'),
+            'lastReportAt' => $filterReports->max('issued_at'),
             'folioOptions' => TechnicalSupportReport::query()
                 ->when($dateRange !== null, fn ($query) => $query->whereBetween('issued_at', $dateRange))
                 ->latest('issued_at')
@@ -109,9 +99,7 @@ class TechnicalSupportReportController extends Controller
         $search = trim((string) $request->query('q', ''));
         $action = trim((string) $request->query('action', ''));
         $actor = trim((string) $request->query('user', ''));
-        $requestedDate = trim((string) $request->query('date', ''));
-        $period = $this->datePeriod($request);
-        $timezone = config('support.timezone', 'America/Mexico_City');
+        [$from, $to, $dateRange] = $this->requestedRange($request);
 
         if (! in_array($action, [
             TechnicalSupportReportMovement::ACTION_CREATED,
@@ -125,15 +113,6 @@ class TechnicalSupportReportController extends Controller
         $allMovements = TechnicalSupportReportMovement::query()
             ->with('user:id,name')
             ->get(['id', 'folio', 'action', 'user_id', 'user_name', 'occurred_at']);
-
-        $dateOptions = $this->groupByPeriod($allMovements, 'occurred_at', $period, $timezone);
-
-        $date = preg_match('/^\d{4}(-\d{2}-\d{2})?$/', $requestedDate) === 1
-            && $dateOptions->contains('date', $requestedDate)
-                ? $requestedDate
-                : (string) ($dateOptions->first()['date'] ?? '');
-
-        $dateRange = $this->periodRange($date, $period, $timezone);
 
         $inSelectedDate = fn ($query) => $query->when($dateRange !== null, fn ($query) => $query->whereBetween('occurred_at', $dateRange));
 
@@ -162,8 +141,8 @@ class TechnicalSupportReportController extends Controller
             'activeTab' => 'movements',
             'trashedReports' => $this->trashedReports(),
             'movements' => $movementsQuery->paginate(30)->withQueryString(),
-            'filters' => compact('search', 'action', 'date', 'period') + ['user' => $actor],
-            'dateOptions' => $dateOptions,
+            'filters' => compact('search', 'action', 'from', 'to') + ['user' => $actor],
+            'lastMovementAt' => $allMovements->max('occurred_at'),
             'folioOptions' => $inSelectedDate(TechnicalSupportReportMovement::query())
                 ->latest('occurred_at')
                 ->latest('id')
@@ -185,80 +164,49 @@ class TechnicalSupportReportController extends Controller
         ]);
     }
 
-    /**
-     * Cómo se agrupa la lista de fechas de los historiales: por día (predeterminado), semana o año.
-     */
-    private function datePeriod(Request $request): string
-    {
-        $period = trim((string) $request->query('period', 'day'));
+    /** Temas en los que se agrupan los servicios al generar un reporte (en este orden). */
+    private const CATALOG_GROUPS = ['CONTPAQi', 'Office, Excel y otros programas', 'SQL, bases de datos y sistemas', 'Correo electrónico', 'Red e internet', 'Windows y equipo'];
 
-        return in_array($period, ['week', 'year'], true) ? $period : 'day';
-    }
-
-    /**
-     * Agrupa los registros por día, semana (de lunes a domingo) o año, según la zona horaria local.
-     *
-     * @return Collection<int, array{date: string, label: string, count: int}>
-     */
-    private function groupByPeriod(Collection $records, string $column, string $period, string $timezone): Collection
+    private function catalogGroup(string $key): string
     {
-        return $records
-            ->groupBy(fn ($record): string => $this->periodKey(CarbonImmutable::instance($record->{$column})->timezone($timezone), $period))
-            ->map(fn ($group, $key): array => [
-                'date' => (string) $key,
-                'label' => $this->periodLabel((string) $key, $period, $timezone),
-                'count' => $group->count(),
-            ])
-            ->sortByDesc('date')
-            ->values();
-    }
-
-    private function periodKey(CarbonImmutable $moment, string $period): string
-    {
-        return match ($period) {
-            'week' => $moment->startOfWeek(CarbonInterface::MONDAY)->format('Y-m-d'),
-            'year' => $moment->format('Y'),
-            default => $moment->format('Y-m-d'),
+        return match (true) {
+            str_contains($key, 'contpaqi') || $key === 'company_database_access_error' => 'CONTPAQi',
+            str_contains($key, 'office') || str_contains($key, 'excel') || str_contains($key, 'microsoft_365')
+                || str_contains($key, 'claude') || str_contains($key, 'autocad') || str_contains($key, 'linked') => 'Office, Excel y otros programas',
+            str_contains($key, 'sql') || str_contains($key, 'database') || str_contains($key, 'audictamen')
+                || str_contains($key, 'powershell') || $key === 'ifacture_services_photo_record' => 'SQL, bases de datos y sistemas',
+            str_contains($key, 'email') => 'Correo electrónico',
+            str_contains($key, 'network') || $key === 'ifacture_server_name_resolution' || $key === 'antivirus_web_access' => 'Red e internet',
+            default => 'Windows y equipo',
         };
     }
 
-    private function periodLabel(string $key, string $period, string $timezone): string
-    {
-        if ($period === 'year') {
-            return 'Año '.$key;
-        }
-
-        $start = CarbonImmutable::createFromFormat('Y-m-d', $key, $timezone)->locale('es');
-
-        if ($period === 'week') {
-            $end = $start->addDays(6);
-
-            return 'Semana del '.$start->translatedFormat($start->year === $end->year ? 'd M' : 'd M Y').' al '.$end->translatedFormat('d M Y');
-        }
-
-        return ucfirst($start->translatedFormat('l, d \d\e F \d\e Y'));
-    }
-
     /**
-     * Inicio y fin (en UTC) del día, la semana o el año elegido; null si no hay fecha.
+     * Periodo de los historiales («Desde» y «Hasta», como en Reloj Checador). Sin fechas se ven todos los registros.
+     * `date` (un solo día) se sigue aceptando para los enlaces anteriores.
      *
-     * @return array{0: CarbonImmutable, 1: CarbonImmutable}|null
+     * @return array{0: string, 1: string, 2: array{0: CarbonImmutable, 1: CarbonImmutable}|null}
      */
-    private function periodRange(string $date, string $period, string $timezone): ?array
+    private function requestedRange(Request $request): array
     {
-        if ($date === '') {
-            return null;
+        $timezone = config('support.timezone', 'America/Mexico_City');
+        $valid = fn ($value): string => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $value) === 1 ? (string) $value : '';
+        $legacyDate = $valid($request->query('date'));
+        $from = $valid($request->query('from')) ?: $legacyDate;
+        $to = $valid($request->query('to')) ?: $legacyDate;
+
+        if ($from !== '' && $to !== '' && $from > $to) {
+            [$from, $to] = [$to, $from];
         }
 
-        $start = CarbonImmutable::createFromFormat('Y-m-d H:i:s', ($period === 'year' ? $date.'-01-01' : $date).' 00:00:00', $timezone);
+        $start = $from !== '' ? CarbonImmutable::createFromFormat('Y-m-d H:i:s', $from.' 00:00:00', $timezone)->utc() : null;
+        $end = $to !== '' ? CarbonImmutable::createFromFormat('Y-m-d H:i:s', $to.' 23:59:59', $timezone)->utc() : null;
 
-        $end = match ($period) {
-            'week' => $start->addDays(6)->endOfDay(),
-            'year' => $start->endOfYear(),
-            default => $start->endOfDay(),
-        };
+        $range = $start || $end
+            ? [$start ?? CarbonImmutable::create(2000, 1, 1, 0, 0, 0, 'UTC'), $end ?? CarbonImmutable::now('UTC')->addYear()]
+            : null;
 
-        return [$start->utc(), $end->utc()];
+        return [$from, $to, $range];
     }
 
     public function store(Request $request, TechnicalSupportReportPdfService $pdf): RedirectResponse
