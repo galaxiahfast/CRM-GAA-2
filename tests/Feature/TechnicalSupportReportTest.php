@@ -251,6 +251,27 @@ class TechnicalSupportReportTest extends TestCase
             ->assertDontSee('Showing');
     }
 
+    public function test_history_alternates_the_row_color_by_local_day(): void
+    {
+        $this->travelTo('2027-02-03 18:00:00');
+        $base = TechnicalSupportReport::query()->firstOrFail();
+
+        // 03:00 UTC del día 3 todavía es el día 2 en México: comparte color con el de las 16:00 UTC
+        foreach (['2027-02-03 17:00:00', '2027-02-03 03:00:00', '2027-02-02 16:00:00', '2027-01-30 16:00:00'] as $index => $issuedAt) {
+            $base->replicate()->fill(['folio' => 'ST-20270203-900'.$index, 'issued_at' => $issuedAt])->save();
+        }
+
+        $html = $this->actingAs($this->administrator())
+            ->get(route('soporte.reportes-tecnicos.history', ['from' => '2027-01-01']))
+            ->assertOk()
+            ->assertSee('02 feb. 2027 · 21:00')
+            ->getContent();
+
+        preg_match_all('/<article[^>]*toggleReport\(\'(ST-20270203-\d+)\'\)[^>]*class="support-row (is-alt-day)?/', $html, $rows);
+        $this->assertSame(['ST-20270203-9000', 'ST-20270203-9001', 'ST-20270203-9002', 'ST-20270203-9003'], $rows[1]);
+        $this->assertSame(['', 'is-alt-day', 'is-alt-day', ''], $rows[2]);
+    }
+
     public function test_history_can_be_filtered_by_a_from_and_to_period(): void
     {
         $user = $this->administrator();

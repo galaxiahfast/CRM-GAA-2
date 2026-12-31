@@ -179,6 +179,13 @@
         [data-support-reports] .attn-tile-value[title] { white-space: nowrap; }
         /* Tablas dentro de su tarjeta: altura natural, sin desplazamiento interno */
         [data-support-reports] .support-table-rows > article:last-child { border-bottom-width: 0; }
+        /* Historial: los reportes de un mismo día comparten fondo; al cambiar de día alterna entre blanco y un gris muy suave */
+        [data-support-reports] :is(.support-row, .support-move).is-alt-day { background-color: color-mix(in srgb, var(--panel-text) 3.5%, transparent); }
+        [data-support-reports] .support-row:not(.is-selected):hover { background-color: color-mix(in srgb, var(--panel-text) 6%, transparent); }
+        [data-support-reports] .support-row:is(.is-selected, .is-selected:hover) { background-color: color-mix(in srgb, var(--panel-text) 10%, transparent); }
+        /* Todas las filas miden lo mismo (tres líneas con 20px arriba y abajo), tengan o no «Personas o equipos» */
+        @media (min-width: 900px) { [data-support-reports] .support-row { height: 108px; } [data-support-reports] .support-move { height: 81px; } }
+        @media (min-width: 900px) { [data-support-reports] .support-moves-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
         /* Indicador de desplazamiento separado del borde de la tarjeta */
         [data-support-reports] .dash-card .panel-scroll-thumb { right: 5px; }
     </style>
@@ -549,6 +556,9 @@
                                     <div class="support-table-rows">
                                     @forelse ($reports as $report)
                                             @php
+                                                $issuedAt = $report->issued_at->timezone(config('support.timezone', 'America/Mexico_City'))->locale('es');
+                                                $isAltDay = $loop->first ? false : ($issuedAt->isSameDay($previousIssuedAt) ? $isAltDay : ! $isAltDay);
+                                                $previousIssuedAt = $issuedAt;
                                                 $supportSummary = collect($report->supports)
                                                     ->map(fn ($support) => $support['title'].' ('.((int) ($support['quantity'] ?? 1)).')')
                                                     ->join(', ');
@@ -558,19 +568,19 @@
                                                     ->unique()
                                                     ->join(', ');
                                             @endphp
-                                            <article @click="if (!$event.target.closest('a, button, input, label')) toggleReport('{{ $report->folio }}')" :class="selectedReports.includes(@js($report->folio)) ? 'is-selected' : ''" class="support-row panel-border grid min-h-[77px] cursor-pointer grid-cols-[60px_minmax(0,1fr)] border-b min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
+                                            <article @click="if (!$event.target.closest('a, button, input, label')) toggleReport('{{ $report->folio }}')" :class="selectedReports.includes(@js($report->folio)) ? 'is-selected' : ''" class="support-row {{ $isAltDay ? 'is-alt-day' : '' }} panel-border grid min-h-[77px] cursor-pointer grid-cols-[60px_minmax(0,1fr)] border-b min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
                                                 <div class="panel-border row-span-3 flex items-start justify-center border-r p-[20px] min-[900px]:row-span-1 min-[900px]:items-center">
                                                     <input type="checkbox" value="{{ $report->folio }}" x-model="selectedReports" @click.stop class="support-checkbox" aria-label="Seleccionar {{ $report->folio }}">
                                                 </div>
                                                 <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:text-center">
                                                     <span class="panel-accent block leading-none">{{ $report->folio }}</span>
-                                                    <span class="support-muted mt-[10px] block leading-none">{{ $report->issued_at->timezone(config('support.timezone', 'America/Mexico_City'))->translatedFormat('d M Y · H:i') }}</span>
+                                                    <span class="support-muted mt-[5px] block leading-none">{{ $issuedAt->translatedFormat('d M Y · H:i') }}</span>
                                                 </div>
                                                 <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r">
                                                     <span class="panel-accent block break-words leading-tight min-[900px]:truncate" title="{{ $supportSummary }}">{{ $supportSummary }}</span>
-                                                    <span class="support-muted mt-[10px] block break-words leading-tight min-[900px]:truncate" title="Departamento o cliente: {{ $report->service_recipient }}">Departamento o cliente: {{ $report->service_recipient }}</span>
+                                                    <span class="support-muted mt-[5px] block break-words leading-tight min-[900px]:truncate" title="Departamento o cliente: {{ $report->service_recipient }}">Departamento o cliente: {{ $report->service_recipient }}</span>
                                                     @if ($targetSummary !== '')
-                                                        <span class="support-muted mt-[10px] block break-words leading-tight min-[900px]:truncate" title="Personas o equipos: {{ $targetSummary }}">Personas o equipos: {{ $targetSummary }}</span>
+                                                        <span class="support-muted mt-[5px] block break-words leading-tight min-[900px]:truncate" title="Personas o equipos: {{ $targetSummary }}">Personas o equipos: {{ $targetSummary }}</span>
                                                     @endif
                                                 </div>
                                                 <div class="col-start-2 flex items-center justify-start gap-[10px] px-[20px] py-[10px] min-[900px]:col-start-auto min-[900px]:justify-center min-[900px]:gap-[5px] min-[900px]:px-[10px] lg:gap-[10px] lg:p-[20px]">
@@ -741,15 +751,18 @@
                                     @endif
                                 </form>
                                 <div class="dash-card support-table-card overflow-hidden !p-0">
-                                <div class="support-head-row panel-border hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[190px_220px_minmax(0,1fr)_170px]">
+                                <div class="support-head-row panel-border hidden support-moves-grid shrink-0 border-b leading-none min-[900px]:grid">
                                         <div class="panel-border border-r p-[20px]">Movimiento</div>
                                         <div class="panel-border border-r p-[20px]">Folio</div>
                                         <div class="panel-border border-r p-[20px]">Usuario</div>
-                                        <div class="p-[20px] text-center">Fecha y hora</div>
+                                        <div class="p-[20px]">Fecha y hora</div>
                                 </div>
                                     <div class="support-table-rows">
                                     @forelse ($movements as $movement)
                                             @php
+                                                $occurredAt = $movement->occurred_at->timezone(config('support.timezone', 'America/Mexico_City'))->locale('es');
+                                                $isAltDay = $loop->first ? false : ($occurredAt->isSameDay($previousOccurredAt) ? $isAltDay : ! $isAltDay);
+                                                $previousOccurredAt = $occurredAt;
                                                 $isDeleted = in_array($movement->action, [\App\Models\TechnicalSupportReportMovement::ACTION_DELETED, \App\Models\TechnicalSupportReportMovement::ACTION_PURGED], true);
                                                 $movementLabel = match ($movement->action) {
                                                     \App\Models\TechnicalSupportReportMovement::ACTION_DELETED => 'Reporte eliminado',
@@ -760,7 +773,7 @@
                                                 $actorName = $movement->user_name ?: $movement->user?->name ?: 'Usuario no disponible';
                                                 $actorEmail = $movement->user_email ?: $movement->user?->email;
                                             @endphp
-                                            <article class="panel-border grid min-h-[77px] grid-cols-1 border-b min-[640px]:grid-cols-2 min-[900px]:grid-cols-[190px_220px_minmax(0,1fr)_170px]">
+                                            <article class="support-move {{ $isAltDay ? 'is-alt-day' : '' }} support-moves-grid panel-border grid min-h-[77px] grid-cols-1 border-b min-[640px]:grid-cols-2">
                                                 <div class="panel-border flex min-w-0 items-center border-b p-[20px] min-[640px]:border-r min-[900px]:border-b-0">
                                                     <span class="block min-w-0 truncate whitespace-nowrap leading-none {{ $isDeleted ? 'panel-tone-red' : 'panel-accent' }}" title="{{ $movementLabel }}">{{ $movementLabel }}</span>
                                                 </div>
@@ -773,9 +786,9 @@
                                                         <span class="support-muted mt-[10px] block truncate lowercase leading-none" title="{{ $actorEmail }}">{{ $actorEmail }}</span>
                                                     @endif
                                                 </div>
-                                                <div class="flex flex-col items-start justify-center p-[20px] leading-none tabular-nums min-[900px]:items-center min-[900px]:text-center">
-                                                <span class="block">{{ $movement->occurred_at->timezone(config('support.timezone', 'America/Mexico_City'))->translatedFormat('d M Y') }}</span>
-                                                <span class="support-muted mt-[10px] block">{{ $movement->occurred_at->timezone(config('support.timezone', 'America/Mexico_City'))->format('H:i:s') }}</span>
+                                                <div class="flex flex-col items-start justify-center p-[20px] leading-none tabular-nums">
+                                                <span class="block">{{ $occurredAt->translatedFormat('d M Y') }}</span>
+                                                <span class="support-muted mt-[10px] block">{{ $occurredAt->format('H:i') }}</span>
                                             </div>
                                             </article>
                                         @empty
