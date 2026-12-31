@@ -266,7 +266,7 @@
                         <nav class="dash-meta" aria-label="Secciones de reportes de soporte">
                             <a href="{{ route('soporte.reportes-tecnicos.history') }}" @if ($activeTab === 'history') aria-current="page" @endif class="dash-chip {{ $activeTab === 'history' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Historial</a>
                             <a href="{{ route('soporte.reportes-tecnicos') }}" @if ($activeTab === 'generate') aria-current="page" @endif class="dash-chip {{ $activeTab === 'generate' ? 'is-on' : '' }} focus:outline-none focus:ring-0">Generar reporte</a>
-                            <x-support-report-trash :reports="$trashedReports" chip />
+                            <x-support-report-trash :reports="$trashedReports" />
                         </nav>
                     </section>
 
