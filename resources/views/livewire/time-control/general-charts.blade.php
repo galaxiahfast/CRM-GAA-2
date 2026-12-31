@@ -16,10 +16,6 @@
     $person = $subject ? trim($subject->name.' '.($subject->last_name ?? '')) : null;
 @endphp
 
-@assets
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-@endassets
-
 {{-- Gráficos Generales con el diseño de Cronómetro, Reloj Checador y Manager Control: título de 30px con las pestañas a la
      derecha, botones de 47px, tarjetas con esquinas de 18px y 20px exactos. Una pestaña por fuente (con la misma persona y el
      mismo periodo) y el historial de consultas. --}}

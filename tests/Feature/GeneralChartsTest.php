@@ -302,19 +302,19 @@ class GeneralChartsTest extends TestCase
         $this->actingAs($user)->get(route('time.dashboard'))->assertOk()->assertSeeLivewire(GeneralCharts::class);
     }
 
-    public function test_the_compressed_page_still_loads_chart_js(): void
+    public function test_the_compressed_page_loads_without_waiting_for_the_chart_cdn(): void
     {
         $this->fakeManagerControl();
         $user = $this->user('Auxiliar', 'gzip@datamid.test');
 
-        // Como un navegador: pide la página comprimida. Livewire mete Chart.js (@assets) en el <head> antes de comprimir.
+        // Como un navegador: pide la página comprimida. Chart.js ya no se baja de internet en la cabecera (la página no
+        // se dibujaba hasta terminar esa descarga): viene con el CRM y se carga aparte desde resources/js/general-charts.js.
         $response = $this->actingAs($user)->get(route('time.dashboard'), ['Accept-Encoding' => 'gzip, deflate, br'])->assertOk();
         $this->assertSame('gzip', $response->headers->get('Content-Encoding'));
         $html = gzdecode((string) $response->getContent());
         $this->assertIsString($html);
-        $chart = strpos($html, 'chart.js@4.4.7/dist/chart.umd.min.js');
-        $this->assertNotFalse($chart, 'La página comprimida perdió el <script> de Chart.js');
-        $this->assertLessThan(strpos($html, '</head>'), $chart);
+        $this->assertStringNotContainsString('cdn.jsdelivr.net', $html);
         $this->assertStringContainsString('No hay datos en este periodo', $html);
+        $this->assertStringContainsString("import('chart.js/auto')", (string) file_get_contents(resource_path('js/general-charts.js')));
     }
 }

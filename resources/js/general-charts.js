@@ -1,17 +1,16 @@
 // Gráficas de «Gráficos Generales» (Chart.js). Cada gráfica toma sus colores de las variables del panel, así se ve bien en el
 // tema claro y en el oscuro, y se vuelve a dibujar sola al cambiar de tema. Se dibuja cuando su pestaña es visible (con tamaño).
 // Sin tooltip al pasar el cursor: solo se resalta la barra tocada (ver attachManualHover más abajo).
-const waitForChart = () => new Promise((resolve) => {
-    if (window.Chart) return resolve(window.Chart);
-    let tries = 0;
-    const timer = setInterval(() => {
-        tries++;
-        if (window.Chart || tries > 200) {
-            clearInterval(timer);
-            resolve(window.Chart || null);
-        }
-    }, 50);
-});
+// Chart.js viene con el CRM (antes se bajaba de cdn.jsdelivr.net en la cabecera y la página no se dibujaba hasta que
+// terminaba la descarga). Se carga aparte, solo cuando hay una gráfica en pantalla, y se pide una sola vez.
+let chartModule = null;
+const waitForChart = () => {
+    if (window.Chart) return Promise.resolve(window.Chart);
+    chartModule ??= import('chart.js/auto')
+        .then(({ default: Chart }) => (window.Chart = Chart))
+        .catch(() => { chartModule = null; return null; });
+    return chartModule;
+};
 
 const shorten = (text, max) => (String(text).length > max ? `${String(text).slice(0, max - 1)}…` : String(text));
 
