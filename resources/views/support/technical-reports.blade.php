@@ -164,7 +164,11 @@
         [data-support-reports] :is(.panel-field, .support-trigger):not(textarea) { height: 47px; border-radius: 18px; }
         [data-support-reports] textarea.panel-field { border-radius: 18px; }
         [data-support-reports] .panel-field:focus { background-color: var(--panel-hover); }
-        [data-support-reports] input[type="checkbox"].support-checkbox { accent-color: var(--panel-text); }
+        /* Casilla dibujada como las de Organigrama, igual en tema claro y oscuro */
+        [data-support-reports] input[type="checkbox"].support-checkbox { -webkit-appearance: none; appearance: none; display: block; height: 18px; width: 18px; margin: 0; border: 1px solid var(--panel-border); border-radius: 5px; background: var(--panel-surface) center / 12px no-repeat; cursor: pointer; }
+        [data-support-reports] input[type="checkbox"].support-checkbox:checked { border-color: var(--panel-text); background-color: var(--panel-text); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 10 3 3 7-7'/%3E%3C/svg%3E"); }
+        html.module-dark-theme #main-content [data-support-reports] input[type="checkbox"].support-checkbox { border-color: #71717a !important; }
+        html.module-dark-theme #main-content [data-support-reports] input[type="checkbox"].support-checkbox:checked { border-color: #fff !important; background-color: #fff !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 10 3 3 7-7'/%3E%3C/svg%3E"); }
         [data-support-reports] .support-search-icon { color: var(--dash-muted); }
         /* Recuadros de servicios (como los de personas de Reloj Checador): título en dos renglones y descripción en dos */
         [data-support-reports] .support-service-tiles { grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); }
@@ -186,6 +190,18 @@
         /* Todas las filas miden lo mismo (tres líneas con 20px arriba y abajo), tengan o no «Personas o equipos» */
         @media (min-width: 900px) { [data-support-reports] .support-row { height: 108px; } [data-support-reports] .support-move { height: 81px; } }
         @media (min-width: 900px) { [data-support-reports] .support-moves-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        /* La casilla tiene 20px de cada lado: hasta el borde de la tarjeta y hasta el folio */
+        [data-support-reports] .support-rows-grid { grid-template-columns: 58px minmax(0, 1fr); }
+        [data-support-reports] .support-actions { padding-left: 6px; padding-right: 6px; }
+        @media (min-width: 900px) {
+            [data-support-reports] .support-rows-grid { grid-template-columns: 58px 170px minmax(0, 1fr) 144px; }
+            [data-support-reports] .support-after-check { padding-left: 0; }
+        }
+        @media (max-width: 899px) {
+            [data-support-reports] :is(.support-after-check, .support-stacked) { padding-left: 0; }
+            [data-support-reports] .support-actions { margin-left: -20px; }
+            [data-support-reports] .support-stacked > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+        }
         [data-support-reports] .support-topic-menu { left: 0; right: auto; width: max(100%, 300px); max-width: calc(100vw - 40px); }
         /* Indicador de desplazamiento separado del borde de la tarjeta */
         [data-support-reports] .dash-card .panel-scroll-thumb { right: 5px; }
@@ -580,12 +596,12 @@
                                     @endif
                                 </form>
                                 <div class="dash-card support-table-card overflow-hidden !p-0">
-                                <div class="support-head-row panel-border hidden shrink-0 border-b leading-none min-[900px]:grid min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
+                                <div class="support-head-row panel-border hidden shrink-0 border-b leading-none support-rows-grid min-[900px]:grid">
                                         <label class="panel-border flex cursor-pointer items-center justify-center border-r p-[20px]" title="Seleccionar página">
                                             <input type="checkbox" :checked="allPageSelected()" @change="togglePage()" class="support-checkbox" aria-label="Seleccionar página">
                                         </label>
-                                        <div class="panel-border border-r p-[20px] text-center">Folio y fecha</div>
-                                        <div class="panel-border border-r p-[20px]">Servicios y destinatario</div>
+                                        <div class="support-after-check panel-border border-r p-[20px]">Folio y fecha</div>
+                                        <div class="panel-border truncate border-r p-[20px]">Servicios y destinatario</div>
                                         <div class="p-[20px] text-center">Acciones</div>
                                 </div>
                                     <div class="support-table-rows">
@@ -603,22 +619,22 @@
                                                     ->unique()
                                                     ->join(', ');
                                             @endphp
-                                            <article @click="if (!$event.target.closest('a, button, input, label')) toggleReport('{{ $report->folio }}')" :class="selectedReports.includes(@js($report->folio)) ? 'is-selected' : ''" class="support-row {{ $isAltDay ? 'is-alt-day' : '' }} panel-border grid min-h-[77px] cursor-pointer grid-cols-[60px_minmax(0,1fr)] border-b min-[900px]:grid-cols-[50px_185px_minmax(0,1fr)_150px] lg:grid-cols-[60px_210px_minmax(0,1fr)_200px]">
+                                            <article @click="if (!$event.target.closest('a, button, input, label')) toggleReport('{{ $report->folio }}')" :class="selectedReports.includes(@js($report->folio)) ? 'is-selected' : ''" class="support-row {{ $isAltDay ? 'is-alt-day' : '' }} support-rows-grid panel-border grid cursor-pointer border-b">
                                                 <div class="panel-border row-span-3 flex items-start justify-center border-r p-[20px] min-[900px]:row-span-1 min-[900px]:items-center">
                                                     <input type="checkbox" value="{{ $report->folio }}" x-model="selectedReports" @click.stop class="support-checkbox" aria-label="Seleccionar {{ $report->folio }}">
                                                 </div>
-                                                <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r min-[900px]:text-center">
+                                                <div class="support-after-check panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r">
                                                     <span class="panel-accent block leading-none">{{ $report->folio }}</span>
                                                     <span class="support-muted mt-[5px] block leading-none">{{ $issuedAt->translatedFormat('d M Y · H:i') }}</span>
                                                 </div>
-                                                <div class="panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r">
+                                                <div class="support-stacked panel-border col-start-2 flex min-w-0 flex-col justify-center border-b p-[20px] min-[900px]:col-start-auto min-[900px]:border-b-0 min-[900px]:border-r">
                                                     <span class="panel-accent block break-words leading-tight min-[900px]:truncate" title="{{ $supportSummary }}">{{ $supportSummary }}</span>
                                                     <span class="support-muted mt-[5px] block break-words leading-tight min-[900px]:truncate" title="Departamento o cliente: {{ $report->service_recipient }}">Departamento o cliente: {{ $report->service_recipient }}</span>
                                                     @if ($targetSummary !== '')
                                                         <span class="support-muted mt-[5px] block break-words leading-tight min-[900px]:truncate" title="Personas o equipos: {{ $targetSummary }}">Personas o equipos: {{ $targetSummary }}</span>
                                                     @endif
                                                 </div>
-                                                <div class="col-start-2 flex items-center justify-start gap-[10px] px-[20px] py-[10px] min-[900px]:col-start-auto min-[900px]:justify-center min-[900px]:gap-[5px] min-[900px]:px-[10px] lg:gap-[10px] lg:p-[20px]">
+                                                <div class="support-actions col-start-2 flex items-center py-[5px] min-[900px]:col-start-auto">
                                                     <a @click.stop href="{{ route('soporte.reportes-tecnicos.pdf', $report) }}" target="_blank" rel="noopener" class="panel-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus:outline-none focus:ring-0" aria-label="Ver {{ $report->folio }}" title="Ver"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg></a>
                                                     <a @click.stop href="{{ route('soporte.reportes-tecnicos.pdf', ['report' => $report, 'download' => 1]) }}" class="panel-icon-button flex h-11 w-11 shrink-0 items-center justify-center rounded-xl focus:outline-none focus:ring-0" aria-label="Descargar {{ $report->folio }}" title="Descargar"><svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v4h16v-4M12 4v12m0 0 4-4m-4 4-4-4"/></svg></a>
                                                     @if (auth()->user()?->isAdmin() || (int) $report->created_by === (int) auth()->id())
