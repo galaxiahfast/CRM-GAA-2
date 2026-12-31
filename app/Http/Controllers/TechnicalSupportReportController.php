@@ -195,6 +195,12 @@ class TechnicalSupportReportController extends Controller
         $from = $valid($request->query('from')) ?: $legacyDate;
         $to = $valid($request->query('to')) ?: $legacyDate;
 
+        // Al entrar sin elegir periodo se ven los últimos 30 días; con las fechas vacías se ven todos (periodo=todo lo conserva)
+        if (! $request->hasAny(['from', 'to', 'date', 'periodo'])) {
+            $today = CarbonImmutable::now($timezone);
+            [$from, $to] = [$today->subDays(29)->format('Y-m-d'), $today->format('Y-m-d')];
+        }
+
         if ($from !== '' && $to !== '' && $from > $to) {
             [$from, $to] = [$to, $from];
         }

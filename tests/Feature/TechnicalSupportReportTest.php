@@ -255,9 +255,18 @@ class TechnicalSupportReportTest extends TestCase
     {
         $user = $this->administrator();
 
-        // Sin fechas se ven todos los reportes
+        // Al entrar se ven los últimos 30 días (hoy incluido, en hora de México), también en Movimientos
+        $this->travelTo('2026-11-20 03:00:00');
+        foreach (['history', 'movements'] as $tab) {
+            $default = $this->actingAs($user)->get(route('soporte.reportes-tecnicos.'.$tab))->assertOk()->assertDontSee('Ver todas las fechas');
+            $this->assertSame(['2026-10-21', '2026-11-19'], [$default->viewData('filters')['from'], $default->viewData('filters')['to']]);
+        }
+        $this->travelBack();
+
+        // Sin periodo se ven todos los reportes, y se conserva al buscar
         $all = $this->actingAs($user)
-            ->get(route('soporte.reportes-tecnicos.history'))
+            ->get(route('soporte.reportes-tecnicos.history', ['periodo' => 'todo']))
+            ->assertSee('name="periodo" value="todo"', false)
             ->assertOk()
             ->assertSee('Periodo')
             ->assertSee('Filtrar historial');

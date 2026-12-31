@@ -525,7 +525,7 @@
                                     </div>
                                 </div>
                                 <form method="GET" action="{{ route('soporte.reportes-tecnicos.history') }}" class="mb-[20px] flex flex-wrap items-center gap-[15px]">
-                                    @foreach (['from' => $filters['from'], 'to' => $filters['to']] as $field => $fieldValue)
+                                    @foreach (['from' => $filters['from'], 'to' => $filters['to'], 'periodo' => $filters['from'].$filters['to'] === '' ? 'todo' : ''] as $field => $fieldValue)
                                         @if ($fieldValue !== '')
                                             <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
                                         @endif
@@ -534,7 +534,7 @@
                                     <x-support-select name="recipient" :value="$filters['recipient']" :options="$recipientOptions" all-label="Todos los departamentos" class="w-full sm:w-[220px]" />
                                     <x-support-select name="target" :value="$filters['target']" :options="$targetOptions" all-label="Todas las personas" class="w-full sm:w-[220px]" />
                                     @if ($filters['search'] !== '' || $filters['recipient'] !== '' || $filters['target'] !== '')
-                                        <a href="{{ route('soporte.reportes-tecnicos.history', array_filter(['from' => $filters['from'], 'to' => $filters['to']], fn ($value) => $value !== '')) }}" class="dash-chip shrink-0 focus:outline-none focus:ring-0">Limpiar</a>
+                                        <a href="{{ route('soporte.reportes-tecnicos.history', array_filter(['from' => $filters['from'], 'to' => $filters['to'], 'periodo' => $filters['from'].$filters['to'] === '' ? 'todo' : ''], fn ($value) => $value !== '')) }}" class="dash-chip shrink-0 focus:outline-none focus:ring-0">Limpiar</a>
                                     @endif
                                 </form>
                                 <div class="dash-card support-table-card overflow-hidden !p-0">
@@ -606,6 +606,7 @@
                                             const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
                                             if (key === 'week') { const from = new Date(today); from.setDate(today.getDate() - ((today.getDay() + 6) % 7)); return [from, today]; }
                                             if (key === 'fortnight') { const from = new Date(today); from.setDate(today.getDate() - 15); return [from, today]; }
+                                            if (key === 'thirty') { const from = new Date(today); from.setDate(today.getDate() - 29); return [from, today]; }
                                             if (key === 'month') return [new Date(today.getFullYear(), today.getMonth(), 1), today];
                                             return [new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0)];
                                         },
@@ -618,6 +619,7 @@
                                             @endif
                                         @endforeach
                                         <div class="grid grid-cols-2 gap-[20px]">
+                                            <button type="button" @click="apply('thirty')" :aria-pressed="isActive('thirty')" :class="isActive('thirty') ? 'is-on' : ''" class="attn-range attn-turn col-span-2 focus:outline-none focus:ring-0"><span class="attn-range-title">Últimos 30 días</span><span class="attn-range-note">Lo que se ve al entrar</span></button>
                                             <button type="button" @click="apply('week')" :aria-pressed="isActive('week')" :class="isActive('week') ? 'is-on' : ''" class="attn-range attn-turn focus:outline-none focus:ring-0"><span class="attn-range-title">Esta semana</span><span class="attn-range-note">Del lunes a hoy</span></button>
                                             <button type="button" @click="apply('fortnight')" :aria-pressed="isActive('fortnight')" :class="isActive('fortnight') ? 'is-on' : ''" class="attn-range attn-turn focus:outline-none focus:ring-0"><span class="attn-range-title">Quincena</span><span class="attn-range-note">Los últimos 15 días</span></button>
                                             <button type="button" @click="apply('month')" :aria-pressed="isActive('month')" :class="isActive('month') ? 'is-on' : ''" class="attn-range attn-turn focus:outline-none focus:ring-0"><span class="attn-range-title">Este mes</span><span class="attn-range-note">Del día 1 a hoy</span></button>
@@ -632,9 +634,6 @@
                                             <x-date-picker input-id="support-to" name="to" :value="$filters['to']" x-model="to" min="2020-01-01" :max="now()->format('Y-m-d')" placeholder="Todas las fechas" />
                                         </div>
                                         <button type="submit" class="dash-primary focus:outline-none focus:ring-0">Filtrar historial</button>
-                                        @if ($filters['from'] !== '' || $filters['to'] !== '')
-                                            <a href="{{ route('soporte.reportes-tecnicos.history', array_filter(request()->except('from', 'to', 'date', 'page'), fn ($value) => $value !== '' && $value !== null)) }}" class="dash-link text-center leading-none focus:outline-none focus:ring-0">Ver todas las fechas</a>
-                                        @endif
                                     </form>
 
                                     <div class="dash-card attn-tile" style="--d: 60">
@@ -729,7 +728,7 @@
                                     </div>
                                 </div>
                                 <form method="GET" action="{{ route('soporte.reportes-tecnicos.movements') }}" class="mb-[20px] flex flex-wrap items-center gap-[15px]">
-                                    @foreach (['from' => $filters['from'], 'to' => $filters['to']] as $field => $fieldValue)
+                                    @foreach (['from' => $filters['from'], 'to' => $filters['to'], 'periodo' => $filters['from'].$filters['to'] === '' ? 'todo' : ''] as $field => $fieldValue)
                                         @if ($fieldValue !== '')
                                             <input type="hidden" name="{{ $field }}" value="{{ $fieldValue }}">
                                         @endif
@@ -738,7 +737,7 @@
                                     <x-support-select name="action" :value="$filters['action']" :options="$actionOptions" all-label="Todos los movimientos" class="w-full sm:w-[220px]" />
                                     <x-support-select name="user" :value="$filters['user']" :options="$userOptions" all-label="Todos los usuarios" class="w-full sm:w-[220px]" />
                                     @if ($filters['search'] !== '' || $filters['action'] !== '' || $filters['user'] !== '')
-                                        <a href="{{ route('soporte.reportes-tecnicos.movements', array_filter(['from' => $filters['from'], 'to' => $filters['to']], fn ($value) => $value !== '')) }}" class="dash-chip shrink-0 focus:outline-none focus:ring-0">Limpiar</a>
+                                        <a href="{{ route('soporte.reportes-tecnicos.movements', array_filter(['from' => $filters['from'], 'to' => $filters['to'], 'periodo' => $filters['from'].$filters['to'] === '' ? 'todo' : ''], fn ($value) => $value !== '')) }}" class="dash-chip shrink-0 focus:outline-none focus:ring-0">Limpiar</a>
                                     @endif
                                 </form>
                                 <div class="dash-card support-table-card overflow-hidden !p-0">
@@ -804,6 +803,7 @@
                                             const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
                                             if (key === 'week') { const from = new Date(today); from.setDate(today.getDate() - ((today.getDay() + 6) % 7)); return [from, today]; }
                                             if (key === 'fortnight') { const from = new Date(today); from.setDate(today.getDate() - 15); return [from, today]; }
+                                            if (key === 'thirty') { const from = new Date(today); from.setDate(today.getDate() - 29); return [from, today]; }
                                             if (key === 'month') return [new Date(today.getFullYear(), today.getMonth(), 1), today];
                                             return [new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0)];
                                         },
@@ -816,6 +816,7 @@
                                             @endif
                                         @endforeach
                                         <div class="grid grid-cols-2 gap-[20px]">
+                                            <button type="button" @click="apply('thirty')" :aria-pressed="isActive('thirty')" :class="isActive('thirty') ? 'is-on' : ''" class="attn-range attn-turn col-span-2 focus:outline-none focus:ring-0"><span class="attn-range-title">Últimos 30 días</span><span class="attn-range-note">Lo que se ve al entrar</span></button>
                                             <button type="button" @click="apply('week')" :aria-pressed="isActive('week')" :class="isActive('week') ? 'is-on' : ''" class="attn-range attn-turn focus:outline-none focus:ring-0"><span class="attn-range-title">Esta semana</span><span class="attn-range-note">Del lunes a hoy</span></button>
                                             <button type="button" @click="apply('fortnight')" :aria-pressed="isActive('fortnight')" :class="isActive('fortnight') ? 'is-on' : ''" class="attn-range attn-turn focus:outline-none focus:ring-0"><span class="attn-range-title">Quincena</span><span class="attn-range-note">Los últimos 15 días</span></button>
                                             <button type="button" @click="apply('month')" :aria-pressed="isActive('month')" :class="isActive('month') ? 'is-on' : ''" class="attn-range attn-turn focus:outline-none focus:ring-0"><span class="attn-range-title">Este mes</span><span class="attn-range-note">Del día 1 a hoy</span></button>
@@ -830,9 +831,6 @@
                                             <x-date-picker input-id="support-to" name="to" :value="$filters['to']" x-model="to" min="2020-01-01" :max="now()->format('Y-m-d')" placeholder="Todas las fechas" />
                                         </div>
                                         <button type="submit" class="dash-primary focus:outline-none focus:ring-0">Filtrar movimientos</button>
-                                        @if ($filters['from'] !== '' || $filters['to'] !== '')
-                                            <a href="{{ route('soporte.reportes-tecnicos.movements', array_filter(request()->except('from', 'to', 'date', 'page'), fn ($value) => $value !== '' && $value !== null)) }}" class="dash-link text-center leading-none focus:outline-none focus:ring-0">Ver todas las fechas</a>
-                                        @endif
                                     </form>
 
                                     <div class="dash-card attn-tile" style="--d: 60">
